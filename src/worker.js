@@ -255,6 +255,157 @@ async function softDelete(env, table, id, baseVersion, user) {
   return { ok: true };
 }
 
+// ---------- WhatsApp (Meta Cloud API, modo coexistência) ----------
+// O assistente só RECEBE: mensagens dos clientes, mensagens que a equipe mandou pelo app (ecos),
+// histórico e contatos. Quem responde é o próprio app WhatsApp Business (grátis).
+const WA_MAX_BODY = 4 * 1024 * 1024;
+async function waCfg(env) {
+  const r = await env.DB.prepare("SELECT k,v FROM wa_config").all();
+  const o = {}; for (const x of r.results || []) o[x.k] = x.v; return o;
+}
+async function waSet(env, k, v) {
+  if (v === null) return env.DB.prepare("DELETE FROM wa_config WHERE k=?").bind(k).run();
+  return env.DB.prepare("INSERT INTO wa_config(k,v,updated_at) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,updated_at=excluded.updated_at").bind(k, String(v), Date.now()).run();
+}
+async function hmacHex(secret, data) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data)))].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+// número do cliente → só dígitos com 55; celulares antigos sem o 9 ganham o 9
+function waPhone(v) {
+  let d = digits(String(v || ""));
+  if (d.length === 10 || d.length === 11) d = "55" + d;
+  if (d.length === 12 && d.startsWith("55") && /[6-9]/.test(d[4])) d = d.slice(0, 4) + "9" + d.slice(4);
+  return d.slice(0, 20);
+}
+function waNational(d) { return d.startsWith("55") && d.length >= 12 ? d.slice(2) : d; }
+function waFmt(d) { const n = waNational(d); return n.length === 11 ? `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}` : n.length === 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}` : "+" + d; }
+function waText(m) {
+  const t = String(m.type || "");
+  const cap = x => (x && x.caption ? ": " + x.caption : "");
+  let s;
+  switch (t) {
+    case "text": s = m.text && m.text.body; break;
+    case "image": s = "📷 Foto" + cap(m.image); break;
+    case "video": s = "🎥 Vídeo" + cap(m.video); break;
+    case "audio": case "voice": s = "🎤 Áudio"; break;
+    case "document": s = "📄 " + ((m.document && (m.document.filename || m.document.caption)) || "Documento"); break;
+    case "sticker": s = "Figurinha"; break;
+    case "location": s = "📍 Localização" + (m.location && (m.location.name || m.location.address) ? ": " + [m.location.name, m.location.address].filter(Boolean).join(" — ") : ""); break;
+    case "contacts": s = "👤 Contato" + (m.contacts && m.contacts[0] && m.contacts[0].name ? ": " + m.contacts[0].name.formatted_name : ""); break;
+    case "reaction": s = "Reagiu " + ((m.reaction && m.reaction.emoji) || ""); break;
+    case "button": s = m.button && m.button.text; break;
+    case "interactive": { const i = m.interactive || {}; s = (i.button_reply && i.button_reply.title) || (i.list_reply && i.list_reply.title) || "Resposta"; break; }
+    case "revoke": s = "🚫 Mensagem apagada"; break;
+    case "edit": s = "✏️ " + ((m.edit && m.edit.message && m.edit.message.text && m.edit.message.text.body) || "Mensagem editada"); break;
+    default: s = "[" + (t || "mensagem") + "]";
+  }
+  return String(s || "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 4000);
+}
+function waTs(v) { const n = Number(v); return Number.isFinite(n) && n > 1e9 ? (n < 1e12 ? n * 1000 : n) : Date.now(); }
+function bahiaDate(ms) { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date(ms)); }
+
+async function waFindClient(env, phone) {
+  const n = waNational(phone); if (n.length < 10) return null;
+  const last8 = n.slice(-8), ddd = n.slice(0, 2);
+  const r = await env.DB.prepare("SELECT id,phone_digits FROM clients WHERE deleted=0 AND phone_digits LIKE ? LIMIT 20").bind("%" + last8).all();
+  for (const c of r.results || []) { let d = c.phone_digits || ""; if (d.startsWith("55") && d.length >= 12) d = d.slice(2); d = d.replace(/^0+/, ""); if (d.length < 10 || d.startsWith(ddd)) return c.id; }
+  return null;
+}
+
+async function waProcess(env, payload) {
+  const now = Date.now(), msgs = [], contacts = [], names = {};
+  let events = 0;
+  for (const entry of (payload && payload.entry) || []) for (const ch of entry.changes || []) {
+    const v = ch.value || {}, f = ch.field;
+    if (f === "messages") {
+      for (const c of v.contacts || []) if (c && c.wa_id && c.profile && c.profile.name) names[waPhone(c.wa_id)] = String(c.profile.name).slice(0, 120);
+      for (const m of v.messages || []) if (m && m.id && m.from) msgs.push({ id: String(m.id).slice(0, 200), phone: waPhone(m.from), dir: "in", type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: false });
+    } else if (f === "smb_message_echoes") {
+      for (const m of v.message_echoes || []) if (m && m.id && m.to) msgs.push({ id: String(m.id).slice(0, 200), phone: waPhone(m.to), dir: "out", type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: true });
+    } else if (f === "history") {
+      for (const h of v.history || []) for (const th of h.threads || []) {
+        const phone = waPhone(th.id); if (!phone) continue;
+        for (const m of th.messages || []) if (m && m.id) {
+          const dir = waPhone(m.from) === phone ? "in" : "out", st = m.history_context && m.history_context.status;
+          msgs.push({ id: String(m.id).slice(0, 200), phone, dir, type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: dir === "out" || st === "read" || st === "played", hist: true });
+        }
+      }
+    } else if (f === "smb_app_state_sync") {
+      for (const s of v.state_sync || []) if (s && s.type === "contact" && s.contact && s.contact.phone_number) {
+        const name = String(s.contact.full_name || s.contact.first_name || "").trim().slice(0, 120);
+        contacts.push({ phone: waPhone(s.contact.phone_number), name: s.action === "remove" ? null : name || null });
+      }
+    }
+    events++;
+  }
+  const st = [];
+  for (const c of contacts) if (c.phone) st.push(env.DB.prepare("INSERT INTO wa_contacts(phone,name,updated_at) VALUES(?,?,?) ON CONFLICT(phone) DO UPDATE SET name=excluded.name,updated_at=excluded.updated_at").bind(c.phone, c.name, now));
+  for (const m of msgs) if (m.phone) st.push(env.DB.prepare("INSERT OR IGNORE INTO wa_msgs(id,phone,dir,type,body,ts,created_at) VALUES(?,?,?,?,?,?,?)").bind(m.id, m.phone, m.dir, m.type, m.body, m.ts, now));
+  // resumo de cada conversa
+  const phones = [...new Set(msgs.map(m => m.phone).filter(Boolean))];
+  for (const ph of phones) {
+    const seenTs = Math.max(0, ...msgs.filter(m => m.phone === ph && m.hist && m.dir === "in" && m.seen).map(m => m.ts));
+    st.push(env.DB.prepare("INSERT INTO wa_threads(phone,name,updated_at) VALUES(?,?,?) ON CONFLICT(phone) DO UPDATE SET name=COALESCE(excluded.name,wa_threads.name)").bind(ph, names[ph] || null, now));
+    st.push(env.DB.prepare(`UPDATE wa_threads SET
+      last_ts=COALESCE((SELECT MAX(ts) FROM wa_msgs WHERE phone=?1),0),
+      last_in_ts=COALESCE((SELECT MAX(ts) FROM wa_msgs WHERE phone=?1 AND dir='in'),0),
+      last_out_ts=COALESCE((SELECT MAX(ts) FROM wa_msgs WHERE phone=?1 AND dir='out'),0),
+      last_body=(SELECT body FROM wa_msgs WHERE phone=?1 ORDER BY ts DESC LIMIT 1),
+      last_dir=(SELECT dir FROM wa_msgs WHERE phone=?1 ORDER BY ts DESC LIMIT 1),
+      done_ts=MAX(done_ts,?3), updated_at=?2 WHERE phone=?1`).bind(ph, now, seenTs));
+    st.push(env.DB.prepare("UPDATE wa_threads SET unread=(SELECT COUNT(*) FROM wa_msgs WHERE phone=?1 AND dir='in' AND ts>MAX(wa_threads.last_out_ts,wa_threads.done_ts)) WHERE phone=?1").bind(ph));
+  }
+  for (let i = 0; i < st.length; i += 80) await env.DB.batch(st.slice(i, i + 80));
+  // cria o cliente automaticamente para quem mandou mensagem (se ainda não existe)
+  for (const ph of phones) {
+    const t = await env.DB.prepare("SELECT t.client_id,t.name,c.name AS cname,(SELECT MIN(ts) FROM wa_msgs WHERE phone=t.phone) AS first,(SELECT COUNT(*) FROM wa_msgs WHERE phone=t.phone AND dir='in') AS nin FROM wa_threads t LEFT JOIN wa_contacts c ON c.phone=t.phone WHERE t.phone=?").bind(ph).first();
+    if (!t || t.client_id || !t.nin) continue;
+    let cid = await waFindClient(env, ph);
+    if (!cid) {
+      cid = crypto.randomUUID();
+      const nat = waNational(ph);
+      await env.DB.prepare("INSERT INTO clients(id,name,phone,phone_digits,whatsapp,notes,first_contact,version,deleted,created_at,created_by,updated_at,updated_by) VALUES(?,?,?,?,?,?,?,1,0,?,?,?,?)")
+        .bind(cid, (t.cname || t.name || waFmt(ph)).slice(0, 200), waFmt(ph), nat, waFmt(ph), "Criado automaticamente pelo WhatsApp.", bahiaDate(t.first || now), now, "whatsapp", now, "whatsapp").run();
+    }
+    await env.DB.prepare("UPDATE wa_threads SET client_id=? WHERE phone=?").bind(cid, ph).run();
+  }
+  // contato salvo na agenda depois: atualiza o nome do cliente criado automaticamente
+  for (const c of contacts) if (c.phone && c.name) {
+    await env.DB.prepare("UPDATE clients SET name=?,version=version+1,updated_at=?,updated_by='whatsapp' WHERE id=(SELECT client_id FROM wa_threads WHERE phone=?) AND created_by='whatsapp' AND deleted=0 AND name<>?").bind(c.name, now, c.phone, c.name).run();
+  }
+  return { events, msgs: msgs.length, contacts: contacts.length };
+}
+
+async function waHook(req, env, url) {
+  const tok = url.pathname.slice("/api/wa/hook/".length);
+  const cfg = await waCfg(env);
+  if (!cfg.token || !safeEq(tok, cfg.token)) return new Response("Not found", { status: 404, headers: SEC_HEADERS });
+  if (req.method === "GET") {
+    const mode = url.searchParams.get("hub.mode"), vt = url.searchParams.get("hub.verify_token") || "", ch = url.searchParams.get("hub.challenge") || "";
+    if (mode === "subscribe" && safeEq(vt, cfg.token) && /^[\w-]{1,200}$/.test(ch)) return new Response(ch, { headers: { "Content-Type": "text/plain", ...SEC_HEADERS } });
+    return new Response("Forbidden", { status: 403, headers: SEC_HEADERS });
+  }
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: SEC_HEADERS });
+  if (Number(req.headers.get("content-length") || 0) > WA_MAX_BODY) return new Response("Too large", { status: 413, headers: SEC_HEADERS });
+  const raw = await req.text();
+  if (raw.length > WA_MAX_BODY) return new Response("Too large", { status: 413, headers: SEC_HEADERS });
+  if (cfg.app_secret) {
+    const sig = req.headers.get("x-hub-signature-256") || "";
+    if (!safeEq(sig, "sha256=" + await hmacHex(cfg.app_secret, raw))) {
+      await waSet(env, "last_error", Date.now() + "|assinatura inválida");
+      return new Response("Invalid signature", { status: 401, headers: SEC_HEADERS });
+    }
+  }
+  let payload; try { payload = JSON.parse(raw); } catch { return new Response("Bad JSON", { status: 400, headers: SEC_HEADERS }); }
+  try {
+    const r = await waProcess(env, payload);
+    await waSet(env, "last_event", Date.now() + "|" + r.msgs + "|" + r.contacts);
+  } catch (e) { console.error("wa", e); await waSet(env, "last_error", Date.now() + "|erro ao processar"); return new Response("Error", { status: 500, headers: SEC_HEADERS }); }
+  return new Response("ok", { headers: { "Content-Type": "text/plain", ...SEC_HEADERS } });
+}
+function waPhoneParam(v) { const d = digits(v); if (d.length < 8 || d.length > 20) throw new HttpError(400, "Número inválido"); return d; }
+
 // ---------- rotas ----------
 async function api(req, env, url) {
   const p = url.pathname, m = req.method;
@@ -421,6 +572,47 @@ async function api(req, env, url) {
     if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "payments", id, Number(b.base_version), user)); }
   }
 
+
+  // ---------- WhatsApp ----------
+  if (p === "/api/wa/config") {
+    requireOwner(user);
+    if (m === "POST") {
+      const b = await body(req);
+      if (b.action === "create" || b.action === "rotate") await waSet(env, "token", b64u(rand(24)));
+      else if (b.action === "disconnect") { await waSet(env, "token", null); await waSet(env, "app_secret", null); }
+      else if (b.app_secret !== undefined) {
+        const sec = str(b.app_secret, 200, false, "App Secret");
+        if (sec && !/^[A-Za-z0-9]{16,128}$/.test(sec)) throw new HttpError(400, "App Secret inválido: copie só as letras e números do painel da Meta");
+        await waSet(env, "app_secret", sec || null);
+      } else throw new HttpError(400, "Ação inválida");
+    }
+    const c = await waCfg(env);
+    const [nt, nm] = await env.DB.batch([env.DB.prepare("SELECT COUNT(*) AS n FROM wa_threads"), env.DB.prepare("SELECT COUNT(*) AS n FROM wa_msgs")]);
+    return json({ connected: !!c.token, hook_url: c.token ? url.origin + "/api/wa/hook/" + c.token : null, verify_token: c.token || null, has_secret: !!c.app_secret,
+      last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, last_error: c.last_error || null, threads: nt.results[0].n, messages: nm.results[0].n });
+  }
+  if (p === "/api/wa/threads" && m === "GET") {
+    requireUser(user);
+    const c = await waCfg(env);
+    const r = await env.DB.prepare(`SELECT t.phone,t.name,t.client_id,t.last_ts,t.last_dir,t.last_body,t.last_in_ts,t.last_out_ts,t.done_ts,t.unread,wc.name AS saved_name,cl.name AS client_name
+      FROM wa_threads t LEFT JOIN wa_contacts wc ON wc.phone=t.phone LEFT JOIN clients cl ON cl.id=t.client_id AND cl.deleted=0 ORDER BY t.last_ts DESC LIMIT 500`).all();
+    return json({ connected: !!c.token, last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, threads: r.results || [] });
+  }
+  if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)$/)) && m === "GET") {
+    requireUser(user);
+    const ph = waPhoneParam(mm[1]);
+    const r = await env.DB.prepare("SELECT id,dir,type,body,ts FROM (SELECT * FROM wa_msgs WHERE phone=? ORDER BY ts DESC LIMIT 300) ORDER BY ts").bind(ph).all();
+    return json({ messages: r.results || [] });
+  }
+  if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)\/(done|reopen)$/)) && m === "POST") {
+    requireUser(user);
+    const ph = waPhoneParam(mm[1]);
+    if (mm[2] === "done") await env.DB.prepare("UPDATE wa_threads SET done_ts=?,unread=0,updated_at=? WHERE phone=?").bind(Date.now(), Date.now(), ph).run();
+    else await env.DB.batch([
+      env.DB.prepare("UPDATE wa_threads SET done_ts=0,updated_at=? WHERE phone=?").bind(Date.now(), ph),
+      env.DB.prepare("UPDATE wa_threads SET unread=(SELECT COUNT(*) FROM wa_msgs WHERE phone=?1 AND dir='in' AND ts>wa_threads.last_out_ts) WHERE phone=?1").bind(ph)]);
+    return json({ ok: true });
+  }
   if (p === "/api/settings/pricing" && m === "PUT") {
     requireOwner(user);
     const b = await body(req);
@@ -522,6 +714,10 @@ async function api(req, env, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith("/api/wa/hook/")) {
+      try { return await waHook(req, env, url); }
+      catch (e) { console.error(e); return new Response("Error", { status: 500, headers: SEC_HEADERS }); }
+    }
     if (url.pathname.startsWith("/api/")) {
       try { return await api(req, env, url); }
       catch (e) {

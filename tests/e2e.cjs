@@ -374,6 +374,63 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pa.evaluate(() => go("settings")); await pa.selectOption("#theme-sel", "dark");
   ok(await pa.evaluate(() => !document.documentElement.dataset.theme), "Ajustes › Aparência volta para o escuro");
 
+  // ===== WhatsApp (webhook da Meta, coexistência) =====
+  await pa.evaluate(() => go("settings")); await pa.waitForSelector("#wa-create");
+  await pa.click("#wa-create"); await pa.waitForSelector("#wa-url");
+  const hook = (await pa.textContent("#wa-url")).trim(), vtok = (await pa.textContent("#wa-vt")).trim();
+  ok(/\/api\/wa\/hook\/[\w-]{20,}$/.test(hook), "Administrador gera o endereço do webhook");
+  const hp = hook.replace(/^https?:\/\/[^/]+/, BASE);
+  const vOk = await pa.request.get(hp + "?hub.mode=subscribe&hub.verify_token=" + vtok + "&hub.challenge=12345");
+  const vBad = await pa.request.get(hp + "?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=12345");
+  const vNo = await pa.request.post(BASE + "/api/wa/hook/token-errado", { data: {} });
+  ok(vOk.status() === 200 && (await vOk.text()) === "12345" && vBad.status() === 403 && vNo.status() === 404, "Verificação da Meta: token certo responde, errado é recusado, endereço errado não existe");
+  const T0 = Math.floor(Date.now() / 1000);
+  const env = (field, value) => ({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field, value: { messaging_product: "whatsapp", metadata: { display_phone_number: "557588159008", phone_number_id: "99" }, ...value } }] }] });
+  const post = d => pa.request.post(hp, { data: d });
+  let r = await post(env("messages", { contacts: [{ profile: { name: "Carla Perfil" }, wa_id: "5575999990000" }], messages: [{ from: "5575999990000", id: "wamid.A1", timestamp: String(T0 - 60), type: "text", text: { body: "Oi! Quanto fica um box 1,40 x 1,85?" } }] }));
+  ok(r.status() === 200, "Mensagem de cliente recebida (" + r.status() + ")");
+  await post(env("messages", { contacts: [{ profile: { name: "Carla Perfil" }, wa_id: "5575999990000" }], messages: [{ from: "5575999990000", id: "wamid.A1", timestamp: String(T0 - 60), type: "text", text: { body: "Oi! Quanto fica um box 1,40 x 1,85?" } }] }));
+  await post(env("messages", { contacts: [{ profile: { name: "Maria" }, wa_id: "557588881111" }], messages: [{ from: "557588881111", id: "wamid.M1", timestamp: String(T0 - 30), type: "image", image: { caption: "foto do banheiro" } }] }));
+  await post(env("history", { history: [{ metadata: { phase: 1, chunk_order: 1, progress: 100 }, threads: [
+    { id: "5571911112222", messages: [{ from: "5571911112222", to: "557588159008", id: "wamid.H1", timestamp: String(T0 - 86400 * 5), type: "text", text: { body: "Obrigado pelo serviço!" }, history_context: { status: "read" } }] },
+    { id: "5571933334444", messages: [{ from: "5571933334444", to: "557588159008", id: "wamid.H2", timestamp: String(T0 - 3600), type: "text", text: { body: "Vocês fazem espelho?" }, history_context: { status: "delivered" } }] }] }] }));
+  await post(env("smb_app_state_sync", { state_sync: [{ type: "contact", contact: { full_name: "Carla Souza", first_name: "Carla", phone_number: "5575999990000" }, action: "add", metadata: { timestamp: String(T0) } }] }));
+  const th = await pa.evaluate(() => api("/api/wa/threads"));
+  const tCarla = th.threads.find(x => x.phone === "5575999990000"), tMaria = th.threads.find(x => x.phone === "5575988881111");
+  ok(th.threads.length === 4, "4 conversas (mensagem repetida da Meta não duplica): " + th.threads.length);
+  ok(tCarla && tCarla.unread === 1 && tCarla.saved_name === "Carla Souza", "Conversa da Carla aguardando, com o nome salvo na agenda do WhatsApp");
+  ok(tMaria && tMaria.client_id === (await pa.evaluate(() => clientsArr().find(c => c.name === "Maria Souza").id)), "Número antigo sem o 9 encontra a cliente que já existia (Maria), sem duplicar");
+  const tRead = th.threads.find(x => x.phone === "5571911112222"), tUn = th.threads.find(x => x.phone === "5571933334444");
+  ok(tRead.last_in_ts <= Math.max(tRead.done_ts, tRead.last_out_ts) && tUn.last_in_ts > tUn.done_ts, "Histórico: conversa já lida não fica pendente; a não lida fica");
+  await pa.evaluate(() => syncNow()); await sleep(500);
+  ok(await pa.evaluate(() => clientsArr().some(c => c.name === "Carla Souza" && c.phone_digits === "75999990000")), "Cliente criada sozinha pelo WhatsApp (sem cadastrar um por um)");
+  // App Secret: assinatura obrigatória
+  await pa.evaluate(() => go("settings")); await pa.waitForSelector("#wa-sec");
+  const SECRET = "0123456789abcdef0123456789abcdef";
+  await pa.fill("#wa-sec", SECRET); await pa.click("#wa-ss"); await pa.waitForFunction(() => /conferida/.test(document.querySelector("#wa-cfg").textContent));
+  const echo = JSON.stringify(env("smb_message_echoes", { message_echoes: [{ from: "557588159008", to: "5575999990000", id: "wamid.E1", timestamp: String(T0), type: "text", text: { body: "Oi Carla! Fica R$ 850, posso agendar a medição?" } }] }));
+  const rUnsig = await pa.request.post(hp, { headers: { "content-type": "application/json" }, data: echo });
+  const sig = "sha256=" + require("crypto").createHmac("sha256", SECRET).update(echo).digest("hex");
+  const rSig = await pa.request.post(hp, { headers: { "content-type": "application/json", "x-hub-signature-256": sig }, data: echo });
+  ok(rUnsig.status() === 401 && rSig.status() === 200, "Com App Secret: sem assinatura é recusado (401), assinada é aceita (200)");
+  const th2 = await pa.evaluate(() => api("/api/wa/threads"));
+  ok(!(th2.threads.find(x => x.phone === "5575999990000").last_in_ts > th2.threads.find(x => x.phone === "5575999990000").last_out_ts), "Resposta pelo app WhatsApp Business tira a conversa de 'aguardando'");
+  // tela
+  await pa.evaluate(() => go("wa")); await pa.waitForSelector("#wa-list [data-wa]");
+  ok((await pa.textContent("#wa-chips")).includes("Aguardando resposta (2)"), "Tela WhatsApp: 2 aguardando resposta");
+  await pa.click('#wa-list [data-wa="5571933334444"]'); await pa.waitForSelector("#wa-chat .wa-b");
+  ok((await pa.textContent("#wa-chat")).includes("Vocês fazem espelho?") && /wa\.me\/5571933334444/.test(await pa.getAttribute("#wa-reply", "href")), "Abre a conversa e o botão Responder abre o WhatsApp no número certo");
+  await pa.screenshot({ path: SHOTS + "/m-wa.png", fullPage: true });
+  await pa.click("#wa-done"); await pa.waitForFunction(() => /Aguardando resposta \(1\)/.test(document.querySelector("#wa-chips").textContent));
+  ok(true, "Marcar como resolvida");
+  await pa.click('[data-waf="all"]'); await pa.click('#wa-list [data-wa="5575999990000"]'); await pa.waitForSelector("#wa-chat .wa-b.out");
+  await pa.click("#wa-quote"); await pa.waitForFunction(() => VIEW === "calc" && items.length > 0 && !$("ler").disabled, null, { timeout: 15000 });
+  ok(await pa.evaluate(() => items.some(i => i.prod === "box" && i.l === 1.4) && $("cli").value === "Carla Souza"), "Fazer orçamento a partir da conversa (box 1,40 × 1,85 para Carla Souza)");
+  await pa.evaluate(() => go("home")); await pa.waitForSelector("#h-wa-card:not([hidden])");
+  ok(true, "Início mostra o card do WhatsApp");
+  const rmc = await pb.request.get(BASE + "/api/wa/config"), rmt2 = await pb.request.get(BASE + "/api/wa/threads");
+  ok(rmc.status() === 403 && rmt2.status() === 200, "Membro vê as conversas mas não vê o endereço secreto (" + rmc.status() + "/" + rmt2.status() + ")");
+
   ok(errs.length === 0, "Sem erros de JavaScript" + (errs.length ? ": " + errs.join(" | ") : ""));
   console.log(fails ? `\n${fails} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");
   await b.close(); process.exit(fails ? 1 : 0);

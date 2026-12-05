@@ -80,6 +80,36 @@ Se não houver internet, ou se a IA falhar ou estiver no limite, o app usa o lei
 - **Limite:** 60 usos por pessoa por hora.
 - **Custo:** o plano gratuito da Workers AI dá 10 mil "neurons" por dia, o suficiente para algumas centenas de mensagens por dia.
 
+## WhatsApp (Meta, modo coexistência)
+
+O assistente **só lê** o WhatsApp da Oásis. **Quem responde é o app WhatsApp Business**, de graça, no mesmo número.
+
+- **Tela WhatsApp** (menu lateral, ou Mais no celular):
+  - mostra as conversas e quem está **aguardando resposta**;
+  - **Responder no WhatsApp** abre a conversa no app;
+  - **Fazer orçamento** leva a mensagem do cliente para a calculadora;
+  - **Marcar como resolvida** tira a conversa da lista de aguardando.
+- **Clientes automáticos:**
+  - quem manda mensagem vira cliente sozinho, com o nome salvo na agenda do WhatsApp quando houver;
+  - se o número já existe, o app liga a conversa a esse cliente (também com números antigos sem o 9).
+- **Resposta pelo app:** quando a equipe responde pelo app, a conversa sai de "aguardando" sozinha.
+- **Histórico:** se a empresa aceitar compartilhar, chegam as conversas dos últimos 180 dias. As já lidas não ficam pendentes.
+
+### Como ligar (administrador)
+
+1. **Ajustes → WhatsApp → Gerar endereço para a Meta.**
+2. No painel da Meta (ou do parceiro), em **Webhook**:
+   - cole a **URL de retorno** e o **Token de verificação**;
+   - assine os campos `messages`, `smb_message_echoes`, `history` e `smb_app_state_sync`.
+3. Recomendado: cole a **App Secret** do app da Meta. Assim cada mensagem tem a assinatura conferida.
+
+### Segurança do WhatsApp
+
+- O endereço do webhook tem um código secreto. Com a App Secret, mensagens sem a assinatura certa da Meta são recusadas.
+- Só administradores veem o endereço e a chave. Os membros veem só as conversas.
+- As mensagens ficam no banco D1 da própria Oásis. Elas não entram no backup nem na sincronização offline.
+- **LGPD:** as conversas são dados pessoais dos clientes. Use só para atender e orçar.
+
 ## Modo claro e escuro
 
 O botão ☀️/🌙 no topo troca entre o modo escuro (o padrão, com as cores de sempre) e o modo claro. Também dá para escolher em **Ajustes → Este aparelho → Aparência**:
@@ -146,7 +176,7 @@ A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. P
 
 ```
 original/   calculadora original (não alterar, serve de referência)
-src/        worker.js (API + IA), shell.html, app.css, app.js, pdfs.js, fin.js, svc.js (serviços e IA)
+src/        worker.js (API + IA), shell.html, app.css, app.js, pdfs.js, fin.js, svc.js (serviços e IA), wa.js (WhatsApp)
 scripts/    assemble.mjs (monta public/index.html a partir da calculadora original)
             build-deploy.mjs (gera dist/ minificado)
 schema.sql  estrutura do banco D1
@@ -160,7 +190,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 108 testes (no computador a IA não existe: o teste confere que o leitor normal assume)
+BASE=http://localhost:8787 npm run test:e2e         # 124 testes (no computador a IA não existe: o teste confere que o leitor normal assume)
 npm run deploy                                      # publica na Cloudflare
 ```
 

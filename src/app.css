@@ -99,6 +99,7 @@ dialog .db{padding:4px 16px 18px}
 @media (min-width:960px){
  main.wrap{max-width:none;margin:0;padding:22px 32px 40px}
  .wide{max-width:none!important}
+ #v-settings #wa-card{grid-column:1/-1}
  #v-settings main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:stretch}
  #v-settings main>.h1{grid-column:1/-1}
  #owner-area:not([hidden]){display:contents}
@@ -140,3 +141,13 @@ html[data-theme="light"] .toast.err{background:#b3261e;color:#fff}
 html[data-theme="light"] dialog::backdrop{background:rgba(15,42,44,.4)}
 html[data-theme="light"] .banner{background:rgba(147,95,0,.07)}
 html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
+
+/* WhatsApp */
+.nbadge{display:inline-block;min-width:18px;text-align:center;background:var(--acc);color:var(--ai);border-radius:99px;padding:1px 6px;font-size:.7rem;font-weight:700;margin-left:6px;vertical-align:middle}
+.nbadge[hidden]{display:none}
+.wa-chat{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;padding:6px 2px;margin-bottom:6px}
+.wa-b{max-width:85%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:.92rem;line-height:1.35}
+.wa-b.in{align-self:flex-start;background:var(--fld);border:1px solid var(--line);border-bottom-left-radius:4px}
+.wa-b.out{align-self:flex-end;background:var(--card2);border:1px solid var(--acc);border-bottom-right-radius:4px}
+.wa-b small{display:block;color:var(--mute);font-size:.7rem;margin-top:3px}
+.btnlike{display:block;text-align:center;padding:12px;border-radius:11px;background:var(--acc);color:var(--ai);font-weight:700;text-decoration:none;margin-top:10px}

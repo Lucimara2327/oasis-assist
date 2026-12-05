@@ -159,3 +159,39 @@ CREATE TABLE IF NOT EXISTS payments (
 CREATE INDEX IF NOT EXISTS idx_payments_updated ON payments(updated_at);
 CREATE INDEX IF NOT EXISTS idx_payments_quote ON payments(quote_id);
 CREATE INDEX IF NOT EXISTS idx_payments_due ON payments(due_date);
+
+-- Fase 4 — WhatsApp (Meta, modo coexistência): só recebe e mostra; quem responde é o app WhatsApp Business
+CREATE TABLE IF NOT EXISTS wa_config (   -- token do webhook e App Secret: nunca vão para a sincronização nem para o backup
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wa_contacts ( -- nomes salvos na agenda do WhatsApp Business
+  phone TEXT PRIMARY KEY,
+  name TEXT,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wa_threads (
+  phone TEXT PRIMARY KEY,               -- número do cliente, só dígitos, com 55
+  name TEXT,                            -- nome do perfil do WhatsApp
+  client_id TEXT,
+  last_ts INTEGER NOT NULL DEFAULT 0,
+  last_dir TEXT,
+  last_body TEXT,
+  last_in_ts INTEGER NOT NULL DEFAULT 0,
+  last_out_ts INTEGER NOT NULL DEFAULT 0,
+  done_ts INTEGER NOT NULL DEFAULT 0,   -- "marcar como resolvida"
+  unread INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wa_threads_last ON wa_threads(last_ts);
+CREATE TABLE IF NOT EXISTS wa_msgs (
+  id TEXT PRIMARY KEY,                  -- wamid
+  phone TEXT NOT NULL,
+  dir TEXT NOT NULL CHECK (dir IN ('in','out')),
+  type TEXT,
+  body TEXT,
+  ts INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wa_msgs_phone ON wa_msgs(phone, ts);

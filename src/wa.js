@@ -1,0 +1,74 @@
+/* ===================== WhatsApp (Meta, modo coexistência) =====================
+   O assistente só lê: conversas, quem está aguardando resposta e os clientes.
+   Responder é sempre pelo app WhatsApp Business (grátis). */
+var WA={threads:[],connected:null,last_event:null,loaded:0,busy:false,filter:"pend",q:""};
+function waPend(t){return t.last_in_ts>Math.max(t.last_out_ts||0,t.done_ts||0)}
+function waFmtPhone(d){d=dig(d);var n=d.length>=12&&d.indexOf("55")===0?d.slice(2):d;return n.length===11?"("+n.slice(0,2)+") "+n.slice(2,7)+"-"+n.slice(7):n.length===10?"("+n.slice(0,2)+") "+n.slice(2,6)+"-"+n.slice(6):"+"+d}
+function waName(t){var c=t.client_id&&DB&&DB.clients[t.client_id];return(c&&!c.deleted&&c.name)||t.client_name||t.saved_name||t.name||waFmtPhone(t.phone)}
+function waWhen(ms){if(!ms)return"";var d=new Date(ms),o={timeZone:TZ},hoje=new Date().toLocaleDateString("pt-BR",o);
+ return d.toLocaleDateString("pt-BR",o)===hoje?d.toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString("pt-BR",{timeZone:TZ,day:"2-digit",month:"2-digit"})}
+function waLoad(force){if(!ME||!ONLINE||WA.busy)return Promise.resolve();if(!force&&Date.now()-WA.loaded<20000)return Promise.resolve();
+ WA.busy=true;return api("/api/wa/threads").then(function(r){WA.threads=r.threads||[];WA.connected=r.connected;WA.last_event=r.last_event;WA.loaded=Date.now();
+  if(WA.threads.some(function(t){return t.client_id&&!DB.clients[t.client_id]}))syncNow().catch(function(){});
+  waBadges();if(VIEW==="wa")renderWA();if(VIEW==="home")renderHomeWA()},function(){}).then(function(){WA.busy=false})}
+function waTick(){if(VIEW==="wa"||VIEW==="home")waLoad(false)}
+setInterval(function(){if(document.visibilityState==="visible")waLoad(VIEW==="wa")},45000);
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")waLoad(false)});
+function waBadges(){var n=WA.threads.filter(waPend).length;document.querySelectorAll("[data-wa-n]").forEach(function(e){e.textContent=n?String(n):"";e.hidden=!n})}
+
+function renderWA(){var el=$("wa-list");if(!el)return;
+ if(WA.connected===null){el.innerHTML='<p class="empty">Carregando…</p>';waLoad(true);return}
+ $("wa-off").hidden=!!WA.connected;$("wa-on").hidden=!WA.connected;
+ if(!WA.connected){$("wa-off-txt").innerHTML=ME.role==="owner"?'Para ligar, vá em <a href="#/settings" data-v="settings">Ajustes → WhatsApp</a> e siga os passos.':"Um administrador precisa ligar o WhatsApp em Ajustes.";return}
+ var q=normS(WA.q),P=WA.threads.filter(waPend),L=(WA.filter==="pend"?P:WA.threads).filter(function(t){return!q||normS(waName(t)+" "+t.phone+" "+(t.last_body||"")).indexOf(q)>=0});
+ $("wa-chips").innerHTML=[["pend","Aguardando resposta ("+P.length+")"],["all","Todas ("+WA.threads.length+")"]].map(function(c){return'<button data-waf="'+c[0]+'"'+(WA.filter===c[0]?' class="on"':"")+">"+c[1]+"</button>"}).join("");
+ $("wa-status").textContent=WA.last_event?"Última mensagem recebida: "+new Date(WA.last_event).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"}):"Ligado. Aguardando a primeira mensagem…";
+ el.innerHTML=L.length?L.map(waRow).join(""):'<p class="empty">'+(WA.filter==="pend"?"Nenhuma conversa aguardando resposta. 🎉":"Nenhuma conversa ainda.")+"</p>"}
+function waRow(t){var p=waPend(t);return'<div class="row" data-wa="'+esc(t.phone)+'"><div class="main"><div class="t1">'+esc(waName(t))+(p&&t.unread?' <span class="nbadge">'+t.unread+"</span>":"")+'</div><div class="t2">'+(t.last_dir==="out"?"Você: ":"")+esc((t.last_body||"").slice(0,90))+'</div></div><div style="text-align:right;flex:none"><div class="t2">'+waWhen(t.last_ts)+"</div>"+(p?'<span class="badge b-pendente">Aguardando</span>':"")+"</div></div>"}
+function renderHomeWA(){var c=$("h-wa-card");if(!c)return;c.hidden=!WA.connected;if(!WA.connected)return;
+ var P=WA.threads.filter(waPend).slice(0,5);$("h-wa").innerHTML=P.length?P.map(waRow).join(""):'<p class="empty">Nenhuma conversa aguardando resposta.</p>'}
+
+function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phone})[0];if(!t)return;
+ dlg(waName(t),(waName(t)!==waFmtPhone(t.phone)?'<p class="note" style="margin-top:0">'+esc(waFmtPhone(t.phone))+"</p>":"")+'<div class="wa-chat" id="wa-chat"><p class="empty">Carregando mensagens…</p></div>'+
+  '<a class="btnlike" id="wa-reply" href="'+esc(waLink(t.phone,""))+'" target="_blank" rel="noopener noreferrer">💬 Responder no WhatsApp</a>'+
+  '<div class="actions"><button type="button" class="s" id="wa-quote">📋 Fazer orçamento</button>'+(waPend(t)?'<button type="button" class="s" id="wa-done">✅ Marcar como resolvida</button>':'<button type="button" class="s" id="wa-reopen">↩️ Reabrir</button>')+
+  (t.client_id&&DB.clients[t.client_id]?'<button type="button" class="s" id="wa-cli">👤 Ver cliente</button>':"")+"</div>",
+  function(b){var M=[];
+   api("/api/wa/threads/"+encodeURIComponent(t.phone)).then(function(r){M=r.messages||[];var ch=b.querySelector("#wa-chat");if(!ch)return;
+     ch.innerHTML=M.length?M.map(function(m){return'<div class="wa-b '+(m.dir==="out"?"out":"in")+'">'+esc(m.body||"")+"<small>"+new Date(m.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+"</small></div>"}).join(""):'<p class="empty">Sem mensagens.</p>';ch.scrollTop=ch.scrollHeight},
+    function(e){var ch=b.querySelector("#wa-chat");if(ch)ch.innerHTML='<p class="err">'+esc(e.message)+"</p>"});
+   b.querySelector("#wa-quote").onclick=function(){var lastOut=0;M.forEach(function(m){if(m.dir==="out")lastOut=m.ts});
+    var ins=M.filter(function(m){return m.dir==="in"&&m.type==="text"}),rec=ins.filter(function(m){return m.ts>lastOut});if(!rec.length)rec=ins.slice(-3);
+    var txt=rec.map(function(m){return m.body}).join("\n");if(!txt){toast("Não há mensagem de texto do cliente para usar.",1);return}
+    var c=t.client_id&&DB.clients[t.client_id];closeDlg();newQuote(c||{name:waName(t),phone:waFmtPhone(t.phone)});
+    setTimeout(function(){if(items.length)return;$("msg").value=txt;$("ler").click()},50)};
+   var dn=b.querySelector("#wa-done");if(dn)dn.onclick=function(){waMark(t,"done")};
+   var ro=b.querySelector("#wa-reopen");if(ro)ro.onclick=function(){waMark(t,"reopen")};
+   var cl=b.querySelector("#wa-cli");if(cl)cl.onclick=function(){closeDlg();clientDlg(t.client_id)}})}
+function waMark(t,a){api("/api/wa/threads/"+encodeURIComponent(t.phone)+"/"+a,"POST",{}).then(function(){closeDlg();toast(a==="done"?"Conversa marcada como resolvida.":"Conversa reaberta.");waLoad(true)},function(e){toast(e.message,1)})}
+
+/* ---------- Ajustes → WhatsApp (só administradores) ---------- */
+function renderWaCfg(){var el=$("wa-cfg");if(!el||ME.role!=="owner")return;
+ api("/api/wa/config").then(waCfgHtml,function(e){el.innerHTML='<p class="err">'+esc(e.message)+"</p>"})}
+function waCfgHtml(c){var el=$("wa-cfg");if(!el)return;
+ if(!c.connected){el.innerHTML='<p class="note">Liga o número do WhatsApp Business ao assistente (modo coexistência da Meta). Vocês continuam respondendo pelo app; o assistente só lê as conversas e cria os clientes.</p><button id="wa-create">Gerar endereço para a Meta</button>';
+  $("wa-create").onclick=function(){waCfgPost({action:"create"})};return}
+ el.innerHTML='<p class="note">Cole estes dois dados no painel da Meta (ou do parceiro), em <b>Webhook</b>. Assine os campos <b>messages</b>, <b>smb_message_echoes</b>, <b>history</b> e <b>smb_app_state_sync</b>. Não compartilhe com mais ninguém.</p>'+
+  '<label>URL de retorno (Callback URL)</label><div class="codebox" id="wa-url">'+esc(c.hook_url)+'</div><button type="button" class="s" id="wa-cu">Copiar URL</button>'+
+  '<label>Token de verificação (Verify token)</label><div class="codebox" id="wa-vt">'+esc(c.verify_token)+'</div><button type="button" class="s" id="wa-cv">Copiar token</button>'+
+  '<label for="wa-sec">Chave secreta do app (App Secret) — recomendado</label><input id="wa-sec" type="password" autocomplete="off" placeholder="'+(c.has_secret?"•••••• já configurada (cole outra para trocar)":"Painel da Meta → Configurações do app → Básico")+'"><button type="button" class="s" id="wa-ss">Salvar chave</button>'+
+  '<p class="note">'+(c.has_secret?"🔒 Assinatura da Meta conferida em cada mensagem.":"Sem a chave, o endereço secreto acima protege a conexão. Com a chave, cada mensagem também tem a assinatura conferida.")+"</p>"+
+  '<p class="note">'+(c.last_event?"✅ Última mensagem recebida: "+new Date(c.last_event).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+" · "+c.threads+" conversas, "+c.messages+" mensagens":"⏳ Ainda não chegou nenhuma mensagem.")+
+  (c.last_error&&Number(c.last_error.split("|")[0])>(c.last_event||0)?'<br><span class="warn">Último problema: '+esc(c.last_error.split("|")[1]||"")+" em "+new Date(Number(c.last_error.split("|")[0])).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+"</span>":"")+"</p>"+
+  '<div class="actions"><button type="button" class="s" id="wa-rot">Trocar endereço</button><button type="button" class="danger" id="wa-dis">Desligar</button></div>';
+ $("wa-cu").onclick=function(){cpy(c.hook_url,$("wa-cu"),"Copiar URL",$("wa-url"))};
+ $("wa-cv").onclick=function(){cpy(c.verify_token,$("wa-cv"),"Copiar token",$("wa-vt"))};
+ $("wa-ss").onclick=function(){var v=$("wa-sec").value.trim();if(!v){toast("Cole a chave secreta (App Secret).",1);return}waCfgPost({app_secret:v},"Chave salva.")};
+ $("wa-rot").onclick=function(){if(confirm("Gerar um endereço novo? O antigo para de funcionar e será preciso colar o novo no painel da Meta."))waCfgPost({action:"rotate"},"Endereço novo gerado. Cole no painel da Meta.")};
+ $("wa-dis").onclick=function(){if(confirm("Desligar o WhatsApp? O assistente para de receber mensagens (as que já chegaram continuam)."))waCfgPost({action:"disconnect"},"WhatsApp desligado.")}}
+function waCfgPost(b,msg){api("/api/wa/config","POST",b).then(function(c){waCfgHtml(c);if(msg)toast(msg);WA.connected=c.connected;WA.loaded=0},function(e){toast(e.message,1)})}
+
+/* ---------- eventos ---------- */
+document.addEventListener("click",function(e){var r=e.target.closest&&e.target.closest("[data-wa]");if(r){waOpen(r.dataset.wa);return}
+ var f=e.target.closest&&e.target.closest("[data-waf]");if(f){WA.filter=f.dataset.waf;renderWA()}});
+(function(){var s=$("wa-search");if(s)s.oninput=function(){WA.q=s.value;renderWA()};var rb=$("wa-refresh");if(rb)rb.onclick=function(){waLoad(true).then(function(){toast("Atualizado.")})}})();

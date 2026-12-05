@@ -11,6 +11,7 @@ const appJs = readFileSync(root + "src/app.js", "utf8");
 const pdfJs = readFileSync(root + "src/pdfs.js", "utf8");
 const finJs = readFileSync(root + "src/fin.js", "utf8");
 const svcJs = readFileSync(root + "src/svc.js", "utf8");
+const waJs = readFileSync(root + "src/wa.js", "utf8");
 
 function between(s, a, b) { const i = s.indexOf(a), j = s.indexOf(b, i + a.length); if (i < 0 || j < 0) throw new Error("trecho não encontrado: " + a); return s.slice(i + a.length, j); }
 function rep(s, from, to, label) {
@@ -117,6 +118,7 @@ ${js}
 ${appJs}
 ${finJs}
 ${svcJs}
+${waJs}
 </script></body></html>
 `;
 writeFileSync(root + "public/index.html", page);
