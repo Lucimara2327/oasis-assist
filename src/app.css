@@ -95,3 +95,20 @@ dialog .db{padding:4px 16px 18px}
 .row.done .t1{text-decoration:line-through;opacity:.7}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 @media (max-width:380px){.nav button{font-size:.6rem}}
+/* ===== Telas grandes: usar a largura toda (não só o meio) ===== */
+@media (min-width:960px){
+ main.wrap{max-width:none;margin:0;padding:22px 32px 40px}
+ .wide{max-width:none!important}
+ #v-settings main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}
+ #v-settings main>.h1{grid-column:1/-1}
+ #owner-area:not([hidden]){display:contents}
+ #cP,#cC{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:8px 18px;align-items:center}
+ #cP label,#cC label,#cP input,#cC input{margin:0}
+}
+@media (min-width:1200px){
+ #v-calc main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0 22px;align-items:start}
+ #v-calc main>.h1,#v-calc main>.qbar{grid-column:1/-1}
+}
+@media (min-width:1400px){
+ #cP,#cC{grid-template-columns:repeat(2,minmax(0,1fr) 200px)}
+}

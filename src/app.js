@@ -2,7 +2,7 @@
 var TZ="America/Bahia",ME=null,CQ=null,VIEW="home",QFILTER="todos",AFILTER="prox";
 var DB=null,OUT=[],CONFLICTS=[],SYNCING=false,ONLINE=navigator.onLine,LASTSYNC=0,TIMER=null,PRICE_T=null;
 var CACHE_KEY="oa_cache_v1",OUT_KEY="oa_outbox_v1",ME_KEY="oa_me";
-var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg"];
+var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg","dtipo"];
 var ST={rascunho:"Rascunho",enviado:"Aguardando aprovação",aprovado:"Aprovado",recusado:"Recusado",cancelado:"Cancelado"};
 
 function canEditPrices(){return !!(ME&&ME.role==="owner")}
@@ -125,7 +125,7 @@ function qRow(q){var n=(q.data&&q.data.items||[]).length;
 function approvedAt(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x){if(x.s==="aprovado")t=x.at});return t||q.updated_at}
 
 function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false}).format(new Date());
- $("hi").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+(ME?", "+ME.name.split(" ")[0]:"")+"!";
+ $("hi").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", Equipe Oásis!";
  $("today").textContent=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"});
  $("banners").innerHTML=banners();
  var Q=quotesArr(),mo=ym(Date.now()),ap=Q.filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===mo}),env=Q.filter(function(q){return q.status==="enviado"}),rs=Q.filter(function(q){return q.status==="rascunho"});
@@ -180,7 +180,7 @@ function saveQuote(draft){if(!ME)return;var r=render();
  var data={items:clone(items),nid:nid,fields:quoteFields(),extraQ:extraQ,qOff:qOff,pricing:clone(C),hist:hist,wa:lastWa,incompleto:r.iss.length>0};
  queue("quotes",id,{client_id:cid,client_name:cl,phone:ph,status:st,data:data,total:r.T,cost_total:R2(cost),text:lastTxt||""});
  CQ={id:id,status:st,client_id:cid};qbar();toast(draft?"Rascunho salvo.":"Orçamento salvo.")}
-function onNovo(){CQ=null;$("sloc").value=$("sobs").value="";$("q-status").value="enviado";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
+function onNovo(){CQ=null;$("sloc").value=$("sobs").value="";$("q-status").value="enviado";$("dtipo").value="orc";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
 function newQuote(c){show("calc");
  if(items.length||CQ){$("novo").click();if(items.length)return}else onNovo();
  tab("txt");if(c){$("cli").value=$("fcli").value=c.name;$("fone").value=$("ftel").value=c.phone||c.whatsapp||"";fillFromClient(c)}}
@@ -188,7 +188,7 @@ function fillFromClient(c){$("fend").value=c.address||"";$("fbai").value=c.distr
 function openQuote(id,dup){var q=DB.quotes[id];if(!q)return;var d=q.data||{};closeDlg();
  if(items.length&&!(CQ&&CQ.id===id)&&!confirm("Abrir este orçamento vai substituir os itens que estão na calculadora agora. Continuar?"))return;
  items=clone(d.items||[]);nid=Math.max(d.nid||1,items.reduce(function(m,i){return Math.max(m,(i.id||0)+1)},1));extraQ=d.extraQ||[];qOff=!!d.qOff;edId=null;
- QF.forEach(function(k){if($(k))$(k).value=d.fields&&d.fields[k]!==undefined?d.fields[k]:""});
+ QF.forEach(function(k){if($(k))$(k).value=d.fields&&d.fields[k]!==undefined?d.fields[k]:""});if(!$("dtipo").value)$("dtipo").value="orc";
  lastTxt=lastWa="";$("out").style.display="none";$("notas").innerHTML="";$("eb").classList.add("hid");$("addm").textContent="Adicionar item";
  CQ=dup?null:{id:id,status:q.status,client_id:q.client_id};$("q-status").value=dup?"enviado":q.status;
  show("calc");tab("txt");var r=render();qbar();

@@ -30,6 +30,14 @@ Sistema de orçamentos e clientes da **Oásis Vidros**. Ele funciona no celular 
 | Início | Mostra os próximos 5 compromissos. |
 | Permissões | Todos criam e editam. Só administradores **excluem**. Membros podem marcar como **cancelado**. |
 
+## PDFs: tipo de documento
+
+Na aba **PDFs** da calculadora há a escolha **Tipo de documento**: **Orçamento**, **Pedido concluído** ou **Recibo**. Vale para o PDF formal e o simples.
+
+- **Recibo:** "Recebemos de … a importância de R$ … (valor por extenso)…", com cidade, data e linha de assinatura da Oásis.
+- **Pedido concluído:** declaração de que o serviço foi entregue/instalado e linha de assinatura do cliente.
+- Campos deixados em branco (bairro, CEP, e-mail, frete etc.) **não aparecem** no PDF.
+
 ## Logo nos PDFs
 
 A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. Para trocar a logo: `python3 scripts/logo.py caminho/da/imagem.jpg` e depois faça o build de novo.
@@ -99,7 +107,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 60 testes
+BASE=http://localhost:8787 npm run test:e2e         # 69 testes
 npm run deploy                                      # publica na Cloudflare
 ```
 

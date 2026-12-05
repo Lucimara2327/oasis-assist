@@ -134,6 +134,23 @@ dialog .db{padding:4px 16px 18px}
 .row.done .t1{text-decoration:line-through;opacity:.7}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 @media (max-width:380px){.nav button{font-size:.6rem}}
+/* ===== Telas grandes: usar a largura toda (não só o meio) ===== */
+@media (min-width:960px){
+ main.wrap{max-width:none;margin:0;padding:22px 32px 40px}
+ .wide{max-width:none!important}
+ #v-settings main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}
+ #v-settings main>.h1{grid-column:1/-1}
+ #owner-area:not([hidden]){display:contents}
+ #cP,#cC{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:8px 18px;align-items:center}
+ #cP label,#cC label,#cP input,#cC input{margin:0}
+}
+@media (min-width:1200px){
+ #v-calc main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0 22px;align-items:start}
+ #v-calc main>.h1,#v-calc main>.qbar{grid-column:1/-1}
+}
+@media (min-width:1400px){
+ #cP,#cC{grid-template-columns:repeat(2,minmax(0,1fr) 200px)}
+}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -203,7 +220,7 @@ dialog .db{padding:4px 16px 18px}
  <div id="qbar" class="qbar" hidden><span id="qbar-t"></span><button class="s" id="qbar-new">Novo</button></div>
  <datalist id="dl-cli"></datalist>
 <h1 class="h1" style="margin-bottom:12px">Orçamento</h1>
-<div class="tabs"><button class="on" data-t="txt">💬 Mensagem</button><button data-t="man">✍️ Manual</button><button data-t="for">📑 PDFs</button></div>
+<div class="calc-l"><div class="tabs"><button class="on" data-t="txt">💬 Mensagem</button><button data-t="man">✍️ Manual</button><button data-t="for">📑 PDFs</button></div>
 
 <div class="pane on" id="p-txt"><div class="card">
 <label for="msg">Cole a mensagem do cliente</label>
@@ -228,7 +245,7 @@ dialog .db{padding:4px 16px 18px}
 </div></div>
 
 <div class="pane" id="p-for">
-<details class="card" id="dform"><summary>📑 PDF formal</summary>
+<div class="card"><label for="dtipo" style="margin-top:0">Tipo de documento</label><select id="dtipo"><option value="orc">Orçamento</option><option value="ped">Pedido concluído</option><option value="rec">Recibo</option></select><p class="note">Vale para o PDF formal e o simples. Campos deixados em branco não aparecem no PDF.</p></div><details class="card" id="dform"><summary>📑 PDF formal</summary>
 <label for="fcli">Cliente</label><input id="fcli">
 <label for="ftel">Telefone</label><input id="ftel" inputmode="tel">
 <label for="fend">Endereço</label><input id="fend">
@@ -250,7 +267,7 @@ dialog .db{padding:4px 16px 18px}
 <label for="av">Preço à vista (<span id="avp">5</span>%)</label><select id="av"><option value="0">Não mostrar</option><option value="1">Mostrar</option></select>
 <button id="gsimples">Gerar PDF simples</button></details>
 </div>
-<div id="flow"><div class="card"><h2 style="margin-top:0">Itens do orçamento</h2><div id="its"></div><div class="svcd"><label for="sloc">Local de instalação</label><input id="sloc" maxlength="120" autocomplete="off" placeholder="Ex.: banheiro da suíte, 2º andar"><label for="sobs">Observações</label><textarea id="sobs" maxlength="500" style="min-height:64px" placeholder="Ex.: cliente prefere instalação pela manhã"></textarea></div>
+</div><div id="flow"><div class="card"><h2 style="margin-top:0">Itens do orçamento</h2><div id="its"></div><div class="svcd"><label for="sloc">Local de instalação</label><input id="sloc" maxlength="120" autocomplete="off" placeholder="Ex.: banheiro da suíte, 2º andar"><label for="sobs">Observações</label><textarea id="sobs" maxlength="500" style="min-height:64px" placeholder="Ex.: cliente prefere instalação pela manhã"></textarea></div>
 <input id="tp" type="hidden" value="0">
 <div id="avs" style="margin-top:8px"></div>
 <div class="tot"><span>Total</span><span id="tt">R$ 0,00</span></div>
@@ -554,7 +571,7 @@ function printDoc(kind,auto){var r=render();
  if(!items.length){alert("Faça o cálculo primeiro, na aba Mensagem ou Manual.");return}
  if(r.iss.length){alert("Há itens incompletos. Corrija antes de gerar o documento.");return}
  if(kind==="simples"){printSimples(r);return}
- var cl=$("cli").value.trim(),tp=r.tp,os=items.map(function(it){return calc(it,C)}),sub=R2(os.reduce(function(s,o){return s+o.venda},0)),b="",ttl=kind==="calc"?"Conferência de cálculo":"Orçamento";
+ var cl=$("cli").value.trim(),tp=r.tp,os=items.map(function(it){return calc(it,C)}),sub=R2(os.reduce(function(s,o){return s+o.venda},0)),b="",ttl=kind==="calc"?"Conferência de cálculo":DOCT().n;
  var css="body{font:14px/1.5 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:18px;max-width:780px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:18px 0 6px}table{width:100%;border-collapse:collapse;margin:6px 0}td,th{padding:5px 6px;text-align:left;border-bottom:1px solid #ccc;vertical-align:top}.v{text-align:right;white-space:nowrap}.t td{font-weight:bold;border-top:2px solid #111}.m{color:#444;font-size:12px}.bar{margin-bottom:12px}.bar button{padding:10px 14px;font:inherit}.int{border:1px solid #b00;color:#b00;padding:6px 8px;margin:8px 0;font-weight:bold}@media print{.bar{display:none}}@page{margin:14mm}";
  b+='<h1>Oásis Vidraçaria</h1><div class="m">'+ttl+" — "+HOJE+(cl?" — Cliente: "+esc(cl):"")+"</div>";
  if(kind==="calc"){b+='<div class="int">DOCUMENTO INTERNO — contém custo e acréscimo. Não enviar ao cliente.</div>';
@@ -645,61 +662,87 @@ function ico(d,k,x,y,w,h){
  else if(k==="tampo"){d.fill(x+w*0.05,y+h*0.25,w*0.9,h*0.5,GL,GS,0.8,6);S(x+w*0.05,y+h*0.25,w*0.9,h*0.5)}
  else if(k==="ferragem"){B(x+w*0.1,y+h*0.2,w*0.35,3);B(x+w*0.1,y+h*0.7,w*0.35,3);B(x+w*0.12,y+h*0.2,3,h*0.53);D(x+w*0.7,y+h*0.3);D(x+w*0.7,y+h*0.7);d.ln(x+w*0.55,y+h*0.5,x+w*0.9,y+h*0.5,DK,1.2)}
  else{pn(x+w*0.15,y+h*0.05,w*0.7,h*0.9)}}
+var EMP={tel:"+55 75 8815-9008",ig:"@oasis_vidros",cnpj:"53.207.252/0001-52"};
+function jb2(){return LOGO2?atob(LOGO2.split(",")[1]):""}
+function cut(t,w,sz,b){var L=wrap(t,w,sz,b);return L.length>1?L[0].slice(0,-1)+"…":(L[0]||"")}
+/* ===== PDFs: tipo de documento (Orçamento / Pedido concluído / Recibo) e só campos preenchidos ===== */
+function DOCT(){var e=$("dtipo"),v=e?e.value:"orc",T={orc:{t:"ORÇAMENTO",n:"Orçamento",file:"Orcamento"},ped:{t:"PEDIDO CONCLUÍDO",n:"Pedido concluído",file:"Pedido-concluido"},rec:{t:"RECIBO",n:"Recibo",file:"Recibo"}};if(!T[v]){v="orc";if(e)e.value=v}var o=T[v];o.k=v;return o}
+var EXU=["","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","catorze","quinze","dezesseis","dezessete","dezoito","dezenove"],EXD=["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"],EXC=["","cento","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"];
+function ex3(n){if(n===100)return"cem";var c=Math.floor(n/100),r=n%100,p=[];if(c)p.push(EXC[c]);if(r)p.push(r<20?EXU[r]:EXD[Math.floor(r/10)]+(r%10?" e "+EXU[r%10]:""));return p.join(" e ")}
+function extenso(v){var t=Math.round(Math.abs(v)*100),r=Math.floor(t/100),c=t%100,g=[[Math.floor(r/1e6),1],[Math.floor(r%1e6/1000),2],[r%1000,3]],s="";
+ g.forEach(function(x){var n=x[0];if(!n)return;var w=x[1]===1?(n===1?"um milhão":ex3(n)+" milhões"):x[1]===2?(n===1?"mil":ex3(n)+" mil"):ex3(n);s+=s?((n<100||n%100===0)?" e ":" ")+w:w});
+ if(r)s+=r===1?" real":(r%1e6===0?" de reais":" reais");
+ if(c)s+=(r?" e ":"")+ex3(c)+(c===1?" centavo":" centavos");
+ return s||"zero real"}
 function pdfSimples(r){
- var d=Doc(420,595,true),pi=payInfo(r),cl=$("cli").value.trim(),fn=$("fone").value.trim(),BL="#2f5f8f",LN="#2f66a0",FL="#cddaea",IK="#223f5c",y=206,cw=[62,186,36,80],xs=[28],rows=[];
- d.text("OÁSIS VIDRAÇARIA",28,56,22,1,"#2b6396");d.text("ORÇAMENTO",31,72,11,1,BL);
+ var d=Doc(420,595,true),dt=DOCT(),pi=payInfo(r),cl=$("cli").value.trim(),fn=$("fone").value.trim(),BL="#2f5f8f",LN="#2f66a0",FL="#cddaea",IK="#223f5c",y=110,cw=[62,186,36,80],xs=[28],rows=[];
+ d.text("OÁSIS VIDRAÇARIA",28,56,22,1,"#2b6396");d.text(dt.t,31,72,11,1,BL);
  if(jb())d.img(312,24,80,80);
- ["Cliente: "+cl,"Fone: "+fn,"Data: "+HOJE].forEach(function(a,i){var yy=110+i*30;d.fill(28,yy,364,24,FL,null,0,8);d.text(wrap(a,340,10.5,0)[0],40,yy+16,10.5,0,BL)});
- cw.forEach(function(w,i){xs.push(xs[i]+w)});
+ var info=[];if(cl)info.push("Cliente: "+cl);if(fn)info.push("Fone: "+fn);info.push("Data: "+HOJE);
+ info.forEach(function(a){d.fill(28,y,364,24,FL,null,0,8);d.text(wrap(a,340,10.5,0)[0],40,y+16,10.5,0,BL);y+=30});
+ y+=6;cw.forEach(function(w,i){xs.push(xs[i]+w)});
  d.fill(28,y,364,20,FL,LN,1);["Quantidade","Produto","Cód","Total R$"].forEach(function(t,i){d.text(t,xs[i]+cw[i]/2,y+13.5,8.5,1,BL,"c")});
  y+=20;
  items.forEach(function(it){rows.push([String(it.q),desc(it).replace(/ — qtd \d+$/,""),calc(it,C).venda,icoOf(it)])});
  if(r.tp)rows.push(["","Transporte",r.tp]);
- while(rows.length<6)rows.push(null);
- rows.forEach(function(x){var ic=x&&x[3],L=x?wrap(x[1],cw[1]-10-(ic?30:0),8.5,0):[],h=Math.max(ic?30:22,L.length*10+8),k;
+ rows.forEach(function(x){var ic=x[3],L=wrap(x[1],cw[1]-10-(ic?30:0),8.5,0),h=Math.max(ic?30:22,L.length*10+8),k;
   for(k=0;k<4;k++)d.fill(xs[k],y,cw[k],h,null,LN,1);
-  if(x){d.text(x[0],xs[0]+cw[0]/2,y+h/2+3,8.5,0,IK,"c");L.forEach(function(t,i){d.text(t,xs[1]+5+(ic?30:0),y+(h-L.length*10)/2+8+i*10,8.5,0,IK)});if(ic)ico(d,ic,xs[1]+4,y+(h-24)/2,24,24);d.text(m2(x[2]),xs[3]+cw[3]-6,y+h/2+3,8.5,0,IK,"r")}
+  d.text(x[0],xs[0]+cw[0]/2,y+h/2+3,8.5,0,IK,"c");L.forEach(function(t,i){d.text(t,xs[1]+5+(ic?30:0),y+(h-L.length*10)/2+8+i*10,8.5,0,IK)});if(ic)ico(d,ic,xs[1]+4,y+(h-24)/2,24,24);d.text(m2(x[2]),xs[3]+cw[3]-6,y+h/2+3,8.5,0,IK,"r");
   y+=h});
- y+=14;d.fill(28,y,364,28,FL,null,0,10);d.text("VALOR TOTAL:",40,y+19,12,1,BL);d.text(brl(r.T),380,y+19,12,1,BL,"r");y+=46;
- d.text("FORMA DE PAGAMENTO:",28,y+10,8.5,0,BL);
- ["Dinheiro","PIX","Cartão"].forEach(function(o,i){var by=y+22+i*18;d.fill(44,by,10,10,pi.fp===o?LN:null,LN,1,2);d.text(o,60,by+8.5,9.5,0,BL)});
- d.fill(200,y,192,84,null,FL,1);d.text("Observações:",206,y+12,8.5,0,BL);
- var ol=svcPdf(),yy=y+26;if(pi.av)ol.push(["À vista ("+C.p.avista+"% de desconto): "+brl(pi.av),1]);if(r.pend)ol.push(["* Valores sujeitos a confirmação.",0]);
- ol.forEach(function(o){wrap(o[0],176,8.5,o[1]).forEach(function(t){d.text(t,206,yy,8.5,o[1],BL);yy+=11})});
- y+=84+30;d.text("CNPJ: "+EMP.cnpj,210,y,10.5,1,BL,"c");d.text("CONTATO: "+EMP.tel,210,y+16,10.5,1,BL,"c");
+ y+=14;d.fill(28,y,364,28,FL,null,0,10);d.text(dt.k==="rec"?"VALOR RECEBIDO:":"VALOR TOTAL:",40,y+19,12,1,BL);d.text(brl(dt.k==="rec"&&pi.av?pi.av:r.T),380,y+19,12,1,BL,"r");y+=42;
+ if(pi.fp){d.text("Forma de pagamento: "+pi.fp,28,y+10,9.5,1,BL);y+=22}
+ var ol=svcPdf();if(pi.av&&dt.k!=="rec")ol.push(["À vista ("+C.p.avista+"% de desconto): "+brl(pi.av),1]);if(r.pend&&dt.k==="orc")ol.push(["* Valores sujeitos a confirmação.",0]);
+ if(ol.length){var OL=[];ol.forEach(function(o){wrap(o[0],346,8.5,o[1]).forEach(function(t){OL.push([t,o[1]])})});var oh=OL.length*11+26;
+  d.fill(28,y,364,oh,null,FL,1);d.text("Observações:",36,y+13,8.5,1,BL);OL.forEach(function(o,i){d.text(o[0],36,y+27+i*11,8.5,o[1],BL)});y+=oh+12}
+ if(dt.k==="rec"){var v=dt.k==="rec"&&pi.av?pi.av:r.T;
+  wrap("Recebemos"+(cl?" de "+cl:"")+" a importância de "+brl(v)+" ("+extenso(v)+"), referente aos produtos e serviços descritos acima.",364,9.5,0).forEach(function(t){d.text(t,28,y+10,9.5,0,IK);y+=13});y+=6}
+ if(dt.k==="ped"){wrap("Produtos e serviços acima entregues, instalados e conferidos.",364,9.5,0).forEach(function(t){d.text(t,28,y+10,9.5,0,IK);y+=13});y+=6}
+ if(dt.k!=="orc"){y+=34;d.ln(110,y,310,y,"#8a8a8a",0.7);d.text(dt.k==="rec"?"Oásis Vidros":"Assinatura do cliente",210,y+12,8.5,0,IK,"c");d.text(HOJE,210,y+24,8,0,"#777777","c");y+=30}
+ y+=24;d.text("CNPJ: "+EMP.cnpj,210,y,10.5,1,BL,"c");d.text("CONTATO: "+EMP.tel,210,y+16,10.5,1,BL,"c");
  return d.finish()}
-var EMP={tel:"+55 75 8815-9008",ig:"@oasis_vidros",cnpj:"53.207.252/0001-52"};
-function jb2(){return LOGO2?atob(LOGO2.split(",")[1]):""}
-function cut(t,w,sz,b){var L=wrap(t,w,sz,b);return L.length>1?L[0].slice(0,-1)+"…":(L[0]||"")}
 function pdfFormal(r){
- var d=Doc(595,842,false),M=46,W=503,y=0,pi=payInfo(r),IK="#1a1a1a",SL="#3a3a4a",sum=0,c1=[149,130,50,80,94],c2=[58,100,118,125,102];
+ var d=Doc(595,842,false),dt=DOCT(),M=46,W=503,y=0,pi=payInfo(r),IK="#1a1a1a",SL="#3a3a4a",sum=0,c1=[149,130,50,80,94];
  function V(i){return $(i).value.trim()}
- function foot(){d.ln(69,796,525,796,"#8a8a8a",0.7);d.text("*Assinatura de conclusão",259,808,6.5,1,IK,"c");d.text("Oásis",525,810,12,1,"#9a9a9a","r")}
+ function foot(){d.ln(69,796,525,796,"#8a8a8a",0.7);d.text(dt.k==="rec"?"Oásis Vidros — "+HOJE:"*Assinatura de conclusão",259,808,6.5,1,IK,"c");d.text("Oásis",525,810,12,1,"#9a9a9a","r")}
  function top(){d.fill(10,18,558,4,"#57bb8a",null,0);y=48}
  function ens(h){if(y+h>770){foot();d.page();top()}}
  function trow(w,c,a,o){o=o||{};var sz=o.sz||9,L=c.map(function(t,i){return wrap(String(t),w[i]-12-(i===0&&o.ic?34:0),sz,o.b)}),n=Math.max.apply(null,L.map(function(z){return z.length})),h=Math.max(o.h||34,n*(sz+3)+14),x=M;ens(h);
   c.forEach(function(t,i){d.fill(x,y,w[i],h,null,IK,1);L[i].forEach(function(s,k){d.text(s,a[i]==="r"?x+w[i]-6:a[i]==="c"?x+w[i]/2:x+6+(i===0&&o.ic?34:0),y+h/2-((L[i].length-1)*(sz+3))/2+sz*0.35+k*(sz+3),sz,o.b,o.col||IK,a[i])});x+=w[i]});if(o.ic)ico(d,o.ic,M+5,y+(h-28)/2,28,28);y+=h}
+ function para(t,sz,b){wrap(t,W,sz||10,b).forEach(function(s){ens(15);d.text(s,M,y+11,sz||10,b,IK);y+=15})}
  top();
  d.fill(M,y,210,84,null,IK,1);
  ["CNPJ: "+EMP.cnpj,"Instagram: "+EMP.ig,"Telefone: "+EMP.tel].forEach(function(t,i){d.text(t,M+9,y+27+i*18,11,1,IK)});
  if(jb())d.img(M+W-112,y-4,112,112);
  y+=132;
- var Lf=[["Cliente:",V("cli")],["Endereço:",V("fend")],["Cidade:",V("fcid")],["Condições:",V("fcon")],["Vendedor:",V("fven")]],Rf=[["Telefone:",V("fone")],["Bairro:",V("fbai")],["CEP:",V("fcep")],["E-mail:",V("fmail")],["Frete por Conta:",V("ffpc")]];
- d.fill(M,y,W,92,null,IK,1);
- [[Lf,M+9],[Rf,M+W/2+4]].forEach(function(col){col[0].forEach(function(p,i){var yy=y+20+i*15,lw=tw(p[0],10,1)+4;d.text(p[0],col[1],yy,10,1,IK);d.text(cut(p[1],W/2-22-lw,10),col[1]+lw,yy,10,0,IK)})});
- y+=92+34;d.text("ORÇAMENTO",M,y,21,1,SL);y+=14;
+ // só os campos preenchidos, em duas colunas
+ var F=[["Cliente:",V("cli")],["Telefone:",V("fone")],["Endereço:",V("fend")],["Bairro:",V("fbai")],["Cidade:",V("fcid")],["CEP:",V("fcep")],["Condições:",V("fcon")],["E-mail:",V("fmail")],["Vendedor:",V("fven")],["Frete por Conta:",V("ffpc")]].filter(function(p){return p[1]});
+ if(F.length){var nr=Math.ceil(F.length/2),bh0=nr*15+17;
+  d.fill(M,y,W,bh0,null,IK,1);
+  F.forEach(function(p,i){var cx=i%2?M+W/2+4:M+9,yy=y+20+Math.floor(i/2)*15,lw=tw(p[0],10,1)+4;d.text(p[0],cx,yy,10,1,IK);d.text(cut(p[1],W/2-22-lw,10),cx+lw,yy,10,0,IK)});
+  y+=bh0+34}else y+=8;
+ d.text(dt.t,M,y,21,1,SL);d.text("Data: "+HOJE,M+W,y,10,0,SL,"r");y+=14;
  trow(c1,["PRODUTOS E SERVIÇOS","DESCRIÇÃO","Qt","VALOR\nUNITÁRIO","VALOR TOTAL"],["l","l","l","l","l"],{b:1,col:SL,sz:9.5,h:40});
  items.forEach(function(it){var o=calc(it,C),p=desc(it).replace(/ — qtd \d+$/,"").split(" — "),q=String(it.q);sum+=o.venda;
   trow(c1,[p[0],p.slice(1).join("\n"),q.length<2?"0"+q:q,brl(R2(o.venda/it.q)),brl(o.venda)],["l","l","c","r","r"],{ic:icoOf(it),h:40})});
+ if(r.tp){sum+=r.tp;trow(c1,["Transporte","","","",brl(r.tp)],["l","l","c","r","r"],{h:34})}
  sum=R2(sum);y+=28;
  var fre=nm(V("ffre")),out=nm(V("fouv")),ts=R2(sum+fre+out),dsc=pi.av?R2(ts*C.p.avista/100):0,tf=R2(ts-dsc);
- var lb=["FRETE","OUTROS(CÓD)","DESCONTO","TOTAL SEM DESCONTO","TOTAL FINAL"],vl=[fre?brl(fre):"",out?brl(out):"",dsc?"À vista ("+C.p.avista+"%)\n- "+brl(dsc):"",brl(ts),brl(tf)];
- var LL=lb.map(function(t,i){return wrap(t,c2[i]-10,7.5,1)}),VL=vl.map(function(t,i){return wrap(t,c2[i]-10,9.5,i===4)}),bh=Math.max(54,Math.max.apply(null,LL.map(function(z,i){return z.length*9+VL[i].length*12+22})));
- ens(bh);var x=M;
- lb.forEach(function(t,i){d.fill(x,y,c2[i],bh,null,IK,1);LL[i].forEach(function(s,k){d.text(s,x+5,y+13+k*9,7.5,1,IK)});if(vl[i])VL[i].forEach(function(s,k){d.text(s,x+5,y+13+LL[i].length*9+9+k*12,9.5,i===4,IK)});x+=c2[i]});
+ // só as caixas com valor; TOTAL FINAL sempre aparece
+ var B=[];if(fre)B.push(["FRETE",brl(fre)]);if(out)B.push(["OUTROS(CÓD)",brl(out)]);if(dsc){B.push(["DESCONTO","À vista ("+C.p.avista+"%)\n- "+brl(dsc)]);B.push(["TOTAL SEM DESCONTO",brl(ts)])}
+ B.push([dt.k==="rec"?"VALOR RECEBIDO":"TOTAL FINAL",brl(tf)]);
+ var bw=B.length===1?200:W/B.length,bx0=B.length===1?M+W-bw:M,last=B.length-1;
+ var LL=B.map(function(b){return wrap(b[0],bw-10,7.5,1)}),VL=B.map(function(b,i){return wrap(b[1],bw-10,9.5,i===last)}),bh=Math.max(54,Math.max.apply(null,LL.map(function(z,i){return z.length*9+VL[i].length*12+22})));
+ ens(bh);var x=bx0;
+ B.forEach(function(b,i){d.fill(x,y,bw,bh,null,IK,1);LL[i].forEach(function(s,k){d.text(s,x+5,y+13+k*9,7.5,1,IK)});VL[i].forEach(function(s,k){d.text(s,x+5,y+13+LL[i].length*9+9+k*12,9.5,i===last,IK)});x+=bw});
  y+=bh;
  var sv2=svcTxt();if(sv2.length){y+=12;sv2.forEach(function(s){wrap(s,W,9.5,0).forEach(function(t){ens(14);d.text(t,M,y+10,9.5,0,IK);y+=13})})}
- if(r.pend){y+=8;ens(14);d.text("* Valores sujeitos a confirmação.",M,y+8,8.5,0,"#555555")}
+ if(pi.fp&&!V("fcon")){y+=6;para("Forma de pagamento: "+pi.fp,9.5,0)}
+ if(r.pend&&dt.k==="orc"){y+=8;ens(14);d.text("* Valores sujeitos a confirmação.",M,y+8,8.5,0,"#555555")}
+ if(dt.k==="rec"){y+=22;para("Recebemos"+(V("cli")?" de "+V("cli"):"")+" a importância de "+brl(tf)+" ("+extenso(tf)+"), referente aos produtos e serviços descritos acima."+(V("fcon")||pi.fp?" Pagamento: "+(V("fcon")||pi.fp)+".":""));
+  y+=8;para((V("fcid")?V("fcid")+", ":"")+HOJE+".");
+  y+=40;ens(30);d.ln(M+120,y,M+W-120,y,"#8a8a8a",0.7);d.text("Oásis Vidros — CNPJ "+EMP.cnpj,M+W/2,y+12,8.5,0,IK,"c");y+=20}
+ if(dt.k==="ped"){y+=22;para("Declaro que recebi os produtos e serviços descritos acima, instalados e em perfeito estado.");
+  y+=36;ens(30);d.ln(M+120,y,M+W-120,y,"#8a8a8a",0.7);d.text("Assinatura do cliente"+(V("cli")?" — "+V("cli"):""),M+W/2,y+12,8.5,0,IK,"c");y+=20}
  foot();return d.finish()}
 function pdfA4(kind,r){
  var d=Doc(595,842,false),M=40,y=40,pi=payInfo(r),cl=$("cli").value.trim(),fn=$("fone").value.trim(),cal=kind==="calc",BL="#2f5f8f",FL="#cddaea",LN="#2f66a0",IK="#222222",cw=[28,325,52,110];
@@ -712,7 +755,7 @@ function pdfA4(kind,r){
   y+=h}
  function trow(c,al,o){o=o||{};var L=c.map(function(t,i){return wrap(String(t),cw[i]-10,9,o.b)}),h=Math.max.apply(null,L.map(function(a){return a.length}))*12+8,x=M;ens(h);
   c.forEach(function(t,i){d.fill(x,y,cw[i],h,o.f||null,LN,0.8);L[i].forEach(function(s,k){d.text(s,al[i]==="r"?x+cw[i]-5:al[i]==="c"?x+cw[i]/2:x+5,y+13+k*12,9,o.b?1:0,IK,al[i])});x+=cw[i]});y+=h}
- d.text("OÁSIS VIDRAÇARIA",M,y+22,20,1,"#2b6396");d.text(cal?"CONFERÊNCIA DE CÁLCULO":"ORÇAMENTO",M+2,y+38,11,1,BL);
+ d.text("OÁSIS VIDRAÇARIA",M,y+22,20,1,"#2b6396");d.text(cal?"CONFERÊNCIA DE CÁLCULO":DOCT().t,M+2,y+38,11,1,BL);
  if(jb())d.img(M+515-62,y-2,62,62);
  y+=70;d.text("Data: "+HOJE,M,y+10,10,0,IK);if(cl)d.text("Cliente: "+cl,M,y+25,10,0,IK);if(fn)d.text("Fone: "+fn,M,y+40,10,0,IK);y+=54;
  if(cal){d.fill(M,y,515,22,null,"#b00020",1,4);d.text("DOCUMENTO INTERNO — contém custo e acréscimo. Não enviar ao cliente.",M+8,y+15,9,1,"#b00020");y+=34;
@@ -738,7 +781,7 @@ function makePdf(kind,btn){var r=render();
  if(!items.length){alert("Faça o cálculo primeiro, na aba Mensagem ou Manual.");return}
  if(r.iss.length){alert("Há itens incompletos. Corrija antes de gerar o documento.");return}
  try{var u8=kind==="simples"?pdfSimples(r):kind==="formal"?pdfFormal(r):pdfA4(kind,r),cl=($("cli").value.trim()||"Oasis").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  savePdf(u8,(kind==="simples"?"Pedido":kind==="formal"?"Orcamento":"Calculo")+"-"+cl+"-"+HOJE.replace(/\//g,"-")+".pdf");
+  savePdf(u8,(kind==="calc"?"Calculo":DOCT().file+(kind==="simples"?"-simples":""))+"-"+cl+"-"+HOJE.replace(/\//g,"-")+".pdf");
   var b=$(btn),t=b.textContent;b.textContent="✅ PDF baixado";setTimeout(function(){b.textContent=t},2500)}
  catch(e){printDoc(kind)}}
 function printSimples(r){var pi=payInfo(r);function bx(n){return'<span class="bx'+(pi.fp===n?" on":"")+'"></span>'}
@@ -781,7 +824,7 @@ upd();defPux();cfgRows();render();showSaved();
 var TZ="America/Bahia",ME=null,CQ=null,VIEW="home",QFILTER="todos",AFILTER="prox";
 var DB=null,OUT=[],CONFLICTS=[],SYNCING=false,ONLINE=navigator.onLine,LASTSYNC=0,TIMER=null,PRICE_T=null;
 var CACHE_KEY="oa_cache_v1",OUT_KEY="oa_outbox_v1",ME_KEY="oa_me";
-var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg"];
+var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg","dtipo"];
 var ST={rascunho:"Rascunho",enviado:"Aguardando aprovação",aprovado:"Aprovado",recusado:"Recusado",cancelado:"Cancelado"};
 
 function canEditPrices(){return !!(ME&&ME.role==="owner")}
@@ -904,7 +947,7 @@ function qRow(q){var n=(q.data&&q.data.items||[]).length;
 function approvedAt(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x){if(x.s==="aprovado")t=x.at});return t||q.updated_at}
 
 function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false}).format(new Date());
- $("hi").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+(ME?", "+ME.name.split(" ")[0]:"")+"!";
+ $("hi").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", Equipe Oásis!";
  $("today").textContent=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"});
  $("banners").innerHTML=banners();
  var Q=quotesArr(),mo=ym(Date.now()),ap=Q.filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===mo}),env=Q.filter(function(q){return q.status==="enviado"}),rs=Q.filter(function(q){return q.status==="rascunho"});
@@ -959,7 +1002,7 @@ function saveQuote(draft){if(!ME)return;var r=render();
  var data={items:clone(items),nid:nid,fields:quoteFields(),extraQ:extraQ,qOff:qOff,pricing:clone(C),hist:hist,wa:lastWa,incompleto:r.iss.length>0};
  queue("quotes",id,{client_id:cid,client_name:cl,phone:ph,status:st,data:data,total:r.T,cost_total:R2(cost),text:lastTxt||""});
  CQ={id:id,status:st,client_id:cid};qbar();toast(draft?"Rascunho salvo.":"Orçamento salvo.")}
-function onNovo(){CQ=null;$("sloc").value=$("sobs").value="";$("q-status").value="enviado";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
+function onNovo(){CQ=null;$("sloc").value=$("sobs").value="";$("q-status").value="enviado";$("dtipo").value="orc";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
 function newQuote(c){show("calc");
  if(items.length||CQ){$("novo").click();if(items.length)return}else onNovo();
  tab("txt");if(c){$("cli").value=$("fcli").value=c.name;$("fone").value=$("ftel").value=c.phone||c.whatsapp||"";fillFromClient(c)}}
@@ -967,7 +1010,7 @@ function fillFromClient(c){$("fend").value=c.address||"";$("fbai").value=c.distr
 function openQuote(id,dup){var q=DB.quotes[id];if(!q)return;var d=q.data||{};closeDlg();
  if(items.length&&!(CQ&&CQ.id===id)&&!confirm("Abrir este orçamento vai substituir os itens que estão na calculadora agora. Continuar?"))return;
  items=clone(d.items||[]);nid=Math.max(d.nid||1,items.reduce(function(m,i){return Math.max(m,(i.id||0)+1)},1));extraQ=d.extraQ||[];qOff=!!d.qOff;edId=null;
- QF.forEach(function(k){if($(k))$(k).value=d.fields&&d.fields[k]!==undefined?d.fields[k]:""});
+ QF.forEach(function(k){if($(k))$(k).value=d.fields&&d.fields[k]!==undefined?d.fields[k]:""});if(!$("dtipo").value)$("dtipo").value="orc";
  lastTxt=lastWa="";$("out").style.display="none";$("notas").innerHTML="";$("eb").classList.add("hid");$("addm").textContent="Adicionar item";
  CQ=dup?null:{id:id,status:q.status,client_id:q.client_id};$("q-status").value=dup?"enviado":q.status;
  show("calc");tab("txt");var r=render();qbar();

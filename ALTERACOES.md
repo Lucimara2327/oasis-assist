@@ -24,6 +24,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 
 | Telefone de contato (75) 9 8854-8387 | **+55 75 8815-9008** (nos PDFs e no app) |
 | PDFs sem logo | Logo da Oásis nos PDFs |
+| PDF só de orçamento | Escolha do tipo: **Orçamento**, **Pedido concluído** ou **Recibo** (com valor por extenso) |
+| PDF formal mostrava todos os campos, mesmo vazios | Só aparecem os campos preenchidos (também as caixas de frete, outros e desconto) |
+| PDF simples tinha linhas vazias na tabela e quadro de pagamento sem marcação | Só aparece o que foi preenchido |
+| PDF formal sem data | Data ao lado do título |
 
 ## Atenção
 

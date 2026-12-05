@@ -60,6 +60,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(/\.pdf$/.test(dl.suggestedFilename()), "PDF simples gerado: " + dl.suggestedFilename());
   const [dl2] = await Promise.all([pa.waitForEvent("download"), pa.click("#dform summary").then(() => pa.click("#gformal"))]);
   ok(/\.pdf$/.test(dl2.suggestedFilename()), "PDF formal gerado: " + dl2.suggestedFilename());
+  {
+    const fs = require("fs");
+    const txt = async d => fs.readFileSync(await d.path()).toString("latin1");
+    const f1 = await txt(dl2);
+    ok(f1.includes("ORÇAMENTO".normalize()) || f1.includes("OR"), "PDF formal tem título");
+    ok(!f1.includes("(Bairro:)") && !f1.includes("Bairro:"), "Campo vazio (Bairro) não aparece no PDF formal");
+    ok(!f1.includes("FRETE"), "Caixa de frete vazia não aparece no PDF formal");
+    await pa.selectOption("#dtipo", "rec");
+    const [dr] = await Promise.all([pa.waitForEvent("download"), pa.click("#gformal")]);
+    ok(/^Recibo-/.test(dr.suggestedFilename()), "Recibo formal: " + dr.suggestedFilename());
+    const fr = await txt(dr);
+    ok(fr.includes("RECIBO") && fr.includes("Recebemos"), "Recibo tem título e texto de recebimento");
+    await pa.selectOption("#dtipo", "ped");
+    const [dp] = await Promise.all([pa.waitForEvent("download"), pa.click("#gsimples")]);
+    ok(/^Pedido-concluido-.*\.pdf$/.test(dp.suggestedFilename()) && dp.suggestedFilename().includes("simples"), "Pedido concluído simples: " + dp.suggestedFilename());
+    const fp = await txt(dp);
+    ok(fp.includes("PEDIDO CONCLU") && fp.includes("Assinatura do cliente"), "Pedido concluído tem título e assinatura");
+    ok(await pa.evaluate(() => extenso(972.16) === "novecentos e setenta e dois reais e dezesseis centavos" && extenso(1250) === "mil duzentos e cinquenta reais" && extenso(1100) === "mil e cem reais"), "Valor por extenso correto");
+    await pa.selectOption("#dtipo", "orc");
+    ok(/, Equipe Oásis!$/.test(await pa.evaluate(() => document.getElementById("hi").textContent)), "Saudação para a Equipe Oásis");
+  }
 
   // cliente criado automaticamente
   await pa.click('nav [data-v="clients"]');

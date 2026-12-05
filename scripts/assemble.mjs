@@ -8,6 +8,7 @@ const orig = readFileSync(root + "original/calculadora-original.html", "utf8");
 const shell = readFileSync(root + "src/shell.html", "utf8");
 const appCss = readFileSync(root + "src/app.css", "utf8");
 const appJs = readFileSync(root + "src/app.js", "utf8");
+const pdfJs = readFileSync(root + "src/pdfs.js", "utf8");
 
 function between(s, a, b) { const i = s.indexOf(a), j = s.indexOf(b, i + a.length); if (i < 0 || j < 0) throw new Error("trecho não encontrado: " + a); return s.slice(i + a.length, j); }
 function rep(s, from, to, label) {
@@ -30,6 +31,9 @@ if (preStart < 0 || preEnd < 0) throw new Error("bloco de preços não encontrad
 let pre = markup.slice(preStart, preEnd).trim();
 markup = markup.slice(0, preStart) + markup.slice(preEnd);
 pre = rep(pre, '<div class="pane" id="p-pre">', '<div id="p-pre">', "preços fora das abas");
+// telas grandes: calculadora em duas colunas (entrada à esquerda, itens/total à direita)
+markup = rep(markup, '<div class="tabs">', '<div class="calc-l"><div class="tabs">', "coluna esquerda da calculadora");
+markup = rep(markup, '<div id="flow">', '</div><div id="flow">', "coluna direita da calculadora");
 pre = rep(pre, 'Todos os valores são editáveis e ficam salvos neste aparelho. Os orçamentos já adicionados usam os preços atuais da tabela.',
   'Tabela oficial da empresa: a mesma em todos os aparelhos. Os orçamentos abertos na calculadora usam os preços atuais da tabela.', "texto da tabela");
 markup = rep(markup, '<input id="cli">', '<input id="cli" list="dl-cli" autocomplete="off">', "cliente com lista");
@@ -64,10 +68,19 @@ js = rep(js, 'if(p!=="abrir"&&p!=="correr")it.fol=0;', 'if(p!=="abrir"&&p!=="cor
 js = rep(js, '  if(prod==="box")sug("💡 Box: pergunte o modelo (frontal de correr, de abrir, de canto, camarão…). Hoje só o box frontal de correr tem preço.");\n', '', "box sem pergunta de tipo de abertura");
 js = rep(js, 't+="\\n\\nTOTAL: "+brl(r.T);', 'var sv0=svcTxt();if(sv0.length)t+="\\n"+sv0.join("\\n");t+="\\n\\nTOTAL: "+brl(r.T);', "serviço no texto");
 js = rep(js, 'w+="\\n*Total: "+brl(r.T)+"*";', 'var sv1=svcTxt();if(sv1.length)w+="\\n"+sv1.join("\\n")+"\\n";w+="\\n*Total: "+brl(r.T)+"*";', "serviço no WhatsApp");
-js = rep(js, 'var ol=[],yy=y+26;', 'var ol=svcPdf(),yy=y+26;', "serviço no PDF simples");
-js = rep(js, ' y+=bh;\n if(r.pend){y+=8;', ' y+=bh;\n var sv2=svcTxt();if(sv2.length){y+=12;sv2.forEach(function(s){wrap(s,W,9.5,0).forEach(function(t){ens(14);d.text(t,M,y+10,9.5,0,IK);y+=13})})}\n if(r.pend){y+=8;', "serviço no PDF formal");
 js = rep(js, 'if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});', 'svcTxt().forEach(function(s){line(s,null,{nl:1})});if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});', "serviço no PDF A4");
 js = rep(js, `'<div class="obs">Observações:'+`, `'<div class="obs">Observações:'+svcTxt().map(function(s){return"<br>"+esc(s)}).join("")+`, "serviço na impressão");
+
+// PDFs simples e formal reescritos em src/pdfs.js: tipo de documento (Orçamento / Pedido concluído / Recibo)
+// e só aparecem os campos preenchidos. O motor de cálculo não é tocado.
+function cutFn(src, a, b, label) { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0 || src.indexOf(a, i + 1) >= 0) throw new Error("bloco não encontrado: " + label); return src.slice(0, i) + src.slice(j); }
+js = cutFn(js, "function pdfSimples(r){", "var EMP=", "PDF simples");
+js = cutFn(js, "function pdfFormal(r){", "function pdfA4(", "PDF formal");
+js = rep(js, "function pdfA4(kind,r){", pdfJs + "function pdfA4(kind,r){", "novos PDFs");
+js = rep(js, 'd.text(cal?"CONFERÊNCIA DE CÁLCULO":"ORÇAMENTO"', 'd.text(cal?"CONFERÊNCIA DE CÁLCULO":DOCT().t', "tipo no PDF A4");
+js = rep(js, 'ttl=kind==="calc"?"Conferência de cálculo":"Orçamento"', 'ttl=kind==="calc"?"Conferência de cálculo":DOCT().n', "tipo na impressão");
+js = rep(js, '(kind==="simples"?"Pedido":kind==="formal"?"Orcamento":"Calculo")', '(kind==="calc"?"Calculo":DOCT().file+(kind==="simples"?"-simples":""))', "nome do arquivo pelo tipo");
+markup = rep(markup, '<details class="card" id="dform">', '<div class="card"><label for="dtipo" style="margin-top:0">Tipo de documento</label><select id="dtipo"><option value="orc">Orçamento</option><option value="ped">Pedido concluído</option><option value="rec">Recibo</option></select><p class="note">Vale para o PDF formal e o simples. Campos deixados em branco não aparecem no PDF.</p></div><details class="card" id="dform">', "escolha do tipo de documento");
 
 // Telefone de contato (vai no texto, WhatsApp e PDFs)
 js = rep(js, 'tel:"(75) 9 8854-8387"', 'tel:"+55 75 8815-9008"', "novo telefone de contato");
