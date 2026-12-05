@@ -80,6 +80,15 @@ Se não houver internet, ou se a IA falhar ou estiver no limite, o app usa o lei
 - **Limite:** 60 usos por pessoa por hora.
 - **Custo:** o plano gratuito da Workers AI dá 10 mil "neurons" por dia, o suficiente para algumas centenas de mensagens por dia.
 
+## Modo claro e escuro
+
+O botão ☀️/🌙 no topo troca entre o modo escuro (o padrão, com as cores de sempre) e o modo claro. Também dá para escolher em **Ajustes → Este aparelho → Aparência**:
+
+- **Escuro** ou **Claro**;
+- **Automático:** segue o modo do celular ou do computador.
+
+A escolha vale só para aquele aparelho. Os PDFs não mudam.
+
 ## Logo nos PDFs
 
 A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. Para trocar a logo: `python3 scripts/logo.py caminho/da/imagem.jpg` e depois faça o build de novo.
@@ -151,7 +160,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 104 testes (no computador a IA não existe: o teste confere que o leitor normal assume)
+BASE=http://localhost:8787 npm run test:e2e         # 108 testes (no computador a IA não existe: o teste confere que o leitor normal assume)
 npm run deploy                                      # publica na Cloudflare
 ```
 

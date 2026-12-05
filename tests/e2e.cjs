@@ -365,6 +365,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rai = await pb.request.post(BASE + "/api/ai/interpret", { headers: { "content-type": "application/json" }, data: { text: "box" } });
   ok(rai.status() === 403, "API da IA recusa chamada sem proteção CSRF (" + rai.status() + ")");
 
+  // ===== Tema claro / escuro =====
+  ok(await pa.evaluate(() => !document.documentElement.dataset.theme), "Tema escuro é o padrão");
+  await pa.click("#theme-btn");
+  ok(await pa.evaluate(() => document.documentElement.dataset.theme === "light" && getComputedStyle(document.body).backgroundColor === "rgb(238, 246, 245)"), "Botão troca para o modo claro");
+  await pa.reload(); await pa.waitForSelector("#app:not([hidden])");
+  ok(await pa.evaluate(() => document.documentElement.dataset.theme === "light"), "Modo claro continua depois de recarregar");
+  await pa.evaluate(() => go("settings")); await pa.selectOption("#theme-sel", "dark");
+  ok(await pa.evaluate(() => !document.documentElement.dataset.theme), "Ajustes › Aparência volta para o escuro");
+
   ok(errs.length === 0, "Sem erros de JavaScript" + (errs.length ? ": " + errs.join(" | ") : ""));
   console.log(fails ? `\n${fails} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");
   await b.close(); process.exit(fails ? 1 : 0);

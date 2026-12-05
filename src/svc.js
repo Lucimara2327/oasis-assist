@@ -69,3 +69,14 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
  var a=$("svc-add");if(a)a.onclick=function(){svcForm(null)};
  var l=$("svc-list");if(l)l.onclick=function(e){var r=e.target.closest("[data-svc]");if(r)svcForm(r.dataset.svc)};
  syncCustom();cxRows();})();
+
+/* ---------- tema claro / escuro ---------- */
+function themePref(){try{return localStorage.getItem("oa_theme")||"dark"}catch(e){return"dark"}}
+function applyTheme(){var t=themePref(),l=t==="light"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches);
+ if(l)document.documentElement.dataset.theme="light";else delete document.documentElement.dataset.theme;
+ var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=l?"#eef6f5":"#04292c";var s=$("theme-sel");if(s)s.value=t}
+function setTheme(t){try{localStorage.setItem("oa_theme",t)}catch(e){}applyTheme()}
+(function(){var b=$("theme-btn");if(b)b.onclick=function(){setTheme(document.documentElement.dataset.theme==="light"?"dark":"light")};
+ var s=$("theme-sel");if(s)s.onchange=function(){setTheme(s.value)};
+ if(window.matchMedia){var mq=matchMedia("(prefers-color-scheme: light)");var f=function(){if(themePref()==="auto")applyTheme()};if(mq.addEventListener)mq.addEventListener("change",f);else if(mq.addListener)mq.addListener(f)}
+ applyTheme()})();
