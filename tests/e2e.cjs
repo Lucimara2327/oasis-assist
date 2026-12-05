@@ -177,6 +177,45 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pa.waitForSelector("#app:not([hidden])"); ok(true, "Entrou de novo");
   await pa.waitForFunction(() => quotesArr().length === 2, null, { timeout: 10000 }); ok(true, "Dados recarregados do servidor após login");
   await pa.screenshot({ path: SHOTS + "/m-home2.png", fullPage: true });
+  // ---------- Agenda (Fase 2) ----------
+  await pa.click('nav [data-v="quotes"]'); await pa.click('#q-chips [data-qf="todos"]');
+  await pa.click("#q-list [data-q]"); await pa.waitForSelector("#qd-ag");
+  await pa.click("#qd-ag"); await pa.waitForSelector("#ef");
+  ok((await pa.inputValue("#ef-cli")).length > 0, "Agendar a partir do orçamento já preenche o cliente");
+  const amanha = await pa.evaluate(() => addDays(todayISO(), 1));
+  await pa.fill("#ef-date", amanha); await pa.fill("#ef-time", "09:30"); await pa.fill("#ef-addr", "Rua das Flores, 10");
+  await pa.click("#ef button[type=submit]");
+  await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
+  await pa.click('nav [data-v="agenda"]');
+  ok((await pa.textContent("#a-list")).includes("Amanhã") && (await pa.textContent("#a-list")).includes("09:30"), "Compromisso aparece na agenda (amanhã 09:30)");
+  // compromisso atrasado criado direto
+  await pa.click('#v-agenda [data-go="newevent"]'); await pa.waitForSelector("#ef");
+  await pa.selectOption("#ef-kind", "entrega"); await pa.fill("#ef-date", await pa.evaluate(() => addDays(todayISO(), -2)));
+  await pa.fill("#ef-cli", "Carlos Lima"); await pa.fill("#ef-phone", "75 99999-0000");
+  await pa.click("#ef button[type=submit]"); await sleep(300);
+  await pa.click('#a-chips [data-af="atr"]');
+  ok((await pa.textContent("#a-list")).includes("Carlos Lima") && (await pa.textContent("#a-list")).includes("atrasado"), "Filtro Atrasados mostra o compromisso vencido");
+  await pa.click("#a-list [data-e]"); await pa.waitForSelector("#ed-st");
+  const wa = await pa.evaluate(() => { var e = eventsArr().filter(x => x.client_name === "Carlos Lima")[0]; return remindText(e); });
+  ok(/Oásis Vidros/.test(wa) && /entrega/.test(wa), "Texto de lembrete do WhatsApp: " + wa.slice(0, 70) + "…");
+  await pa.selectOption("#ed-st", "concluido"); await pa.click("#dlg-x");
+  await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
+  ok(!(await pa.textContent("#a-list")).includes("Carlos Lima"), "Concluído sai da lista de atrasados");
+  await pa.screenshot({ path: SHOTS + "/m-agenda.png", fullPage: true });
+  // membro vê a agenda sincronizada e não pode excluir
+  await pb.evaluate(() => syncNow()); await pb.click('nav [data-v="agenda"]');
+  await pb.waitForFunction(() => document.querySelector("#a-list").textContent.includes("09:30"), null, { timeout: 15000 });
+  ok(true, "Membro vê o compromisso no outro aparelho");
+  await pb.click("#a-list [data-e]"); await pb.waitForSelector("#ed-st");
+  ok(!(await pb.isVisible("#ed-del")), "Membro não vê o botão Excluir compromisso");
+  const evId = await pb.evaluate(() => eventsArr()[0].id);
+  const rd = await pb.request.delete(BASE + "/api/events/" + evId, { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { base_version: 1 } });
+  ok(rd.status() === 403, "API recusa membro excluindo compromisso (" + rd.status() + ")");
+  const rbad = await pb.request.put(BASE + "/api/events/" + "11111111-1111-4111-8111-111111111111", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { kind: "festa", date: "2026-13-40" } });
+  ok(rbad.status() === 400, "API recusa compromisso inválido (" + rbad.status() + ")");
+  await pb.screenshot({ path: SHOTS + "/d-agenda.png" }); await pb.click("#dlg-x");
+  await pb.click('nav [data-v="home"]');
+  ok((await pb.textContent("#h-agenda")).includes("09:30"), "Início mostra os próximos compromissos");
   await pa.click('nav [data-v="calc"]'); await pa.screenshot({ path: SHOTS + "/m-calc.png", fullPage: true });
   await pb.click('nav [data-v="clients"]'); await pb.click("#c-list [data-c]"); await sleep(300); await pb.screenshot({ path: SHOTS + "/d-client.png" });
 

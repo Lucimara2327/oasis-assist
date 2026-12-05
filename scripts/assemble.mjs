@@ -1,7 +1,7 @@
 // Monta public/index.html a partir da calculadora ORIGINAL + casca do app.
 // Cada troca no original precisa encontrar o trecho exatamente 1 vez; senão o build para.
 // Lista das trocas = documentação das mudanças na calculadora (ver ALTERACOES.md).
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const root = new URL("..", import.meta.url).pathname;
 const orig = readFileSync(root + "original/calculadora-original.html", "utf8");
@@ -68,6 +68,19 @@ js = rep(js, 'var ol=[],yy=y+26;', 'var ol=svcPdf(),yy=y+26;', "serviço no PDF 
 js = rep(js, ' y+=bh;\n if(r.pend){y+=8;', ' y+=bh;\n var sv2=svcTxt();if(sv2.length){y+=12;sv2.forEach(function(s){wrap(s,W,9.5,0).forEach(function(t){ens(14);d.text(t,M,y+10,9.5,0,IK);y+=13})})}\n if(r.pend){y+=8;', "serviço no PDF formal");
 js = rep(js, 'if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});', 'svcTxt().forEach(function(s){line(s,null,{nl:1})});if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});', "serviço no PDF A4");
 js = rep(js, `'<div class="obs">Observações:'+`, `'<div class="obs">Observações:'+svcTxt().map(function(s){return"<br>"+esc(s)}).join("")+`, "serviço na impressão");
+
+// Telefone de contato (vai no texto, WhatsApp e PDFs)
+js = rep(js, 'tel:"(75) 9 8854-8387"', 'tel:"+55 75 8815-9008"', "novo telefone de contato");
+// Logo nos PDFs: se existirem assets/logo-400.jpg e assets/logo-256.jpg (JPEG RGB baseline), entram aqui
+{
+  const f1 = root + "assets/logo-400.jpg";
+  if (existsSync(f1)) {
+    const d1 = "data:image/jpeg;base64," + readFileSync(f1).toString("base64");
+    // uma cópia só (LOGO2 reaproveita a mesma imagem) para o app ficar leve
+    js = rep(js, 'var LOGO="";var LOGO2="";', `var LOGO="${d1}";var LOGO2=LOGO;`, "logo da Oásis nos PDFs");
+    console.log("logo incluída nos PDFs ✔");
+  } else console.log("aviso: sem assets/logo-400.jpg — PDFs saem sem logo");
+}
 
 // O motor de cálculo não pode ter mudado
 if (between("<x>" + js, "/*ENGINE*/", "/*END*/") !== engine) throw new Error("O motor de cálculo foi alterado!");

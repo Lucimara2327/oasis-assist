@@ -118,6 +118,30 @@ function cleanQuote(b) {
   };
 }
 
+const EVENT_KINDS = ["medicao", "instalacao", "entrega", "manutencao", "visita", "outro"];
+const EVENT_STATUS = ["agendado", "confirmado", "concluido", "cancelado"];
+function cleanEvent(b) {
+  const kind = str(b.kind || "outro", 20, true, "tipo");
+  if (!EVENT_KINDS.includes(kind)) throw new HttpError(400, "Tipo de compromisso inválido");
+  const status = str(b.status || "agendado", 20, true, "situação");
+  if (!EVENT_STATUS.includes(status)) throw new HttpError(400, "Situação inválida");
+  const date = str(b.date, 10, true, "data");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date + "T00:00:00Z"))) throw new HttpError(400, "Data inválida");
+  const time = str(b.time, 5, false, "hora");
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new HttpError(400, "Hora inválida");
+  return {
+    kind, status, date, time,
+    title: str(b.title, 200, false, "título"),
+    client_id: b.client_id ? uuid(b.client_id) : null,
+    quote_id: b.quote_id ? uuid(b.quote_id) : null,
+    client_name: str(b.client_name, 200, false, "cliente"),
+    phone: str(b.phone, 40, false, "telefone"),
+    address: str(b.address, 300, false, "endereço"),
+    assigned_to: str(b.assigned_to, 64, false, "responsável"),
+    notes: str(b.notes, 2000, false, "observações"),
+  };
+}
+
 async function upsert(env, table, id, fields, baseVersion, user, extraInsert) {
   const now = Date.now();
   const cur = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
@@ -230,13 +254,14 @@ async function api(req, env, url) {
   if (p === "/api/sync" && m === "GET") {
     const since = Math.max(0, Number(url.searchParams.get("since")) || 0);
     const now = Date.now();
-    const [c, q, s, u] = await env.DB.batch([
+    const [c, q, s, u, e] = await env.DB.batch([
       env.DB.prepare("SELECT * FROM clients WHERE updated_at>? ORDER BY updated_at").bind(since),
       env.DB.prepare("SELECT * FROM quotes WHERE updated_at>? ORDER BY updated_at").bind(since),
       env.DB.prepare("SELECT * FROM settings WHERE updated_at>?").bind(since),
       env.DB.prepare("SELECT id,name FROM users"),
+      env.DB.prepare("SELECT * FROM events WHERE updated_at>? ORDER BY updated_at").bind(since),
     ]);
-    return json({ now, clients: c.results, quotes: q.results, settings: s.results, users: u.results });
+    return json({ now, clients: c.results, quotes: q.results, settings: s.results, users: u.results, events: e.results });
   }
 
   let mm;
@@ -264,6 +289,18 @@ async function api(req, env, url) {
       return json(await upsert(env, "quotes", id, f, Number(b.base_version), user, { col: "number", expr: "(SELECT COALESCE(MAX(number),0)+1 FROM quotes)" }));
     }
     if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "quotes", id, Number(b.base_version), user)); }
+  }
+
+  if ((mm = p.match(/^\/api\/events\/([^/]+)$/))) {
+    const id = uuid(mm[1]);
+    if (m === "PUT") {
+      const b = await body(req);
+      const f = cleanEvent(b);
+      if (f.client_id && !(await env.DB.prepare("SELECT 1 FROM clients WHERE id=?").bind(f.client_id).first())) f.client_id = null;
+      if (f.quote_id && !(await env.DB.prepare("SELECT 1 FROM quotes WHERE id=?").bind(f.quote_id).first())) f.quote_id = null;
+      return json(await upsert(env, "events", id, f, Number(b.base_version), user));
+    }
+    if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "events", id, Number(b.base_version), user)); }
   }
 
   if (p === "/api/settings/pricing" && m === "PUT") {
@@ -340,11 +377,12 @@ async function api(req, env, url) {
   }
   if (p === "/api/backup" && m === "GET") {
     requireOwner(user);
-    const [c, q, s, h, u] = await env.DB.batch([
+    const [c, q, s, h, u, e] = await env.DB.batch([
       env.DB.prepare("SELECT * FROM clients"), env.DB.prepare("SELECT * FROM quotes"), env.DB.prepare("SELECT * FROM settings"),
       env.DB.prepare("SELECT * FROM price_history"), env.DB.prepare("SELECT id,email,name,role,active,created_at FROM users"),
+      env.DB.prepare("SELECT * FROM events"),
     ]);
-    return json({ app: "oasis-assist", format: 1, exported_at: Date.now(), exported_by: user.email, clients: c.results, quotes: q.results, settings: s.results, price_history: h.results, users: u.results }, 200,
+    return json({ app: "oasis-assist", format: 2, exported_at: Date.now(), exported_by: user.email, clients: c.results, quotes: q.results, events: e.results, settings: s.results, price_history: h.results, users: u.results }, 200,
       { "Content-Disposition": `attachment; filename="oasis-backup-${new Date().toISOString().slice(0, 10)}.json"` });
   }
 

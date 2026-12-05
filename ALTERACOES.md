@@ -22,6 +22,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 | Ao ler a mensagem, o box sugeria perguntar o modelo (tipo de abertura) | Essa sugestão foi retirada |
 | Não havia local de instalação nem observações | Campos **Local de instalação** e **Observações** no orçamento. Vão na mensagem do WhatsApp, nos 3 PDFs e ficam salvos |
 
+| Telefone de contato (75) 9 8854-8387 | **+55 75 8815-9008** (nos PDFs e no app) |
+| PDFs sem logo | Logo da Oásis nos PDFs |
+
 ## Atenção
 
 - Os preços e orçamentos que estavam salvos **no navegador do app antigo** (outro endereço) **não vêm sozinhos**. O navegador separa os dados de cada site. Os orçamentos antigos que aparecerem na lista "Salvos só neste aparelho (versão antiga)" podem ser abertos e salvos de novo para irem ao banco.

@@ -19,6 +19,21 @@ Sistema de orçamentos e clientes da **Oásis Vidros**. Ele funciona no celular 
 | Conflitos | Se duas pessoas mudarem a mesma coisa ao mesmo tempo, o sistema pergunta qual versão manter. |
 | Backup | Administradores podem baixar um arquivo com todos os dados (em Ajustes). |
 
+## Fase 2: Agenda
+
+| Área | O que faz |
+|---|---|
+| Agenda | Medições, instalações, entregas, manutenções e visitas, com data, hora, cliente, endereço e responsável. |
+| Filtros | Próximos, Hoje, Próximos 7 dias, **Atrasados** (passou da data e não foi concluído), Concluídos e Todos. Também tem busca. |
+| Atalhos | No orçamento: **Agendar medição** (ou **Agendar instalação** quando está aprovado). No cliente: **Agendar**. Os dados do cliente já vêm preenchidos. |
+| Lembrete | Botão que abre o WhatsApp com uma mensagem pronta para o cliente (dia, hora e endereço). |
+| Início | Mostra os próximos 5 compromissos. |
+| Permissões | Todos criam e editam. Só administradores **excluem**. Membros podem marcar como **cancelado**. |
+
+## Logo nos PDFs
+
+A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. Para trocar a logo: `python3 scripts/logo.py caminho/da/imagem.jpg` e depois faça o build de novo.
+
 ## Primeiro acesso (fazer uma vez só)
 
 1. Abra o endereço acima.
@@ -84,7 +99,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 50 testes
+BASE=http://localhost:8787 npm run test:e2e         # 60 testes
 npm run deploy                                      # publica na Cloudflare
 ```
 

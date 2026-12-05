@@ -103,3 +103,30 @@ CREATE TABLE IF NOT EXISTS price_history (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_price_history_at ON price_history(at);
+
+-- Fase 2 — Agenda (medições, instalações, entregas...)
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL DEFAULT 'outro'
+    CHECK (kind IN ('medicao','instalacao','entrega','manutencao','visita','outro')),
+  title TEXT,
+  client_id TEXT REFERENCES clients(id),
+  quote_id TEXT REFERENCES quotes(id),
+  client_name TEXT,
+  phone TEXT,
+  address TEXT,
+  date TEXT NOT NULL,            -- AAAA-MM-DD (horário da Bahia)
+  time TEXT,                     -- HH:MM (vazio = dia todo)
+  assigned_to TEXT,              -- id do usuário responsável
+  status TEXT NOT NULL DEFAULT 'agendado'
+    CHECK (status IN ('agendado','confirmado','concluido','cancelado')),
+  notes TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  created_by TEXT,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_events_updated ON events(updated_at);
+CREATE INDEX IF NOT EXISTS idx_events_date ON events(date);
