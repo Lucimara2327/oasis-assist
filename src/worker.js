@@ -142,6 +142,40 @@ function cleanEvent(b) {
   };
 }
 
+const PAY_KINDS = ["entrada", "parcela", "pagamento"];
+const PAY_STATUS = ["pendente", "pago", "cancelado"];
+const PAY_METHODS = ["", "pix", "dinheiro", "cartao_credito", "cartao_debito", "transferencia", "boleto", "cheque", "outro"];
+function isoDate(v, label, required) {
+  const d = str(v, 10, required, label);
+  if (!d) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d + "T00:00:00Z"))) throw new HttpError(400, `${label} inválida`);
+  return d;
+}
+function cleanPayment(b) {
+  const kind = str(b.kind || "pagamento", 20, true, "tipo");
+  if (!PAY_KINDS.includes(kind)) throw new HttpError(400, "Tipo de pagamento inválido");
+  const status = str(b.status || "pendente", 20, true, "situação");
+  if (!PAY_STATUS.includes(status)) throw new HttpError(400, "Situação inválida");
+  const method = str(b.method, 20, false, "forma de pagamento");
+  if (!PAY_METHODS.includes(method)) throw new HttpError(400, "Forma de pagamento inválida");
+  const amount = num(b.amount, "valor");
+  if (!(amount > 0)) throw new HttpError(400, "Informe um valor maior que zero");
+  const installment = str(b.installment, 7, false, "parcela");
+  if (installment && !/^\d{1,2}\/\d{1,2}$/.test(installment)) throw new HttpError(400, "Parcela inválida");
+  const due_date = isoDate(b.due_date, "Data de vencimento", true);
+  let paid_date = isoDate(b.paid_date, "Data do pagamento", false);
+  if (status === "pago" && !paid_date) throw new HttpError(400, "Informe a data do pagamento");
+  if (status !== "pago") paid_date = null;
+  return {
+    kind, status, method, amount, installment, due_date, paid_date,
+    quote_id: b.quote_id ? uuid(b.quote_id) : null,
+    client_id: b.client_id ? uuid(b.client_id) : null,
+    client_name: str(b.client_name, 200, false, "cliente"),
+    phone: str(b.phone, 40, false, "telefone"),
+    notes: str(b.notes, 2000, false, "observações"),
+  };
+}
+
 async function upsert(env, table, id, fields, baseVersion, user, extraInsert) {
   const now = Date.now();
   const cur = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
@@ -254,14 +288,15 @@ async function api(req, env, url) {
   if (p === "/api/sync" && m === "GET") {
     const since = Math.max(0, Number(url.searchParams.get("since")) || 0);
     const now = Date.now();
-    const [c, q, s, u, e] = await env.DB.batch([
+    const [c, q, s, u, e, pg] = await env.DB.batch([
       env.DB.prepare("SELECT * FROM clients WHERE updated_at>? ORDER BY updated_at").bind(since),
       env.DB.prepare("SELECT * FROM quotes WHERE updated_at>? ORDER BY updated_at").bind(since),
       env.DB.prepare("SELECT * FROM settings WHERE updated_at>?").bind(since),
       env.DB.prepare("SELECT id,name FROM users"),
       env.DB.prepare("SELECT * FROM events WHERE updated_at>? ORDER BY updated_at").bind(since),
+      env.DB.prepare("SELECT * FROM payments WHERE updated_at>? ORDER BY updated_at").bind(since),
     ]);
-    return json({ now, clients: c.results, quotes: q.results, settings: s.results, users: u.results, events: e.results });
+    return json({ now, clients: c.results, quotes: q.results, settings: s.results, users: u.results, events: e.results, payments: pg.results });
   }
 
   let mm;
@@ -301,6 +336,18 @@ async function api(req, env, url) {
       return json(await upsert(env, "events", id, f, Number(b.base_version), user));
     }
     if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "events", id, Number(b.base_version), user)); }
+  }
+
+  if ((mm = p.match(/^\/api\/payments\/([^/]+)$/))) {
+    const id = uuid(mm[1]);
+    if (m === "PUT") {
+      const b = await body(req);
+      const f = cleanPayment(b);
+      if (f.client_id && !(await env.DB.prepare("SELECT 1 FROM clients WHERE id=?").bind(f.client_id).first())) f.client_id = null;
+      if (f.quote_id && !(await env.DB.prepare("SELECT 1 FROM quotes WHERE id=?").bind(f.quote_id).first())) f.quote_id = null;
+      return json(await upsert(env, "payments", id, f, Number(b.base_version), user, { col: "number", expr: "(SELECT COALESCE(MAX(number),0)+1 FROM payments)" }));
+    }
+    if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "payments", id, Number(b.base_version), user)); }
   }
 
   if (p === "/api/settings/pricing" && m === "PUT") {
@@ -377,12 +424,12 @@ async function api(req, env, url) {
   }
   if (p === "/api/backup" && m === "GET") {
     requireOwner(user);
-    const [c, q, s, h, u, e] = await env.DB.batch([
+    const [c, q, s, h, u, e, pg] = await env.DB.batch([
       env.DB.prepare("SELECT * FROM clients"), env.DB.prepare("SELECT * FROM quotes"), env.DB.prepare("SELECT * FROM settings"),
       env.DB.prepare("SELECT * FROM price_history"), env.DB.prepare("SELECT id,email,name,role,active,created_at FROM users"),
-      env.DB.prepare("SELECT * FROM events"),
+      env.DB.prepare("SELECT * FROM events"), env.DB.prepare("SELECT * FROM payments"),
     ]);
-    return json({ app: "oasis-assist", format: 2, exported_at: Date.now(), exported_by: user.email, clients: c.results, quotes: q.results, events: e.results, settings: s.results, price_history: h.results, users: u.results }, 200,
+    return json({ app: "oasis-assist", format: 3, exported_at: Date.now(), exported_by: user.email, clients: c.results, quotes: q.results, events: e.results, payments: pg.results, settings: s.results, price_history: h.results, users: u.results }, 200,
       { "Content-Disposition": `attachment; filename="oasis-backup-${new Date().toISOString().slice(0, 10)}.json"` });
   }
 

@@ -27,11 +27,12 @@ function api(path,method,data){method=method||"GET";
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok){var e=new Error(j.error||("Erro "+r.status));e.status=r.status;e.data=j;throw e}return j})})}
 
 /* ---------- cache local ---------- */
-function emptyDB(){return{uid:ME?ME.id:null,since:0,clients:{},quotes:{},settings:{},users:{},events:{}}}
+function emptyDB(){return{uid:ME?ME.id:null,since:0,clients:{},quotes:{},settings:{},users:{},events:{},payments:{}}}
 function persist(){try{localStorage.setItem(CACHE_KEY,JSON.stringify(DB));localStorage.setItem(OUT_KEY,JSON.stringify({uid:ME&&ME.id,out:OUT,conf:CONFLICTS}))}catch(e){}}
 function loadCache(){DB=emptyDB();OUT=[];CONFLICTS=[];
  try{var d=JSON.parse(localStorage.getItem(CACHE_KEY));if(d&&d.uid===ME.id)DB=d}catch(e){}
  if(!DB.events){DB.events={};DB.since=0}
+ if(!DB.payments){DB.payments={};DB.since=0}
  try{var o=JSON.parse(localStorage.getItem(OUT_KEY));if(o&&o.uid===ME.id){OUT=o.out||[];CONFLICTS=o.conf||[]}}catch(e){}}
 function clearLocal(){try{[CACHE_KEY,OUT_KEY,ME_KEY,"oasis_cfg_v2"].forEach(function(k){localStorage.removeItem(k)})}catch(e){}}
 function norm(t,row){row=Object.assign({},row);if(t==="quotes"&&typeof row.data==="string"){try{row.data=JSON.parse(row.data)}catch(e){row.data={}}}if(t==="settings"&&typeof row.value==="string"){try{row.value=JSON.parse(row.value)}catch(e){}}return row}
@@ -71,7 +72,7 @@ function push(){if(SYNCING||!OUT.length||!ONLINE||!ME)return Promise.resolve();S
    persist();refresh();return pull().then(push)})}
 function pull(){if(!ME)return Promise.resolve();
  return api("/api/sync?since="+(DB.since||0)).then(function(r){ONLINE=true;var pend={};OUT.forEach(function(o){pend[o.key]=1});CONFLICTS.forEach(function(c){pend[c.op.key]=1});
-   ["clients","quotes","settings","events"].forEach(function(t){(r[t]||[]).forEach(function(row){var id=t==="settings"?row.k:row.id;if(!pend[t+":"+id])merge(t,row)})});
+   ["clients","quotes","settings","events","payments"].forEach(function(t){(r[t]||[]).forEach(function(row){var id=t==="settings"?row.k:row.id;if(!pend[t+":"+id])merge(t,row)})});
    DB.users={};(r.users||[]).forEach(function(u){DB.users[u.id]=u.name});DB.since=r.now;LASTSYNC=Date.now();
    if(!DB.settings.pricing&&canEditPrices()&&!OUT.some(function(o){return o.key==="settings:pricing"}))queue("settings","pricing",{value:clone(C)});
    persist();refresh()},
@@ -97,23 +98,24 @@ function status(){var s=$("sync"),i=s.querySelector("span"),cls="",t;
 /* ---------- navegação ---------- */
 function show(v,noHash){if(!$("v-"+v))v="home";VIEW=v;
  document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.id==="v-"+v)});
- document.querySelectorAll(".nav button").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings")&&innerWidth<960))});
+ document.querySelectorAll(".nav button").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings"||v==="fin")&&innerWidth<960))});
  if(!noHash&&location.hash!=="#/"+v)history.pushState(null,"","#/"+v);
  window.scrollTo(0,0);refresh(true);if(v==="pre")loadHistory()}
 function go(g){var a=g.split(":");
  if(a[0]==="newquote")return newQuote();
  if(a[0]==="newclient")return clientForm(null);
  if(a[0]==="newevent")return eventForm(null);
+ if(a[0]==="newpay")return payForm(null);
  if(a[0]==="quotes"){QFILTER=a[1]||"todos";return show("quotes")}
  show(a[0])}
 
 /* ---------- atualização das telas ---------- */
 var RF=0;function refresh(now){if(!DB)return;if(now){RF=0;doRefresh();return}if(RF)return;RF=requestAnimationFrame(function(){RF=0;doRefresh()})}
 function doRefresh(){status();fillDatalist();qbar();
- if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="settings")renderSettings();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
+ if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="fin")renderFin();if(VIEW==="settings")renderSettings();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
 
 function banners(){var h="";
- CONFLICTS.forEach(function(c,i){var o=c.op,nm=o.t==="clients"?((o.payload&&o.payload.name)||"cliente"):o.t==="events"?"compromisso "+((o.payload&&o.payload.client_name)||""):o.t==="quotes"?"orçamento "+((o.payload&&o.payload.client_name)||""):"tabela de preços";
+ CONFLICTS.forEach(function(c,i){var o=c.op,nm=o.t==="clients"?((o.payload&&o.payload.name)||"cliente"):o.t==="events"?"compromisso "+((o.payload&&o.payload.client_name)||""):o.t==="payments"?"pagamento "+((o.payload&&o.payload.client_name)||""):o.t==="quotes"?"orçamento "+((o.payload&&o.payload.client_name)||""):"tabela de preços";
   h+='<div class="banner err"><b>'+esc(c.msg||"Conflito")+"</b><br>"+esc(nm)+'<div class="actions">'+
   (c.dup?'<button data-cf="'+i+'" data-ch="theirs">Usar o cadastro existente</button><button class="s" data-cf="'+i+'" data-ch="mine">Cadastrar mesmo assim</button>':
    (c.current&&!c.current.deleted?'<button data-cf="'+i+'" data-ch="mine">Manter a minha versão</button>':"")+'<button class="s" data-cf="'+i+'" data-ch="theirs">'+(c.current&&!c.current.deleted?"Usar a do outro aparelho":"Entendi")+"</button>")+"</div></div>"});
@@ -135,6 +137,8 @@ function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:
   '<button class="kpi money" data-go="quotes:aprovado"><b>'+brl(sold)+"</b><span>Vendido no mês (orçamentos aprovados, não é lucro)</span></button>"+
   '<button class="kpi" data-go="quotes:rascunho"><b>'+rs.length+"</b><span>Rascunhos</span></button>";
  var up=eventsArr().filter(function(e){return e.date>=todayISO()&&(e.status==="agendado"||e.status==="confirmado")}).slice(0,5);
+ var fin=paymentsArr().filter(function(p){return p.status==="pendente"&&p.due_date<=addDays(todayISO(),7)}).sort(function(a,b){return a.due_date<b.due_date?-1:1}).slice(0,5);
+ $("h-fin").innerHTML=fin.length?fin.map(pRow).join(""):'<p class="empty">Nada vencendo nos próximos 7 dias.</p>';
  $("h-agenda").innerHTML=up.length?eventList(up):'<p class="empty">Nada agendado.</p>';
  $("recent").innerHTML=Q.slice(0,6).map(qRow).join("")||'<p class="empty">Nenhum orçamento salvo ainda.</p>'}
 
@@ -195,17 +199,18 @@ function openQuote(id,dup){var q=DB.quotes[id];if(!q)return;var d=q.data||{};clo
  if(dup)toast("Cópia criada. Ajuste e salve como um novo orçamento.");
  else if(Math.abs(r.T-(q.total||0))>0.009)toast("Atenção: com a tabela de preços atual o total ficou "+brl(r.T)+" (estava "+brl(q.total||0)+" quando foi salvo).",1)}
 function setStatus(id,st){var q=DB.quotes[id];if(!q||q.status===st)return;var pl=quotePayload(q);pl.status=st;pl.data=clone(pl.data);pl.data.hist=(pl.data.hist||[]).concat([{s:st,at:Date.now(),by:ME.name}]);queue("quotes",id,pl);if(CQ&&CQ.id===id)CQ.status=st;toast("Situação: "+ST[st])}
-function quoteDlg(id){var q=DB.quotes[id];if(!q)return;var d=q.data||{},P=d.pricing||C,c=q.client_id&&DB.clients[q.client_id];
+function quoteDlg(id){var q=DB.quotes[id];if(!q)return;var qf=quoteFin(q);var d=q.data||{},P=d.pricing||C,c=q.client_id&&DB.clients[q.client_id];
  var it=(d.items||[]).map(function(x,i){var o=calc(x,P);return'<div class="row"><div class="main"><div class="t2" style="color:var(--ink)">'+(i+1)+") "+esc(desc(x))+'</div></div><div class="val">'+(o.iss.length?"—":brl(o.venda))+"</div></div>"}).join("");
  var hist=(d.hist||[]).map(function(h){return fDT(h.at)+" — "+esc(ST[h.s]||h.s)+(h.by?" ("+esc(h.by)+")":"")}).join("<br>");
  dlg((q.number?"Orçamento #"+q.number:"Orçamento (aguardando envio)"),
-  '<dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd>'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"—"))+"</dd><dt>Telefone</dt><dd>"+esc(q.phone||"—")+"</dd><dt>Criado</dt><dd>"+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd>"+(d.fields&&d.fields.sloc?"<dt>Local</dt><dd>"+esc(d.fields.sloc)+"</dd>":"")+(d.fields&&d.fields.sobs?"<dt>Observações</dt><dd>"+esc(d.fields.sobs)+"</dd>":"")+"<dt>Total</dt><dd><b>"+brl(q.total||0)+"</b></dd></dl>"+
+  '<dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd>'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"—"))+"</dd><dt>Telefone</dt><dd>"+esc(q.phone||"—")+"</dd><dt>Criado</dt><dd>"+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd>"+(d.fields&&d.fields.sloc?"<dt>Local</dt><dd>"+esc(d.fields.sloc)+"</dd>":"")+(d.fields&&d.fields.sobs?"<dt>Observações</dt><dd>"+esc(d.fields.sobs)+"</dd>":"")+"<dt>Total</dt><dd><b>"+brl(q.total||0)+"</b></dd>"+(qf.list.length||q.status==="aprovado"?"<dt>Recebido</dt><dd>"+brl(qf.paid)+(qf.rest>0.009?" · falta "+brl(qf.rest):" · quitado ✅")+"</dd>":"")+"</dl>"+
   '<label for="qd-st">Situação</label><select id="qd-st">'+Object.keys(ST).map(function(s){return'<option value="'+s+'"'+(q.status===s?" selected":"")+">"+ST[s]+"</option>"}).join("")+"</select>"+
   '<div class="sec">Itens</div><div>'+(it||'<p class="note">Sem itens.</p>')+"</div>"+(hist?'<div class="sec">Histórico</div><p class="note">'+hist+"</p>":"")+
-  '<div class="actions"><button id="qd-open">Abrir para editar</button><button class="s" id="qd-dup">Duplicar</button>'+(d.wa||q.text?'<button class="s" id="qd-wa">WhatsApp</button>':"")+'<button class="s" id="qd-ag">'+(q.status==="aprovado"?"Agendar instalação":"Agendar medição")+"</button>"+(ME.role==="owner"?'<button class="danger" id="qd-del">Excluir</button>':"")+"</div>",
+  '<div class="actions"><button id="qd-open">Abrir para editar</button><button class="s" id="qd-dup">Duplicar</button>'+(d.wa||q.text?'<button class="s" id="qd-wa">WhatsApp</button>':"")+(qf.list.length||q.status==="aprovado"?'<button id="qd-fin">Financeiro</button>':"")+'<button class="s" id="qd-ag">'+(q.status==="aprovado"?"Agendar instalação":"Agendar medição")+"</button>"+(ME.role==="owner"?'<button class="danger" id="qd-del">Excluir</button>':"")+"</div>",
   function(b){b.querySelector("#qd-st").onchange=function(){setStatus(id,this.value)};b.querySelector("#qd-open").onclick=function(){openQuote(id)};b.querySelector("#qd-dup").onclick=function(){openQuote(id,true)};
    var w=b.querySelector("#qd-wa");if(w)w.onclick=function(){window.open(waLink(q.phone,d.wa||q.text),"_blank")};
    b.querySelector("#qd-ag").onclick=function(){eventForm(null,evFromQuote(q))};
+   var fb=b.querySelector("#qd-fin");if(fb)fb.onclick=function(){finQuoteDlg(id)};
    var x=b.querySelector("#qd-del");if(x)x.onclick=function(){if(confirm("Excluir este orçamento? Ele some de todos os aparelhos (fica guardado no backup).")){queue("quotes",id,null,true);if(CQ&&CQ.id===id)CQ=null;closeDlg();toast("Orçamento excluído.")}};
    var oc=b.querySelector("[data-oc]");if(oc)oc.onclick=function(){clientDlg(oc.dataset.oc)}})}
 
@@ -222,11 +227,11 @@ function clientForm(id){var c=id?DB.clients[id]:{first_contact:todayISO()};
    if(!id&&d){var dup=clientsArr().filter(function(x){return dig(x.phone)===d||dig(x.whatsapp)===d})[0];if(dup){if(!confirm("Já existe um cliente com este telefone: "+dup.name+". Cadastrar mesmo assim?"))return;p.allow_duplicate=true}}
    var nid_=id||uid();queue("clients",nid_,p);closeDlg();toast("Cliente salvo.");if(!id)setTimeout(function(){clientDlg(nid_)},50)}})}
 function clientDlg(id){var c=DB.clients[id];if(!c)return;var Q=quotesArr().filter(function(q){return q.client_id===id}),E=eventsArr().filter(function(e){return e.client_id===id&&e.date>=todayISO()&&e.status!=="cancelado"});
- var ap=Q.filter(function(q){return q.status==="aprovado"}).reduce(function(s,q){return s+(q.total||0)},0);
+ var ap=Q.filter(function(q){return q.status==="aprovado"}).reduce(function(s,q){return s+(q.total||0)},0),owe=Q.filter(function(q){return q.status==="aprovado"}).reduce(function(s,q){return s+quoteFin(q).rest},0);
  var addr=[c.address,c.district,c.city,c.cep].filter(Boolean).join(", ");
  dlg(c.name,'<dl class="kv" style="margin-top:10px">'+[["Telefone",c.phone],["WhatsApp",c.whatsapp],["E-mail",c.email],["CPF/CNPJ",c.doc],["Endereço",addr],["Primeiro contato",c.first_contact?c.first_contact.split("-").reverse().join("/"):""],["Observações",c.notes]].filter(function(x){return x[1]}).map(function(x){return"<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>"}).join("")+"</dl>"+
   '<div class="actions">'+(c.whatsapp||c.phone?'<button id="cd-wa">WhatsApp</button>':"")+(addr?'<button class="s" id="cd-map">Ver no mapa</button>':"")+'<button class="s" id="cd-new">Novo orçamento</button><button class="s" id="cd-ag">Agendar</button><button class="s" id="cd-edit">Editar</button>'+(ME.role==="owner"?'<button class="danger" id="cd-del">Excluir</button>':"")+"</div>"+
-  '<div class="sec">Histórico ('+Q.length+" orçamento"+(Q.length===1?"":"s")+(ap?" · aprovado: "+brl(ap):"")+')</div><div class="list" id="cd-q">'+(Q.map(qRow).join("")||'<p class="note">Nenhum orçamento ainda.</p>')+"</div>"+
+  '<div class="sec">Histórico ('+Q.length+" orçamento"+(Q.length===1?"":"s")+(ap?" · aprovado: "+brl(ap):"")+(owe>0.009?" · falta receber: "+brl(owe):ap?" · tudo recebido ✅":"")+')</div><div class="list" id="cd-q">'+(Q.map(qRow).join("")||'<p class="note">Nenhum orçamento ainda.</p>')+"</div>"+
   (E.length?'<div class="sec">Agenda</div><div class="list">'+eventList(E)+"</div>":""),
   function(b){var w=b.querySelector("#cd-wa");if(w)w.onclick=function(){window.open(waLink(c.whatsapp||c.phone,"Olá, "+c.name.split(" ")[0]+"! Aqui é da Oásis Vidros."),"_blank")};
    var mp=b.querySelector("#cd-map");if(mp)mp.onclick=function(){window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(addr),"_blank")};

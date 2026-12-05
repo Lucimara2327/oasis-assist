@@ -112,3 +112,9 @@ dialog .db{padding:4px 16px 18px}
 @media (min-width:1400px){
  #cP,#cC{grid-template-columns:repeat(2,minmax(0,1fr) 200px)}
 }
+/* ===== Financeiro ===== */
+.b-pendente{color:#f2c46d}.b-pago{color:#5fe0a8}.b-atrasado{color:#ff9b8a}
+.kpi.warn b{color:#ff9b8a}
+.bar{height:8px;border-radius:99px;background:var(--fld);overflow:hidden;margin:10px 0 4px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+@media (min-width:1300px){.two{grid-template-columns:repeat(3,1fr)}}

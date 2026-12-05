@@ -9,6 +9,7 @@ const shell = readFileSync(root + "src/shell.html", "utf8");
 const appCss = readFileSync(root + "src/app.css", "utf8");
 const appJs = readFileSync(root + "src/app.js", "utf8");
 const pdfJs = readFileSync(root + "src/pdfs.js", "utf8");
+const finJs = readFileSync(root + "src/fin.js", "utf8");
 
 function between(s, a, b) { const i = s.indexOf(a), j = s.indexOf(b, i + a.length); if (i < 0 || j < 0) throw new Error("trecho não encontrado: " + a); return s.slice(i + a.length, j); }
 function rep(s, from, to, label) {
@@ -111,6 +112,7 @@ ${shell.replace("{{CALC_MARKUP}}", () => markup.trim()).replace("{{PRE_MARKUP}}"
 <script>
 ${js}
 ${appJs}
+${finJs}
 </script></body></html>
 `;
 writeFileSync(root + "public/index.html", page);

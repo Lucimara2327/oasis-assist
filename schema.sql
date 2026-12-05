@@ -130,3 +130,32 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS idx_events_updated ON events(updated_at);
 CREATE INDEX IF NOT EXISTS idx_events_date ON events(date);
+
+-- Fase 3 — Financeiro (entradas, parcelas e pagamentos de cada pedido)
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  number INTEGER,                -- nº do recibo (sequencial)
+  quote_id TEXT REFERENCES quotes(id),
+  client_id TEXT REFERENCES clients(id),
+  client_name TEXT,
+  phone TEXT,
+  kind TEXT NOT NULL DEFAULT 'pagamento'
+    CHECK (kind IN ('entrada','parcela','pagamento')),
+  installment TEXT,              -- ex.: 2/3
+  amount REAL NOT NULL CHECK (amount > 0),
+  method TEXT,                   -- pix, dinheiro, cartao_credito...
+  due_date TEXT NOT NULL,        -- vencimento AAAA-MM-DD
+  paid_date TEXT,                -- data em que foi pago (vazio = não pago)
+  status TEXT NOT NULL DEFAULT 'pendente'
+    CHECK (status IN ('pendente','pago','cancelado')),
+  notes TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  created_by TEXT,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_payments_updated ON payments(updated_at);
+CREATE INDEX IF NOT EXISTS idx_payments_quote ON payments(quote_id);
+CREATE INDEX IF NOT EXISTS idx_payments_due ON payments(due_date);

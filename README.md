@@ -30,6 +30,19 @@ Sistema de orçamentos e clientes da **Oásis Vidros**. Ele funciona no celular 
 | Início | Mostra os próximos 5 compromissos. |
 | Permissões | Todos criam e editam. Só administradores **excluem**. Membros podem marcar como **cancelado**. |
 
+## Fase 3: Financeiro
+
+| Área | O que faz |
+|---|---|
+| Indicadores | Recebido no mês, A receber, **Atrasado** e pedidos aprovados ainda sem parcela definida. |
+| Combinar pagamento | No pedido aprovado: **entrada** (já recebida ou não) + **parcelas** (1 a 12x; mensal, quinzenal ou semanal). Os centavos são divididos sem sobrar nem faltar. |
+| Lançamentos | Registrar pagamento (de pedido ou avulso), marcar parcela como paga, editar e cancelar. |
+| Filtros | A receber, Atrasados, Recebidos no mês (com escolha do mês), **Por pedido** (quanto falta de cada um) e Todos. |
+| Cobrança | Botão **Cobrar no WhatsApp** com mensagem pronta (valor e vencimento). Após receber, botão para confirmar o recebimento ao cliente. |
+| Recibo | **Recibo em PDF** de cada pagamento, com número sequencial, logo, valor por extenso e saldo restante. |
+| Onde aparece | Menu **Financeiro** (no celular: **Mais → Financeiro**), card **A receber** no Início, botão **Financeiro** no orçamento e "falta receber" no cliente. |
+| Permissões | Todos registram pagamentos. Só administradores **excluem**; os outros podem **cancelar** o lançamento. |
+
 ## PDFs: tipo de documento
 
 Na aba **PDFs** da calculadora há a escolha **Tipo de documento**: **Orçamento**, **Pedido concluído** ou **Recibo**. Vale para o PDF formal e o simples.
@@ -107,7 +120,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 69 testes
+BASE=http://localhost:8787 npm run test:e2e         # 86 testes
 npm run deploy                                      # publica na Cloudflare
 ```
 
