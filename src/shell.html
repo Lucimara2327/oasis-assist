@@ -8,12 +8,12 @@
  </form>
  <form id="f-setup" class="card" hidden>
   <h2 style="margin-top:0">Primeiro acesso</h2>
-  <p class="note">Crie a conta do dono. Só funciona uma vez e exige o código de configuração.</p>
+  <p class="note">Crie a primeira conta de administrador (o dono). Só funciona uma vez e exige o código de configuração.</p>
   <label for="s-code">Código de configuração</label><input id="s-code" autocomplete="off" required>
   <label for="s-name">Seu nome</label><input id="s-name" autocomplete="name" required>
   <label for="s-email">E-mail</label><input id="s-email" type="email" autocomplete="username" required>
   <label for="s-pass">Senha (mínimo 8 caracteres)</label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" required>
-  <button type="submit">Criar conta do dono</button><p class="err" id="s-err" role="alert"></p>
+  <button type="submit">Criar conta de administrador</button><p class="err" id="s-err" role="alert"></p>
  </form>
  <form id="f-reg" class="card" hidden>
   <h2 style="margin-top:0">Aceitar convite</h2>
@@ -96,8 +96,8 @@
  <div class="card"><h2 style="margin-top:0">Minha conta</h2><dl class="kv" id="me-kv"></dl>
   <div class="actions"><button class="s" id="pw-open">Trocar senha</button><button class="danger" id="logout">Sair</button></div></div>
  <div id="owner-area" hidden>
-  <div class="card"><h2 style="margin-top:0">Equipe</h2><p class="note">Dono: altera preços, exclui registros, convida pessoas e baixa backup. Membro: faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div>
-   <div class="g2"><div><label for="inv-role">Convidar como</label><select id="inv-role"><option value="member">Membro</option><option value="owner">Dono</option></select></div><div><label for="inv-note">Para quem (opcional)</label><input id="inv-note" placeholder="Ex.: Lívia"></div></div>
+  <div class="card"><h2 style="margin-top:0">Equipe</h2><p class="note">Administrador: altera a tabela de preços (vidros e materiais), exclui registros, convida pessoas e baixa backup. Membro: vê a tabela, faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div>
+   <div class="g2"><div><label for="inv-role">Convidar como</label><select id="inv-role"><option value="member">Membro</option><option value="owner">Administrador</option></select></div><div><label for="inv-note">Para quem (opcional)</label><input id="inv-note" placeholder="Ex.: Lívia"></div></div>
    <button id="inv-new">Gerar convite</button>
    <div id="inv-out" hidden><p class="note">Envie este link para a pessoa. Ele vale por 7 dias e só pode ser usado uma vez. Por segurança, ele aparece só agora.</p><div class="codebox" id="inv-link"></div><div class="actions"><button id="inv-copy">Copiar link</button><button class="s" id="inv-wa">Enviar pelo WhatsApp</button></div></div>
   </div>

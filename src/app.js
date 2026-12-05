@@ -2,10 +2,13 @@
 var TZ="America/Bahia",ME=null,CQ=null,VIEW="home",QFILTER="todos";
 var DB=null,OUT=[],CONFLICTS=[],SYNCING=false,ONLINE=navigator.onLine,LASTSYNC=0,TIMER=null,PRICE_T=null;
 var CACHE_KEY="oa_cache_v1",OUT_KEY="oa_outbox_v1",ME_KEY="oa_me";
-var QF=["cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg"];
+var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg"];
 var ST={rascunho:"Rascunho",enviado:"Aguardando aprovação",aprovado:"Aprovado",recusado:"Recusado",cancelado:"Cancelado"};
 
 function canEditPrices(){return !!(ME&&ME.role==="owner")}
+/* Dados do serviço: local de instalação e observações (vão no texto, no WhatsApp e nos PDFs) */
+function svcTxt(){var a=[],l=$("sloc").value.trim(),o=$("sobs").value.trim();if(l)a.push("Local de instalação: "+l);if(o)a.push("Observações: "+o);return a}
+function svcPdf(){function c(t,n){return t.length>n?t.slice(0,n-3)+"...":t}var a=[],l=$("sloc").value.trim(),o=$("sobs").value.trim();if(l)a.push([c("Local: "+l,70),0]);if(o)a.push([c(o,100),0]);return a}
 function lockPrices(){var ro=!canEditPrices();document.querySelectorAll("#cG input,#cP input,#cC input").forEach(function(i){i.disabled=ro});var r=$("rst");if(r)r.hidden=ro}
 function dig(s){return String(s||"").replace(/\D/g,"")}
 function normS(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim()}
@@ -105,7 +108,7 @@ function go(g){var a=g.split(":");
 /* ---------- atualização das telas ---------- */
 var RF=0;function refresh(now){if(!DB)return;if(now){RF=0;doRefresh();return}if(RF)return;RF=requestAnimationFrame(function(){RF=0;doRefresh()})}
 function doRefresh(){status();fillDatalist();qbar();
- if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="settings")renderSettings();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é dono(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente o dono altera os preços. Você pode consultar e rodar os testes de conferência."}
+ if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="settings")renderSettings();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
 
 function banners(){var h="";
  CONFLICTS.forEach(function(c,i){var o=c.op,nm=o.t==="clients"?((o.payload&&o.payload.name)||"cliente"):o.t==="quotes"?"orçamento "+((o.payload&&o.payload.client_name)||""):"tabela de preços";
@@ -173,7 +176,7 @@ function saveQuote(draft){if(!ME)return;var r=render();
  var data={items:clone(items),nid:nid,fields:quoteFields(),extraQ:extraQ,qOff:qOff,pricing:clone(C),hist:hist,wa:lastWa,incompleto:r.iss.length>0};
  queue("quotes",id,{client_id:cid,client_name:cl,phone:ph,status:st,data:data,total:r.T,cost_total:R2(cost),text:lastTxt||""});
  CQ={id:id,status:st,client_id:cid};qbar();toast(draft?"Rascunho salvo.":"Orçamento salvo.")}
-function onNovo(){CQ=null;$("q-status").value="enviado";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
+function onNovo(){CQ=null;$("sloc").value=$("sobs").value="";$("q-status").value="enviado";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
 function newQuote(c){show("calc");
  if(items.length||CQ){$("novo").click();if(items.length)return}else onNovo();
  tab("txt");if(c){$("cli").value=$("fcli").value=c.name;$("fone").value=$("ftel").value=c.phone||c.whatsapp||"";fillFromClient(c)}}
@@ -192,7 +195,7 @@ function quoteDlg(id){var q=DB.quotes[id];if(!q)return;var d=q.data||{},P=d.pric
  var it=(d.items||[]).map(function(x,i){var o=calc(x,P);return'<div class="row"><div class="main"><div class="t2" style="color:var(--ink)">'+(i+1)+") "+esc(desc(x))+'</div></div><div class="val">'+(o.iss.length?"—":brl(o.venda))+"</div></div>"}).join("");
  var hist=(d.hist||[]).map(function(h){return fDT(h.at)+" — "+esc(ST[h.s]||h.s)+(h.by?" ("+esc(h.by)+")":"")}).join("<br>");
  dlg((q.number?"Orçamento #"+q.number:"Orçamento (aguardando envio)"),
-  '<dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd>'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"—"))+"</dd><dt>Telefone</dt><dd>"+esc(q.phone||"—")+"</dd><dt>Criado</dt><dd>"+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd><dt>Total</dt><dd><b>"+brl(q.total||0)+"</b></dd></dl>"+
+  '<dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd>'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"—"))+"</dd><dt>Telefone</dt><dd>"+esc(q.phone||"—")+"</dd><dt>Criado</dt><dd>"+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd>"+(d.fields&&d.fields.sloc?"<dt>Local</dt><dd>"+esc(d.fields.sloc)+"</dd>":"")+(d.fields&&d.fields.sobs?"<dt>Observações</dt><dd>"+esc(d.fields.sobs)+"</dd>":"")+"<dt>Total</dt><dd><b>"+brl(q.total||0)+"</b></dd></dl>"+
   '<label for="qd-st">Situação</label><select id="qd-st">'+Object.keys(ST).map(function(s){return'<option value="'+s+'"'+(q.status===s?" selected":"")+">"+ST[s]+"</option>"}).join("")+"</select>"+
   '<div class="sec">Itens</div><div>'+(it||'<p class="note">Sem itens.</p>')+"</div>"+(hist?'<div class="sec">Histórico</div><p class="note">'+hist+"</p>":"")+
   '<div class="actions"><button id="qd-open">Abrir para editar</button><button class="s" id="qd-dup">Duplicar</button>'+(d.wa||q.text?'<button class="s" id="qd-wa">WhatsApp</button>':"")+(ME.role==="owner"?'<button class="danger" id="qd-del">Excluir</button>':"")+"</div>",
@@ -231,11 +234,11 @@ function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet
  api("/api/price-history").then(function(L){$("ph").innerHTML=L.length?L.map(function(h){return fDT(h.at)+" — <b>"+esc(h.user_name||"?")+"</b>: "+esc(fieldLabel(h.field))+(h.old_value!==null||h.new_value!==null?": "+esc(h.old_value===null?"(vazio)":h.old_value)+" → "+esc(h.new_value===null?"(vazio)":h.new_value):"")}).join("<br>"):"Nenhuma alteração registrada."},function(){$("ph").textContent="Não foi possível carregar agora."})}
 
 /* ---------- ajustes ---------- */
-function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Dono":"Membro")+"</dd>";
+function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Administrador":"Membro")+"</dd>";
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
  $("owner-area").hidden=ME.role!=="owner";if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
 function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
-  return'<div class="row"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Dono":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar dono")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
+  return'<div class="row"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
 /* ---------- login ---------- */
 function showAuth(which){$("auth").hidden=false;["login","setup","reg"].forEach(function(k){$("f-"+k).hidden=k!==which})}

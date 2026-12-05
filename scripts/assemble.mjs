@@ -40,17 +40,34 @@ markup = rep(markup, '<h2 style="margin-top:0">Orçamentos salvos</h2>', '<h2 st
 css = rep(css, '.tabs{display:grid;grid-template-columns:repeat(4,1fr)', '.tabs{display:grid;grid-template-columns:repeat(3,1fr)', "3 abas");
 css = rep(css, 'main{max-width:640px;margin:0 auto;padding:18px 14px 50px}', '', "largura vai para a casca");
 
+// Dados do serviço (pedido do cliente): box mostra só a cor (espessura é padrão; sem tipo de abertura)
+markup = rep(markup, '<div data-p="abrir correr janela bascul fecha vidro"><div class="g3"><div><label for="mc">Cor</label>', '<div data-p="abrir correr janela bascul fecha vidro box"><div class="g3"><div><label for="mc">Cor do vidro</label>', "box mostra a cor");
+markup = rep(markup, '<div><label for="me">Espessura</label>', '<div data-p="abrir correr janela bascul fecha vidro"><label for="me">Espessura</label>', "box sem espessura");
+markup = rep(markup, '<div><label for="mj">Jateado</label>', '<div data-p="abrir correr janela bascul fecha vidro"><label for="mj">Jateado</label>', "box sem jateado");
+markup = rep(markup, 'Box usa preço especial de vidro (não usa a tabela geral).', 'Box usa preço especial de vidro (não usa a tabela geral). A espessura é padrão; a cor não muda o preço.', "nota do box");
+markup = rep(markup, '<h2 style="margin-top:0">Itens do orçamento</h2><div id="its"></div>', '<h2 style="margin-top:0">Itens do orçamento</h2><div id="its"></div><div class="svcd"><label for="sloc">Local de instalação</label><input id="sloc" maxlength="120" autocomplete="off" placeholder="Ex.: banheiro da suíte, 2º andar"><label for="sobs">Observações</label><textarea id="sobs" maxlength="500" style="min-height:64px" placeholder="Ex.: cliente prefere instalação pela manhã"></textarea></div>', "local de instalação e observações");
+
 // ---------- script ----------
 js = rep(js, 'HOJE=new Date().toLocaleDateString("pt-BR")', 'HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:"America/Bahia"})', "data no fuso da Bahia");
 js = rep(js, 'function save(){try{localStorage.setItem("oasis_cfg_v2",JSON.stringify(C))}catch(e){}}', 'function save(){try{localStorage.setItem("oasis_cfg_v2",JSON.stringify(C))}catch(e){}if(window.onCfgSaved)onCfgSaved()}', "preço sincroniza");
-js = rep(js, 'function cfgEdit(e){var el=e.target;', 'function cfgEdit(e){var el=e.target;if(!canEditPrices()){cfgRows();return}', "só dono edita");
+js = rep(js, 'function cfgEdit(e){var el=e.target;', 'function cfgEdit(e){var el=e.target;if(!canEditPrices()){cfgRows();return}', "só administrador edita");
 js = rep(js, '.join("")}\nfunction cfgEdit(e)', '.join("");lockPrices()}\nfunction cfgEdit(e)', "trava campos para membro");
 js = rep(js, 'function tab(n){["txt","man","for","pre"]', 'function tab(n){["txt","man","for"]', "3 abas no script");
 js = rep(js, '$("sv").addEventListener("click",function(){var L=saved();L.unshift({d:HOJE,c:$("cli").value.trim(),t:render().T,x:lastTxt});try{localStorage.setItem("oasis_orcs",JSON.stringify(L.slice(0,50)))}catch(e){}$("sv").textContent="Salvo!";setTimeout(function(){$("sv").textContent="Salvar orçamento"},1500);showSaved()});',
   '$("sv").addEventListener("click",function(){saveQuote(false)});', "salvar na nuvem");
-js = rep(js, '$("rst").addEventListener("click",function(){if(confirm(', '$("rst").addEventListener("click",function(){if(!canEditPrices()){alert("Somente o dono pode alterar a tabela de preços.");return}if(confirm(', "restaurar só dono");
+js = rep(js, '$("rst").addEventListener("click",function(){if(confirm(', '$("rst").addEventListener("click",function(){if(!canEditPrices()){alert("Somente administradores podem alterar a tabela de preços.");return}if(confirm(', "restaurar só administrador");
 js = rep(js, '$("addm").textContent="Adicionar item";render()});', '$("addm").textContent="Adicionar item";render();if(window.onNovo)onNovo()});', "novo orçamento limpa vínculo");
 js = rep(js, 'window.open("https://wa.me/?text="+encodeURIComponent(lastWa),"_blank")', 'window.open(waLink($("fone").value,lastWa),"_blank")', "WhatsApp direto no número");
+
+js = rep(js, 'var v=it.prod==="box"?"vidro do box":', 'var v=it.prod==="box"?"vidro do box"+(COR[it.cor]?" "+COR[it.cor].toLowerCase():""):', "box mostra a cor na descrição");
+js = rep(js, 'if(p!=="abrir"&&p!=="correr")it.fol=0;', 'if(p!=="abrir"&&p!=="correr")it.fol=0;if(p==="box")it.jat=false;', "box sem jateado no item");
+js = rep(js, '  if(prod==="box")sug("💡 Box: pergunte o modelo (frontal de correr, de abrir, de canto, camarão…). Hoje só o box frontal de correr tem preço.");\n', '', "box sem pergunta de tipo de abertura");
+js = rep(js, 't+="\\n\\nTOTAL: "+brl(r.T);', 'var sv0=svcTxt();if(sv0.length)t+="\\n"+sv0.join("\\n");t+="\\n\\nTOTAL: "+brl(r.T);', "serviço no texto");
+js = rep(js, 'w+="\\n*Total: "+brl(r.T)+"*";', 'var sv1=svcTxt();if(sv1.length)w+="\\n"+sv1.join("\\n")+"\\n";w+="\\n*Total: "+brl(r.T)+"*";', "serviço no WhatsApp");
+js = rep(js, 'var ol=[],yy=y+26;', 'var ol=svcPdf(),yy=y+26;', "serviço no PDF simples");
+js = rep(js, ' y+=bh;\n if(r.pend){y+=8;', ' y+=bh;\n var sv2=svcTxt();if(sv2.length){y+=12;sv2.forEach(function(s){wrap(s,W,9.5,0).forEach(function(t){ens(14);d.text(t,M,y+10,9.5,0,IK);y+=13})})}\n if(r.pend){y+=8;', "serviço no PDF formal");
+js = rep(js, 'if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});', 'svcTxt().forEach(function(s){line(s,null,{nl:1})});if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});', "serviço no PDF A4");
+js = rep(js, `'<div class="obs">Observações:'+`, `'<div class="obs">Observações:'+svcTxt().map(function(s){return"<br>"+esc(s)}).join("")+`, "serviço na impressão");
 
 // O motor de cálculo não pode ter mudado
 if (between("<x>" + js, "/*ENGINE*/", "/*END*/") !== engine) throw new Error("O motor de cálculo foi alterado!");

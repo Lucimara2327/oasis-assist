@@ -132,12 +132,12 @@ dialog .db{padding:4px 16px 18px}
  </form>
  <form id="f-setup" class="card" hidden>
   <h2 style="margin-top:0">Primeiro acesso</h2>
-  <p class="note">Crie a conta do dono. Só funciona uma vez e exige o código de configuração.</p>
+  <p class="note">Crie a primeira conta de administrador (o dono). Só funciona uma vez e exige o código de configuração.</p>
   <label for="s-code">Código de configuração</label><input id="s-code" autocomplete="off" required>
   <label for="s-name">Seu nome</label><input id="s-name" autocomplete="name" required>
   <label for="s-email">E-mail</label><input id="s-email" type="email" autocomplete="username" required>
   <label for="s-pass">Senha (mínimo 8 caracteres)</label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" required>
-  <button type="submit">Criar conta do dono</button><p class="err" id="s-err" role="alert"></p>
+  <button type="submit">Criar conta de administrador</button><p class="err" id="s-err" role="alert"></p>
  </form>
  <form id="f-reg" class="card" hidden>
   <h2 style="margin-top:0">Aceitar convite</h2>
@@ -201,8 +201,8 @@ dialog .db{padding:4px 16px 18px}
 <div class="g3"><div><label for="ml">Largura</label><input id="ml" inputmode="decimal"></div><div><label for="mh">Altura</label><input id="mh" inputmode="decimal"></div><div><label for="mu">Medidas em</label><select id="mu"><option value="cm">cm</option><option value="m">m</option></select></div></div>
 <div class="g2"><div><label for="mq">Quantidade de peças</label><input id="mq" inputmode="numeric" value="1"></div><div data-p="abrir correr"><label for="mf">Folhas</label><select id="mf"></select></div></div>
 <div data-p="janela"><label for="mm">Modelo da janela</label><select id="mm"><option value="">— escolher —</option><option value="fm">Fixa/móvel</option><option value="mm">Móvel/móvel</option><option value="4f">4 folhas</option></select></div>
-<div data-p="abrir correr janela bascul fecha vidro"><div class="g3"><div><label for="mc">Cor</label><select id="mc"><option value="incolor">Incolor</option><option value="fume">Fumê</option><option value="verde">Verde</option></select></div><div><label for="me">Espessura</label><select id="me"><option value="6">6 mm</option><option value="8" selected>8 mm</option><option value="10">10 mm</option></select></div><div><label for="mj">Jateado</label><select id="mj"><option value="0">Não</option><option value="1">Sim</option></select></div></div></div>
-<div data-p="box"><p class="note">Box usa preço especial de vidro (não usa a tabela geral).</p></div>
+<div data-p="abrir correr janela bascul fecha vidro box"><div class="g3"><div><label for="mc">Cor do vidro</label><select id="mc"><option value="incolor">Incolor</option><option value="fume">Fumê</option><option value="verde">Verde</option></select></div><div data-p="abrir correr janela bascul fecha vidro"><label for="me">Espessura</label><select id="me"><option value="6">6 mm</option><option value="8" selected>8 mm</option><option value="10">10 mm</option></select></div><div data-p="abrir correr janela bascul fecha vidro"><label for="mj">Jateado</label><select id="mj"><option value="0">Não</option><option value="1">Sim</option></select></div></div></div>
+<div data-p="box"><p class="note">Box usa preço especial de vidro (não usa a tabela geral). A espessura é padrão; a cor não muda o preço.</p></div>
 <div data-p="abrir correr"><label for="mx">Puxadores (qtd.)</label><input id="mx" inputmode="numeric" value="1"><p class="note" id="mxn"></p></div>
 <div data-p="espelho"><label for="mb">Botões franceses (qtd. por espelho)</label><input id="mb" inputmode="numeric" value="0"><p class="note">Espelho 3 mm: o preço não depende de cor nem de espessura.</p></div>
 <div data-p="correr"><label class="chk"><input type="checkbox" id="mfe"> Fechadura</label><label class="chk"><input type="checkbox" id="mre"> Régua</label></div>
@@ -233,7 +233,7 @@ dialog .db{padding:4px 16px 18px}
 <label for="av">Preço à vista (<span id="avp">5</span>%)</label><select id="av"><option value="0">Não mostrar</option><option value="1">Mostrar</option></select>
 <button id="gsimples">Gerar PDF simples</button></details>
 </div>
-<div id="flow"><div class="card"><h2 style="margin-top:0">Itens do orçamento</h2><div id="its"></div>
+<div id="flow"><div class="card"><h2 style="margin-top:0">Itens do orçamento</h2><div id="its"></div><div class="svcd"><label for="sloc">Local de instalação</label><input id="sloc" maxlength="120" autocomplete="off" placeholder="Ex.: banheiro da suíte, 2º andar"><label for="sobs">Observações</label><textarea id="sobs" maxlength="500" style="min-height:64px" placeholder="Ex.: cliente prefere instalação pela manhã"></textarea></div>
 <input id="tp" type="hidden" value="0">
 <div id="avs" style="margin-top:8px"></div>
 <div class="tot"><span>Total</span><span id="tt">R$ 0,00</span></div>
@@ -282,8 +282,8 @@ dialog .db{padding:4px 16px 18px}
  <div class="card"><h2 style="margin-top:0">Minha conta</h2><dl class="kv" id="me-kv"></dl>
   <div class="actions"><button class="s" id="pw-open">Trocar senha</button><button class="danger" id="logout">Sair</button></div></div>
  <div id="owner-area" hidden>
-  <div class="card"><h2 style="margin-top:0">Equipe</h2><p class="note">Dono: altera preços, exclui registros, convida pessoas e baixa backup. Membro: faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div>
-   <div class="g2"><div><label for="inv-role">Convidar como</label><select id="inv-role"><option value="member">Membro</option><option value="owner">Dono</option></select></div><div><label for="inv-note">Para quem (opcional)</label><input id="inv-note" placeholder="Ex.: Lívia"></div></div>
+  <div class="card"><h2 style="margin-top:0">Equipe</h2><p class="note">Administrador: altera a tabela de preços (vidros e materiais), exclui registros, convida pessoas e baixa backup. Membro: vê a tabela, faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div>
+   <div class="g2"><div><label for="inv-role">Convidar como</label><select id="inv-role"><option value="member">Membro</option><option value="owner">Administrador</option></select></div><div><label for="inv-note">Para quem (opcional)</label><input id="inv-note" placeholder="Ex.: Lívia"></div></div>
    <button id="inv-new">Gerar convite</button>
    <div id="inv-out" hidden><p class="note">Envie este link para a pessoa. Ele vale por 7 dias e só pode ser usado uma vez. Por segurança, ele aparece só agora.</p><div class="codebox" id="inv-link"></div><div class="actions"><button id="inv-copy">Copiar link</button><button class="s" id="inv-wa">Enviar pelo WhatsApp</button></div></div>
   </div>
@@ -386,7 +386,7 @@ function qs(){var q=[];
  return q.concat(extraQ)}
 function showQ(){var q=qOff?[]:qs();$("qc").style.display=q.length?"block":"none";
  if(q.length)$("qt").textContent="Olá! Para finalizar seu orçamento, preciso confirmar alguns detalhes:\n\n"+q.map(function(x,i){return(i+1)+") "+x}).join("\n")+"\n\nObrigada! 😊"}
-function desc(it){if(it.prod==="cx"){var ci=cxItem(it.cx);return(ci?ci.nome:"Item do catálogo")+(ci&&ci.t==="m2"?" — "+fm(it.l)+" m × "+fm(it.h)+" m":"")+" — qtd "+it.q}var v=it.prod==="box"?"vidro do box":it.prod==="espelho"?"espelho "+it.esp+" mm":COR[it.cor]+" "+it.esp+" mm"+(it.jat?" jateado":"");
+function desc(it){if(it.prod==="cx"){var ci=cxItem(it.cx);return(ci?ci.nome:"Item do catálogo")+(ci&&ci.t==="m2"?" — "+fm(it.l)+" m × "+fm(it.h)+" m":"")+" — qtd "+it.q}var v=it.prod==="box"?"vidro do box"+(COR[it.cor]?" "+COR[it.cor].toLowerCase():""):it.prod==="espelho"?"espelho "+it.esp+" mm":COR[it.cor]+" "+it.esp+" mm"+(it.jat?" jateado":"");
  var x=it.prod==="abrir"?", "+it.fol+" folha"+(it.fol>1?"s":""):it.prod==="correr"?", "+it.fol+" folhas":it.prod==="janela"&&it.mod?", "+MOD[it.mod]:it.prod==="espelho"&&it.bot?", "+it.bot+" botão(ões) francês":"";
  return PR[it.prod]+x+" — "+fm(it.l)+" m × "+fm(it.h)+" m — "+v+" — qtd "+it.q}
 
@@ -414,12 +414,12 @@ function gerar(){var r=render();if(!items.length)return;
  var t="ORÇAMENTO — OÁSIS VIDRAÇARIA\nData: "+HOJE+($("cli").value.trim()?"\nCliente: "+$("cli").value.trim():"")+"\n\n";
  items.forEach(function(it,i){t+=(i+1)+") "+desc(it)+"\n   "+brl(calc(it,C).venda)+"\n"});
  if(r.tp)t+="\nTransporte: "+brl(r.tp);
- t+="\n\nTOTAL: "+brl(r.T);var pi=payInfo(r);if(pi.fp)t+="\nForma de pagamento: "+pi.fp;if(pi.av)t+="\nÀ vista ("+C.p.avista+"% de desconto): "+brl(pi.av);
+ var sv0=svcTxt();if(sv0.length)t+="\n"+sv0.join("\n");t+="\n\nTOTAL: "+brl(r.T);var pi=payInfo(r);if(pi.fp)t+="\nForma de pagamento: "+pi.fp;if(pi.av)t+="\nÀ vista ("+C.p.avista+"% de desconto): "+brl(pi.av);
  if(r.pend)t+="\n* Valores sujeitos a confirmação.";
  var cl=$("cli").value.trim(),w="Olá"+(cl?", "+cl:"")+"! 😊 Segue o orçamento da *Oásis Vidraçaria*:\n\n";
  items.forEach(function(it,i){w+=(i+1)+") "+desc(it)+"\n   *"+brl(calc(it,C).venda)+"*\n"});
  if(r.tp)w+="\nTransporte: "+brl(r.tp);
- w+="\n*Total: "+brl(r.T)+"*";if(pi.fp)w+="\nForma de pagamento: "+pi.fp;if(pi.av)w+="\n*À vista ("+C.p.avista+"% de desconto): "+brl(pi.av)+"*";if(r.pend)w+="\n_Valores sujeitos a confirmação._";
+ var sv1=svcTxt();if(sv1.length)w+="\n"+sv1.join("\n")+"\n";w+="\n*Total: "+brl(r.T)+"*";if(pi.fp)w+="\nForma de pagamento: "+pi.fp;if(pi.av)w+="\n*À vista ("+C.p.avista+"% de desconto): "+brl(pi.av)+"*";if(r.pend)w+="\n_Valores sujeitos a confirmação._";
  w+="\n\nQualquer dúvida, estou à disposição! 🙏";lastWa=w;$("wt").textContent=w;
  lastTxt=t;$("ot").textContent=t;$("out").style.display="block";$("out").scrollIntoView({behavior:"smooth",block:"nearest"})}
 
@@ -459,7 +459,6 @@ function parse(txt){var out=[],nt=[],qx=[],sg=[];function sug(m){if(sg.indexOf(m
    if(/puxador/.test(t)&&!/sem puxador/.test(t)){var pm=t.match(/(\d+|um|uma|dois|duas)\s*puxadores?/);it.pux=pm?wn(pm[1]):(it.fol===3?null:2)}}
   if(prod==="janela"){it.mod=f4?"4f":/fixa/.test(t)?"fm":/movel\W*movel|(2|duas)\s*moveis/.test(t)?"mm":"";if(!it.mod)n.push("modelo não informado — escolha no card")}
   if(prod==="espelho"){var bm=t.match(/(\d+|um|uma|dois|duas|tres|quatro|cinco|seis)\s*bot(?:ao|oes)/);it.bot=/sem bot/.test(t)?0:bm?wn(bm[1]):(/bot(?:ao|oes)/.test(t)?null:0)}
-  if(prod==="box")sug("💡 Box: pergunte o modelo (frontal de correr, de abrir, de canto, camarão…). Hoje só o box frontal de correr tem preço.");
   if(prod==="janela"&&!it.mod&&/banheiro|wc|lavabo/.test(t))sug("💡 Janela de banheiro costuma ser basculante ou maxim-ar: confirme o modelo com o cliente.");
   if(prod==="cx"&&(!C.cx||C.cx[cxm.id]==null))sug("🕓 "+cxm.nome+": ainda sem preço cadastrado. O dono ou o prestador precisa informar o valor.");
   if(prod==="vidro")sug("💡 Só o vidro: confirme a espessura e se o cliente quer fosco (jateado) ou liso. Não entra kit nem instalação.");
@@ -473,7 +472,7 @@ function defPux(){var p=$("mp").value;$("mx").value=p==="abrir"?$("mf").value:"0
 function addManual(){var u=$("mu").value,k=u==="cm"?0.01:1,p0=$("mp").value,p=p0.indexOf("cx:")===0?"cx":p0,cxid=p0.indexOf("cx:")===0?p0.slice(3):"",l=nm($("ml").value)*k,h=nm($("mh").value)*k,q=nm($("mq").value);
  var cxi=p==="cx"?cxItem(cxid):null,noM=cxi&&cxi.t!=="m2";if((!noM&&(!l||!h))||q<1||q%1){$("mnote").innerHTML='<span class="err">Informe largura, altura e quantidade maiores que zero (quantidade inteira).</span>';return}
  var it={id:edId||nid++,prod:p,cx:cxid,l:l,h:h,q:q,cor:$("mc").value,esp:p==="espelho"?3:+$("me").value,jat:$("mj").value==="1",fol:+$("mf").value||0,mod:$("mm").value,pux:p==="abrir"||p==="correr"?Math.floor(nm($("mx").value)):0,fech:$("mfe").checked,reg:$("mre").checked,bot:p==="espelho"?Math.floor(nm($("mb").value)):0,inf:$("ml").value+" × "+$("mh").value+" "+u};
- if(p!=="abrir"&&p!=="correr")it.fol=0;if(p!=="correr"){it.fech=false;it.reg=false}
+ if(p!=="abrir"&&p!=="correr")it.fol=0;if(p==="box")it.jat=false;if(p!=="correr"){it.fech=false;it.reg=false}
  if(edId){var i=items.findIndex(function(z){return z.id===edId});it.src=items[i].src;it.edited=true;items[i]=it;edId=null;$("addm").textContent="Adicionar item";$("eb").classList.add("hid")}else items.push(it);
  $("mnote").textContent="Item salvo.";qOff=false;render();$("its").scrollIntoView({behavior:"smooth",block:"start"})}
 function editItem(id){var it=items.filter(function(z){return z.id===id})[0];if(!it)return;edId=id;tab("man");
@@ -512,7 +511,7 @@ $("its").addEventListener("click",function(e){var d=e.target.dataset;if(d.d){ite
 $("tp").addEventListener("input",render);$("ger").addEventListener("click",gerar);
 $("cG").addEventListener("change",cfgEdit);$("cP").addEventListener("change",cfgEdit);$("cC").addEventListener("change",cfgEdit);
 $("tst").addEventListener("click",function(){$("tr").innerHTML=tests().map(esc).join("<br>")});
-$("rst").addEventListener("click",function(){if(!canEditPrices()){alert("Somente o dono pode alterar a tabela de preços.");return}if(confirm("Voltar aos preços iniciais? Os preços que você alterou serão perdidos.")){C=JSON.parse(JSON.stringify(INI));save();cfgRows();render()}});
+$("rst").addEventListener("click",function(){if(!canEditPrices()){alert("Somente administradores podem alterar a tabela de preços.");return}if(confirm("Voltar aos preços iniciais? Os preços que você alterou serão perdidos.")){C=JSON.parse(JSON.stringify(INI));save();cfgRows();render()}});
 $("cp").addEventListener("click",function(){var b=$("cp");function ok(){b.textContent="Copiado!";setTimeout(function(){b.textContent="Copiar texto"},1500)}
  try{navigator.clipboard.writeText(lastTxt).then(ok,fb)}catch(e){fb()}function fb(){try{var r=document.createRange();r.selectNodeContents($("ot"));var s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy");ok()}catch(e){}}});
 $("pt").addEventListener("click",function(){printDoc("calc",true)});
@@ -641,7 +640,7 @@ function pdfSimples(r){
  d.text("FORMA DE PAGAMENTO:",28,y+10,8.5,0,BL);
  ["Dinheiro","PIX","Cartão"].forEach(function(o,i){var by=y+22+i*18;d.fill(44,by,10,10,pi.fp===o?LN:null,LN,1,2);d.text(o,60,by+8.5,9.5,0,BL)});
  d.fill(200,y,192,84,null,FL,1);d.text("Observações:",206,y+12,8.5,0,BL);
- var ol=[],yy=y+26;if(pi.av)ol.push(["À vista ("+C.p.avista+"% de desconto): "+brl(pi.av),1]);if(r.pend)ol.push(["* Valores sujeitos a confirmação.",0]);
+ var ol=svcPdf(),yy=y+26;if(pi.av)ol.push(["À vista ("+C.p.avista+"% de desconto): "+brl(pi.av),1]);if(r.pend)ol.push(["* Valores sujeitos a confirmação.",0]);
  ol.forEach(function(o){wrap(o[0],176,8.5,o[1]).forEach(function(t){d.text(t,206,yy,8.5,o[1],BL);yy+=11})});
  y+=84+30;d.text("CNPJ: "+EMP.cnpj,210,y,10.5,1,BL,"c");d.text("CONTATO: "+EMP.tel,210,y+16,10.5,1,BL,"c");
  return d.finish()}
@@ -675,6 +674,7 @@ function pdfFormal(r){
  ens(bh);var x=M;
  lb.forEach(function(t,i){d.fill(x,y,c2[i],bh,null,IK,1);LL[i].forEach(function(s,k){d.text(s,x+5,y+13+k*9,7.5,1,IK)});if(vl[i])VL[i].forEach(function(s,k){d.text(s,x+5,y+13+LL[i].length*9+9+k*12,9.5,i===4,IK)});x+=c2[i]});
  y+=bh;
+ var sv2=svcTxt();if(sv2.length){y+=12;sv2.forEach(function(s){wrap(s,W,9.5,0).forEach(function(t){ens(14);d.text(t,M,y+10,9.5,0,IK);y+=13})})}
  if(r.pend){y+=8;ens(14);d.text("* Valores sujeitos a confirmação.",M,y+8,8.5,0,"#555555")}
  foot();return d.finish()}
 function pdfA4(kind,r){
@@ -706,7 +706,7 @@ function pdfA4(kind,r){
   if(r.tp)trow(["","Transporte","",brl(r.tp)],["c","l","c","r"]);y+=10}
  line("TOTAL",brl(r.T),{b:1,sz:12,fill:FL});y+=6;
  if(pi.fp)line("Forma de pagamento: "+pi.fp,null,{nl:1});if(pi.av)line("À vista ("+C.p.avista+"% de desconto): "+brl(pi.av),null,{b:1,nl:1});
- if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});
+ svcTxt().forEach(function(s){line(s,null,{nl:1})});if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});
  if(!cal){y+=16;ens(40);d.text("CNPJ: "+EMP.cnpj,M+257,y,10,1,BL,"c");d.text("CONTATO: "+EMP.tel,M+257,y+15,10,1,BL,"c")}
  return d.finish()}
 function savePdf(u8,name){var u=URL.createObjectURL(new Blob([u8],{type:"application/pdf"})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},4000)}
@@ -740,7 +740,7 @@ function printSimples(r){var pi=payInfo(r);function bx(n){return'<span class="bx
  '<table><colgroup><col style="width:17%"><col style="width:51%"><col style="width:10%"><col style="width:22%"></colgroup><tr><th>Quantidade</th><th>Produto</th><th>Cód</th><th>Total R$</th></tr>'+rows+"</table>"+
  '<div class="tot"><span>VALOR TOTAL:</span><span>'+brl(r.T)+"</span></div>"+
  '<div class="bt"><div class="pg">FORMA DE PAGAMENTO:<div class="o">'+bx("Dinheiro")+'Dinheiro</div><div class="o">'+bx("PIX")+'PIX</div><div class="o">'+bx("Cartão")+'Cartão</div></div>'+
- '<div class="obs">Observações:'+(pi.av?"<br><b>À vista ("+C.p.avista+"% de desconto): "+brl(pi.av)+"</b>":"")+(r.pend?"<br>* Valores sujeitos a confirmação.":"")+"</div></div>"+
+ '<div class="obs">Observações:'+svcTxt().map(function(s){return"<br>"+esc(s)}).join("")+(pi.av?"<br><b>À vista ("+C.p.avista+"% de desconto): "+brl(pi.av)+"</b>":"")+(r.pend?"<br>* Valores sujeitos a confirmação.":"")+"</div></div>"+
  '<div class="ft">CNPJ: '+EMP.cnpj+'<br>CONTATO: '+EMP.tel+'</div>';
  
  openDoc('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orçamento</title><style>'+css+"</style></head><body>"+h+"</body></html>");
@@ -757,10 +757,13 @@ upd();defPux();cfgRows();render();showSaved();
 var TZ="America/Bahia",ME=null,CQ=null,VIEW="home",QFILTER="todos";
 var DB=null,OUT=[],CONFLICTS=[],SYNCING=false,ONLINE=navigator.onLine,LASTSYNC=0,TIMER=null,PRICE_T=null;
 var CACHE_KEY="oa_cache_v1",OUT_KEY="oa_outbox_v1",ME_KEY="oa_me";
-var QF=["cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg"];
+var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg"];
 var ST={rascunho:"Rascunho",enviado:"Aguardando aprovação",aprovado:"Aprovado",recusado:"Recusado",cancelado:"Cancelado"};
 
 function canEditPrices(){return !!(ME&&ME.role==="owner")}
+/* Dados do serviço: local de instalação e observações (vão no texto, no WhatsApp e nos PDFs) */
+function svcTxt(){var a=[],l=$("sloc").value.trim(),o=$("sobs").value.trim();if(l)a.push("Local de instalação: "+l);if(o)a.push("Observações: "+o);return a}
+function svcPdf(){function c(t,n){return t.length>n?t.slice(0,n-3)+"...":t}var a=[],l=$("sloc").value.trim(),o=$("sobs").value.trim();if(l)a.push([c("Local: "+l,70),0]);if(o)a.push([c(o,100),0]);return a}
 function lockPrices(){var ro=!canEditPrices();document.querySelectorAll("#cG input,#cP input,#cC input").forEach(function(i){i.disabled=ro});var r=$("rst");if(r)r.hidden=ro}
 function dig(s){return String(s||"").replace(/\D/g,"")}
 function normS(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim()}
@@ -860,7 +863,7 @@ function go(g){var a=g.split(":");
 /* ---------- atualização das telas ---------- */
 var RF=0;function refresh(now){if(!DB)return;if(now){RF=0;doRefresh();return}if(RF)return;RF=requestAnimationFrame(function(){RF=0;doRefresh()})}
 function doRefresh(){status();fillDatalist();qbar();
- if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="settings")renderSettings();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é dono(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente o dono altera os preços. Você pode consultar e rodar os testes de conferência."}
+ if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="settings")renderSettings();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
 
 function banners(){var h="";
  CONFLICTS.forEach(function(c,i){var o=c.op,nm=o.t==="clients"?((o.payload&&o.payload.name)||"cliente"):o.t==="quotes"?"orçamento "+((o.payload&&o.payload.client_name)||""):"tabela de preços";
@@ -928,7 +931,7 @@ function saveQuote(draft){if(!ME)return;var r=render();
  var data={items:clone(items),nid:nid,fields:quoteFields(),extraQ:extraQ,qOff:qOff,pricing:clone(C),hist:hist,wa:lastWa,incompleto:r.iss.length>0};
  queue("quotes",id,{client_id:cid,client_name:cl,phone:ph,status:st,data:data,total:r.T,cost_total:R2(cost),text:lastTxt||""});
  CQ={id:id,status:st,client_id:cid};qbar();toast(draft?"Rascunho salvo.":"Orçamento salvo.")}
-function onNovo(){CQ=null;$("q-status").value="enviado";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
+function onNovo(){CQ=null;$("sloc").value=$("sobs").value="";$("q-status").value="enviado";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
 function newQuote(c){show("calc");
  if(items.length||CQ){$("novo").click();if(items.length)return}else onNovo();
  tab("txt");if(c){$("cli").value=$("fcli").value=c.name;$("fone").value=$("ftel").value=c.phone||c.whatsapp||"";fillFromClient(c)}}
@@ -947,7 +950,7 @@ function quoteDlg(id){var q=DB.quotes[id];if(!q)return;var d=q.data||{},P=d.pric
  var it=(d.items||[]).map(function(x,i){var o=calc(x,P);return'<div class="row"><div class="main"><div class="t2" style="color:var(--ink)">'+(i+1)+") "+esc(desc(x))+'</div></div><div class="val">'+(o.iss.length?"—":brl(o.venda))+"</div></div>"}).join("");
  var hist=(d.hist||[]).map(function(h){return fDT(h.at)+" — "+esc(ST[h.s]||h.s)+(h.by?" ("+esc(h.by)+")":"")}).join("<br>");
  dlg((q.number?"Orçamento #"+q.number:"Orçamento (aguardando envio)"),
-  '<dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd>'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"—"))+"</dd><dt>Telefone</dt><dd>"+esc(q.phone||"—")+"</dd><dt>Criado</dt><dd>"+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd><dt>Total</dt><dd><b>"+brl(q.total||0)+"</b></dd></dl>"+
+  '<dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd>'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"—"))+"</dd><dt>Telefone</dt><dd>"+esc(q.phone||"—")+"</dd><dt>Criado</dt><dd>"+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd>"+(d.fields&&d.fields.sloc?"<dt>Local</dt><dd>"+esc(d.fields.sloc)+"</dd>":"")+(d.fields&&d.fields.sobs?"<dt>Observações</dt><dd>"+esc(d.fields.sobs)+"</dd>":"")+"<dt>Total</dt><dd><b>"+brl(q.total||0)+"</b></dd></dl>"+
   '<label for="qd-st">Situação</label><select id="qd-st">'+Object.keys(ST).map(function(s){return'<option value="'+s+'"'+(q.status===s?" selected":"")+">"+ST[s]+"</option>"}).join("")+"</select>"+
   '<div class="sec">Itens</div><div>'+(it||'<p class="note">Sem itens.</p>')+"</div>"+(hist?'<div class="sec">Histórico</div><p class="note">'+hist+"</p>":"")+
   '<div class="actions"><button id="qd-open">Abrir para editar</button><button class="s" id="qd-dup">Duplicar</button>'+(d.wa||q.text?'<button class="s" id="qd-wa">WhatsApp</button>':"")+(ME.role==="owner"?'<button class="danger" id="qd-del">Excluir</button>':"")+"</div>",
@@ -986,11 +989,11 @@ function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet
  api("/api/price-history").then(function(L){$("ph").innerHTML=L.length?L.map(function(h){return fDT(h.at)+" — <b>"+esc(h.user_name||"?")+"</b>: "+esc(fieldLabel(h.field))+(h.old_value!==null||h.new_value!==null?": "+esc(h.old_value===null?"(vazio)":h.old_value)+" → "+esc(h.new_value===null?"(vazio)":h.new_value):"")}).join("<br>"):"Nenhuma alteração registrada."},function(){$("ph").textContent="Não foi possível carregar agora."})}
 
 /* ---------- ajustes ---------- */
-function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Dono":"Membro")+"</dd>";
+function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Administrador":"Membro")+"</dd>";
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
  $("owner-area").hidden=ME.role!=="owner";if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
 function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
-  return'<div class="row"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Dono":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar dono")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
+  return'<div class="row"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
 /* ---------- login ---------- */
 function showAuth(which){$("auth").hidden=false;["login","setup","reg"].forEach(function(k){$("f-"+k).hidden=k!==which})}

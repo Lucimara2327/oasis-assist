@@ -9,16 +9,20 @@ A base é a calculadora original (`original/calculadora-original.html`).
 | Antes | Agora |
 |---|---|
 | A aba "Preços" ficava dentro da calculadora | Os preços têm uma tela própria (**Preços**) com histórico de alterações |
-| Qualquer pessoa podia mudar os preços | Só o **dono** muda. Membros apenas veem |
+| Qualquer pessoa podia mudar os preços | Só **administradores** mudam (pode haver vários). Membros apenas veem |
 | Os preços ficavam só naquele aparelho | Ficam no banco e aparecem iguais em todos os aparelhos |
 | O orçamento era salvo só no navegador | É salvo no banco, recebe um número sequencial e tem status |
 | Não havia "rascunho" | Novo botão **Salvar rascunho** |
 | O campo cliente era texto livre | Sugere clientes já cadastrados e cria o cliente automaticamente |
 | O link do WhatsApp usava o número como estava | O número é normalizado com o 55 do Brasil |
 | A data usava o fuso do aparelho | Usa sempre o horário da Bahia |
-| "Restaurar preços padrão" estava liberado para todos | Só o dono pode usar |
+| "Restaurar preços padrão" estava liberado para todos | Só administradores podem usar |
+| Box no modo manual não mostrava a cor | Box mostra só **Cor do vidro**. Espessura e jateado ficam escondidos (espessura é padrão). A cor não muda o preço |
+| A descrição do box dizia só "vidro do box" | Diz "vidro do box incolor/fumê/verde" |
+| Ao ler a mensagem, o box sugeria perguntar o modelo (tipo de abertura) | Essa sugestão foi retirada |
+| Não havia local de instalação nem observações | Campos **Local de instalação** e **Observações** no orçamento. Vão na mensagem do WhatsApp, nos 3 PDFs e ficam salvos |
 
 ## Atenção
 
 - Os preços e orçamentos que estavam salvos **no navegador do app antigo** (outro endereço) **não vêm sozinhos**. O navegador separa os dados de cada site. Os orçamentos antigos que aparecerem na lista "Salvos só neste aparelho (versão antiga)" podem ser abertos e salvos de novo para irem ao banco.
-- Os **preços reais** precisam ser conferidos e cadastrados pelo dono em **Preços**. Os valores de agora são os da calculadora original.
+- Os **preços reais** precisam ser conferidos e cadastrados por um administrador em **Preços**. Os valores de agora são os da calculadora original.

@@ -9,14 +9,15 @@ Sistema de orçamentos e clientes da **Oásis Vidros**. Ele funciona no celular 
 
 | Área | O que faz |
 |---|---|
-| Login | Cada pessoa tem conta própria. Novas pessoas só entram com um **convite** criado pelo dono. |
+| Login | Cada pessoa tem conta própria. Novas pessoas só entram com um **convite** criado por um administrador. |
 | Calculadora | A mesma calculadora de antes, com os mesmos preços, as mesmas fórmulas e os mesmos PDFs. Agora ela salva no banco. |
 | Orçamentos | Lista com busca e status (rascunho → enviado → aprovado / recusado / cancelado). Dá para duplicar um orçamento. |
 | Clientes | Cadastro automático ao salvar um orçamento. Avisa quando o telefone já existe. Tem botão de WhatsApp, botão de mapa e o histórico do cliente. |
-| Preços | Só o **dono** pode alterar. Toda mudança fica registrada no histórico. |
+| Preços | A tabela (vidros e materiais) fica **visível para todos**, mas só **administradores** alteram. Toda mudança fica registrada no histórico. |
+| Dados do serviço | Local de instalação e observações em cada orçamento. Vão na mensagem do WhatsApp e nos PDFs. Box: só a cor do vidro (espessura padrão, sem tipo de abertura). |
 | Offline | Sem internet, as alterações ficam guardadas no aparelho e são enviadas quando a conexão volta. |
 | Conflitos | Se duas pessoas mudarem a mesma coisa ao mesmo tempo, o sistema pergunta qual versão manter. |
-| Backup | O dono pode baixar um arquivo com todos os dados (em Ajustes). |
+| Backup | Administradores podem baixar um arquivo com todos os dados (em Ajustes). |
 
 ## Primeiro acesso (fazer uma vez só)
 
@@ -24,16 +25,20 @@ Sistema de orçamentos e clientes da **Oásis Vidros**. Ele funciona no celular 
 2. Aparece a tela **"Primeiro acesso"**. Preencha:
    - **Código de configuração**: o código que foi passado em particular. Ele não fica salvo aqui no projeto, de propósito.
    - seu nome, e-mail e uma senha com pelo menos 8 caracteres.
-3. Essa conta vira o **dono**. Depois de criada, a tela de primeiro acesso não aparece mais para ninguém.
+3. Essa conta vira **administrador**. Depois de criada, a tela de primeiro acesso não aparece mais para ninguém.
 
 ## Colocar outra pessoa ou aparelho
 
-- **Mesmo dono em outro aparelho:** basta abrir o endereço e entrar com o mesmo e-mail e senha.
-- **Nova pessoa (funcionário):**
-  1. Vá em **Ajustes → Convites → Gerar convite**.
+- **Mesma pessoa em outro aparelho:** basta abrir o endereço e entrar com o mesmo e-mail e senha.
+- **Nova pessoa:**
+  1. Vá em **Ajustes → Convites**. Em "Convidar como", escolha **Administrador** ou **Membro**, e toque em **Gerar convite**.
   2. Mande o link para a pessoa. O link vale por 7 dias e só pode ser usado uma vez.
-  3. A pessoa cria a própria senha e entra como **membro**. Um membro faz orçamentos e cadastra clientes, mas **não** altera preços, não apaga registros e não baixa backup.
-- Para bloquear alguém, use **Ajustes → Equipe**.
+  3. A pessoa cria a própria senha e entra.
+- **Administrador:** altera a tabela de preços, exclui registros, convida pessoas e baixa backup. Pode haver vários.
+- **Membro:** vê a tabela, faz orçamentos e cadastra clientes, mas **não** altera preços, não apaga registros e não baixa backup.
+- Em **Ajustes → Equipe** dá para trocar o papel de alguém (Tornar administrador / Tornar membro) ou desativar a conta.
+
+**Na Oásis hoje:** 3 administradores (Jemerson, a esposa dele e quem configurou o sistema).
 
 ## Instalar como aplicativo
 
@@ -47,12 +52,12 @@ Sistema de orçamentos e clientes da **Oásis Vidros**. Ele funciona no celular 
 - Há um limite de tentativas: depois de várias senhas erradas, o acesso fica bloqueado por 15 minutos.
 - O site recusa pedidos que venham de outros sites (proteção contra CSRF).
 - O site envia cabeçalhos de segurança (CSP, HSTS, anti-iframe).
-- As permissões de dono e membro são checadas no servidor, não só na tela.
+- As permissões de administrador e membro são checadas no servidor, não só na tela.
 - **Nunca** coloque o código de configuração nem senhas no GitHub.
 
 ## Backup e restauração
 
-- **Backup manual:** Ajustes → **Baixar backup**. Guarde o arquivo num lugar seguro (por exemplo, Google Drive).
+- **Backup manual (administrador):** Ajustes → **Baixar backup**. Guarde o arquivo num lugar seguro (por exemplo, Google Drive).
 - **Volta no tempo (D1 Time Travel):** a Cloudflare guarda o histórico do banco dos últimos 30 dias. Se algo for apagado por engano:
   ```bash
   npx wrangler d1 time-travel info oasis-assist-db
@@ -79,7 +84,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 41 testes
+BASE=http://localhost:8787 npm run test:e2e         # 50 testes
 npm run deploy                                      # publica na Cloudflare
 ```
 

@@ -78,7 +78,7 @@ async function createSession(env, userId) {
   return token;
 }
 function requireUser(u) { if (!u) throw new HttpError(401, "Faça login para continuar"); return u; }
-function requireOwner(u) { requireUser(u); if (u.role !== "owner") throw new HttpError(403, "Somente o dono pode fazer isso"); return u; }
+function requireOwner(u) { requireUser(u); if (u.role !== "owner") throw new HttpError(403, "Somente administradores podem fazer isso"); return u; }
 
 // ---------- limite de tentativas (login, cadastro) ----------
 async function rateLimit(env, key, max, windowMs) {

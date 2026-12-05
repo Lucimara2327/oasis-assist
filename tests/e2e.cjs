@@ -38,12 +38,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pa.click("#ler");
   const tt = await pa.textContent("#tt");
   ok(/R\$/.test(tt) && tt !== "R$ 0,00", "Mensagem interpretada, total: " + tt.replace(/\s/g, " "));
+  ok((await pa.textContent("#its")).includes("vidro do box incolor"), "Box mostra a cor do vidro na descrição");
+  ok(!(await pa.textContent("#notas")).includes("pergunte o modelo"), "Box não pede mais o tipo de abertura");
+  await pa.click('.tabs [data-t="man"]'); await pa.selectOption("#mp", "box");
+  ok((await pa.isVisible("#mc")) && !(await pa.isVisible("#me")) && !(await pa.isVisible("#mj")), "Box no manual: só cor do vidro (sem espessura e sem jateado)");
+  await pa.selectOption("#mp", "abrir"); ok(await pa.isVisible("#me"), "Porta de abrir continua com espessura");
+  await pa.fill("#sloc", "Banheiro da suíte"); await pa.fill("#sobs", "Instalar pela manhã");
   await pa.click('.tabs [data-t="for"]');
   await pa.fill("#cli", "Maria Souza"); await pa.fill("#fone", "(75) 98888-1111");
   await pa.click('.tabs [data-t="txt"]');
   await pa.click("#ger");
   await pa.waitForSelector("#out", { state: "visible" });
   ok((await pa.textContent("#wt")).includes("Maria Souza"), "Mensagem de WhatsApp gerada");
+  ok((await pa.textContent("#wt")).includes("Local de instalação: Banheiro da suíte") && (await pa.textContent("#wt")).includes("Observações: Instalar pela manhã"), "Local de instalação e observações vão na mensagem");
   await pa.click("#sv");
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
   ok(await pa.isVisible("#qbar"), "Barra 'editando orçamento #' aparece");
@@ -119,6 +126,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const cid = await pa.evaluate(() => clientsArr()[0].id);
   await A.setOffline(true); await pa.evaluate(() => { ONLINE = false; });
   await pa.evaluate(id => { var c = DB.clients[id]; var p = Object.assign({}, c); ["id","version","deleted","created_at","created_by","updated_at","updated_by","phone_digits","_p","_new"].forEach(k => delete p[k]); p.notes = "nota do aparelho 1"; queue("clients", id, p); }, cid);
+  await pa.waitForFunction(() => document.querySelector("#sync span").textContent.startsWith("Sem internet"), null, { timeout: 5000 }).catch(() => {});
   ok((await pa.textContent("#sync span")).startsWith("Sem internet"), "Sem internet: status mostra pendências (" + (await pa.textContent("#sync span")) + ")");
   // aparelho 2 cria cliente e edita o mesmo cliente enquanto A está offline
   await pb.evaluate(id => { var c = DB.clients[id]; var p = Object.assign({}, c); ["id","version","deleted","created_at","created_by","updated_at","updated_by","phone_digits","_p","_new"].forEach(k => delete p[k]); p.notes = "nota do aparelho 2"; queue("clients", id, p); }, cid);
@@ -140,9 +148,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // reabrir e duplicar orçamento
   await pa.click('nav [data-v="quotes"]'); await pa.click("#q-list [data-q]"); await pa.click("#qd-dup");
   ok(!(await pa.isVisible("#qbar")) && (await pa.evaluate(() => items.length)) === 3, "Duplicar abre cópia com os 3 itens, sem vínculo");
+  ok((await pa.inputValue("#sloc")) === "Banheiro da suíte" && (await pa.inputValue("#sobs")) === "Instalar pela manhã", "Local e observações são salvos com o orçamento");
   await pa.click("#sdraft"); await sleep(2000);
   ok((await pa.evaluate(() => quotesArr().length)) === 2, "Cópia salva como orçamento novo");
 
+  // convite como administrador (ex.: irmã / sócia)
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
+  await pa.selectOption("#inv-role", "owner"); await pa.click("#inv-new"); await sleep(800);
+  const link2 = (await pa.textContent("#inv-link")).trim();
+  const Cx = await b.newContext({ viewport: { width: 1280, height: 860 } });
+  const pc = await Cx.newPage(); pc.on("pageerror", e => errs.push("C: " + e.message)); pc.on("dialog", d => d.accept());
+  await pc.goto(link2.replace(/^https?:\/\/[^/]+/, BASE)); await pc.waitForSelector("#f-reg:not([hidden])");
+  await pc.fill("#r-name", "Admin Dois"); await pc.fill("#r-email", "admin2@teste.com"); await pc.fill("#r-pass", "senha-admin-3");
+  await pc.click("#f-reg button[type=submit]"); await pc.waitForSelector("#app:not([hidden])");
+  await pc.click('nav [data-v="pre"]');
+  ok(!(await pc.isDisabled("#k_acr")), "Segundo administrador (por convite) pode editar preços");
+  ok((await pc.request.get(BASE + "/api/users")).status() === 200, "Segundo administrador acessa a equipe");
+  await pc.click('nav [data-v="settings"]');
+  ok((await pc.textContent("#me-kv")).includes("Administrador"), "Papel aparece como Administrador");
+  await Cx.close();
   // login/logout
   await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
   await pa.click("#logout"); await pa.waitForSelector("#f-login:not([hidden])");
