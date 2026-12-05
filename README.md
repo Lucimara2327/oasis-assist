@@ -51,6 +51,35 @@ Na aba **PDFs** da calculadora há a escolha **Tipo de documento**: **Orçamento
 - **Pedido concluído:** declaração de que o serviço foi entregue/instalado e linha de assinatura do cliente.
 - Campos deixados em branco (bairro, CEP, e-mail, frete etc.) **não aparecem** no PDF.
 
+## Serviços da equipe
+
+Em **Preços → Serviços da equipe**, um administrador toca em **+ Adicionar serviço** e preenche:
+
+- **Nome** (ex.: "Película fumê");
+- **Como cobra:** por m² (pede largura e altura), por unidade ou valor fixo;
+- **Preço:** pode ficar vazio se ainda não souber. O orçamento avisa e não soma;
+- **Esse preço é:** preço final para o cliente, ou preço de custo (o sistema soma o acréscimo da tabela, hoje 40%);
+- **Outras palavras que o cliente usa** (ex.: "insulfilm, película escura"). Assim a calculadora reconhece o serviço na mensagem.
+
+O serviço aparece na aba **Manual**, é reconhecido na mensagem e entra nos PDFs, em todos os aparelhos.
+
+- **Remover da lista:** o serviço some das opções, mas os orçamentos antigos continuam abrindo. Pode ser reativado.
+- **Membros** veem os serviços, mas não alteram.
+
+## IA para entender a mensagem
+
+No **Entender e adicionar** há a opção **🤖 Usar a IA para entender a mensagem** (vem ligada e fica guardada no aparelho).
+
+1. A IA da Cloudflare (Workers AI, modelo Llama 3.3 70B) lê a mensagem informal ("blindex 1 metro e sessenta por 1,90") e a reescreve em linhas padrão ("Box 1,60 x 1,90").
+2. A calculadora de sempre faz as contas com a tabela oficial. **A IA nunca calcula preço.**
+3. Aparece o quadro "A IA entendeu assim". Dá para corrigir o texto e tocar em **Recalcular com este texto**, ou em **Entender sem IA**.
+4. As dúvidas da IA viram perguntas para o cliente.
+
+Se não houver internet, ou se a IA falhar ou estiver no limite, o app usa o leitor normal sozinho.
+
+- **Limite:** 60 usos por pessoa por hora.
+- **Custo:** o plano gratuito da Workers AI dá 10 mil "neurons" por dia, o suficiente para algumas centenas de mensagens por dia.
+
 ## Logo nos PDFs
 
 A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. Para trocar a logo: `python3 scripts/logo.py caminho/da/imagem.jpg` e depois faça o build de novo.
@@ -89,6 +118,8 @@ A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. P
 - O site recusa pedidos que venham de outros sites (proteção contra CSRF).
 - O site envia cabeçalhos de segurança (CSP, HSTS, anti-iframe).
 - As permissões de administrador e membro são checadas no servidor, não só na tela.
+- A IA só recebe o texto da mensagem. Não recebe nome, telefone nem preços.
+- A resposta da IA é limpa antes de ser usada (no máximo 30 linhas, sem código ou HTML). Ela é tratada como texto comum.
 - **Nunca** coloque o código de configuração nem senhas no GitHub.
 
 ## Backup e restauração
@@ -106,7 +137,7 @@ A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. P
 
 ```
 original/   calculadora original (não alterar, serve de referência)
-src/        worker.js (API), shell.html, app.css, app.js
+src/        worker.js (API + IA), shell.html, app.css, app.js, pdfs.js, fin.js, svc.js (serviços e IA)
 scripts/    assemble.mjs (monta public/index.html a partir da calculadora original)
             build-deploy.mjs (gera dist/ minificado)
 schema.sql  estrutura do banco D1
@@ -120,7 +151,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 86 testes
+BASE=http://localhost:8787 npm run test:e2e         # 104 testes (no computador a IA não existe: o teste confere que o leitor normal assume)
 npm run deploy                                      # publica na Cloudflare
 ```
 

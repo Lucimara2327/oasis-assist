@@ -10,6 +10,7 @@ const appCss = readFileSync(root + "src/app.css", "utf8");
 const appJs = readFileSync(root + "src/app.js", "utf8");
 const pdfJs = readFileSync(root + "src/pdfs.js", "utf8");
 const finJs = readFileSync(root + "src/fin.js", "utf8");
+const svcJs = readFileSync(root + "src/svc.js", "utf8");
 
 function between(s, a, b) { const i = s.indexOf(a), j = s.indexOf(b, i + a.length); if (i < 0 || j < 0) throw new Error("trecho não encontrado: " + a); return s.slice(i + a.length, j); }
 function rep(s, from, to, label) {
@@ -84,6 +85,7 @@ js = rep(js, '(kind==="simples"?"Pedido":kind==="formal"?"Orcamento":"Calculo")'
 markup = rep(markup, '<details class="card" id="dform">', '<div class="card"><label for="dtipo" style="margin-top:0">Tipo de documento</label><select id="dtipo"><option value="orc">Orçamento</option><option value="ped">Pedido concluído</option><option value="rec">Recibo</option></select><p class="note">Vale para o PDF formal e o simples. Campos deixados em branco não aparecem no PDF.</p></div><details class="card" id="dform">', "escolha do tipo de documento");
 
 // Telefone de contato (vai no texto, WhatsApp e PDFs)
+js = rep(js, 'function cxRows(){$("cC").innerHTML=CX.map(', 'function cxRows(){$("cC").innerHTML=CX.filter(function(x){return!x.u}).map(', "serviços da equipe têm card próprio");
 js = rep(js, 'tel:"(75) 9 8854-8387"', 'tel:"+55 75 8815-9008"', "novo telefone de contato");
 // Logo nos PDFs: se existirem assets/logo-400.jpg e assets/logo-256.jpg (JPEG RGB baseline), entram aqui
 {
@@ -113,6 +115,7 @@ ${shell.replace("{{CALC_MARKUP}}", () => markup.trim()).replace("{{PRE_MARKUP}}"
 ${js}
 ${appJs}
 ${finJs}
+${svcJs}
 </script></body></html>
 `;
 writeFileSync(root + "public/index.html", page);

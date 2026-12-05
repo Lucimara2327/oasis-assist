@@ -35,7 +35,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // orçamento pela mensagem
   await pa.click('nav [data-v="calc"]');
   await pa.fill("#msg", "Box 1,60 x 1,90 e uma porta de abrir 80x210 de 2 folhas. Janela fixa/móvel 1,50 x 1,10 verde.");
-  await pa.click("#ler");
+  ok(await pa.isChecked("#ai-on"), "Opção Usar a IA vem ligada");
+  await pa.click("#ler"); await pa.waitForFunction(() => !document.querySelector("#ler").disabled && items.length > 0, null, { timeout: 15000 });
+  ok(/leitor normal/.test(await pa.textContent("#notas")), "Sem IA no servidor local: cai no leitor normal");
   const tt = await pa.textContent("#tt");
   ok(/R\$/.test(tt) && tt !== "R$ 0,00", "Mensagem interpretada, total: " + tt.replace(/\s/g, " "));
   ok((await pa.textContent("#its")).includes("vidro do box incolor"), "Box mostra a cor do vidro na descrição");
@@ -305,6 +307,63 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(rz.status() === 400 && rnd.status() === 400 && rmt.status() === 400, "API recusa lançamento inválido (valor zero, pago sem data, forma inválida)");
   await pb.click('nav [data-v="home"]');
   ok((await pb.textContent("#h-fin")).length > 0, "Início mostra o card A receber");
+
+  // ===== Serviços da equipe =====
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.waitForSelector("#svc-add:not([hidden])");
+  ok(true, "Dono vê o botão Adicionar serviço");
+  await pa.click("#svc-add"); await pa.waitForSelector("#sf-nome");
+  await pa.fill("#sf-nome", "Película fumê"); await pa.selectOption("#sf-t", "m2"); await pa.fill("#sf-pr", "80,00"); await pa.fill("#sf-kw", "insulfilm, pelicula escura");
+  await pa.click("#sf button[type=submit]");
+  await pa.waitForFunction(() => document.querySelector("#svc-list").textContent.includes("Película fumê"));
+  ok(true, "Serviço adicionado aparece na lista");
+  await pa.click("#svc-add"); await pa.waitForSelector("#sf-nome");
+  await pa.fill("#sf-nome", "Instalação de cortina de vidro"); await pa.selectOption("#sf-t", "srv"); await pa.fill("#sf-pr", "100"); await pa.selectOption("#sf-acr", "1");
+  await pa.click("#sf button[type=submit]");
+  await pa.waitForFunction(() => document.querySelector("#svc-list").textContent.includes("cortina"));
+  ok(await pa.evaluate(() => [...document.querySelectorAll("#mp option")].some(o => o.textContent === "Película fumê")), "Serviço aparece no Produto da aba Manual");
+  const sv = await pa.evaluate(() => { var a = CX.filter(x => x.u && x.nome === "Película fumê")[0], b = CX.filter(x => x.u && x.t === "srv")[0];
+    var r1 = calc({ prod: "cx", cx: a.id, l: 1, h: 2, q: 1 }, C), r2 = calc({ prod: "cx", cx: b.id, l: 0, h: 0, q: 1 }, C); return { v1: r1.venda, p1: r1.pend, v2: r2.venda, acr: C.p.acr } });
+  ok(sv.v1 === 160 && sv.p1 === false, "Preço final: 2 m² × R$ 80 = R$ 160, sem aviso (" + sv.v1 + ")");
+  ok(Math.abs(sv.v2 - 100 * (1 + sv.acr / 100)) < 0.01, "Preço de custo soma o acréscimo de " + sv.acr + "% (" + sv.v2 + ")");
+  await pa.click('nav [data-v="calc"]'); if (await pa.isChecked("#ai-on")) await pa.click("#ai-on");
+  await pa.fill("#msg", "Quero insulfilm 1,00 x 1,50"); await pa.click("#ler");
+  ok(await pa.evaluate(() => items.some(i => i.prod === "cx" && cxItem(i.cx).nome === "Película fumê")), "Mensagem com palavra do cliente (insulfilm) vira o serviço");
+  await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
+  await pb.evaluate(() => syncNow()); await sleep(1200);
+  await pb.click('nav [data-v="pre"]');
+  await pb.waitForFunction(() => document.querySelector("#svc-list").textContent.includes("Película fumê"), null, { timeout: 15000 });
+  ok(await pb.isHidden("#svc-add") && (await pb.locator("#svc-list [data-svc]").count()) === 0, "Membro vê os serviços mas não pode editar");
+  ok(await pb.evaluate(() => CX.some(x => x.u && x.nome === "Película fumê")), "Membro já calcula com o serviço novo");
+  const bad = await pa.evaluate(async () => { var v = clone(C); v.cxc = [{ id: "../x", nome: "<b>", t: "m2" }];
+    var r = await fetch("/api/settings/pricing", { method: "PUT", headers: { "x-oasis": "1", "content-type": "application/json" }, body: JSON.stringify({ base_version: DB.settings.pricing.version, value: v }) }); return r.status });
+  ok(bad === 400, "API recusa serviço com dados inválidos (" + bad + ")");
+  // remover mantém orçamentos antigos
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.click('#svc-list [data-svc]:has-text("Película fumê")'); await pa.click("#sf-off");
+  await pa.waitForFunction(() => document.querySelector("#svc-list").textContent.includes("(removido)"));
+  ok(await pa.evaluate(() => ![...document.querySelectorAll("#mp option")].some(o => o.textContent === "Película fumê") && !!cxItem(CX.filter(x => x.nome === "Película fumê")[0].id)), "Serviço removido some da lista, mas orçamentos antigos continuam abrindo");
+  await pa.screenshot({ path: SHOTS + "/m-svc.png", fullPage: true });
+
+  // ===== IA para entender a mensagem =====
+  await pa.click('nav [data-v="calc"]'); if (!(await pa.isChecked("#ai-on"))) await pa.click("#ai-on");
+  await pa.route("**/api/ai/interpret", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ itens: ["Box 1,60 x 1,90", "Espelho 1,00 x 0,60 com botões"], duvidas: ["Box: qual a cor"] }) }));
+  await pa.fill("#msg", "oi queria um blindex 1 metro e sessenta por 1,90 e um espelho 1x0,60 com botão");
+  await pa.click("#ler"); await pa.waitForSelector("#ai-box:not([hidden])");
+  ok(await pa.evaluate(() => items.filter(i => i.src === "msg").length === 2 && items.some(i => i.prod === "box")), "IA: mensagem informal virou 2 itens (box + espelho)");
+  ok((await pa.inputValue("#ai-txt")).includes("Box 1,60 x 1,90") && (await pa.inputValue("#msg")).includes("blindex"), "IA: mostra o que entendeu e mantém a mensagem original");
+  ok(await pa.evaluate(() => extraQ.some(q => /cor/.test(q))), "IA: dúvidas viram perguntas para o cliente");
+  await pa.fill("#ai-txt", "Box 1,60 x 1,90"); await pa.click("#ai-redo");
+  ok(await pa.evaluate(() => items.filter(i => i.src === "msg").length === 1), "IA: corrigir o texto e recalcular funciona");
+  await pa.screenshot({ path: SHOTS + "/m-ai.png", fullPage: true });
+  await pa.unroute("**/api/ai/interpret");
+  await pa.route("**/api/ai/interpret", r => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "IA indisponível no momento" }) }));
+  await pa.fill("#msg", "Box 1,40 x 1,85"); await pa.click("#ler");
+  await pa.waitForFunction(() => !document.querySelector("#ler").disabled);
+  ok(await pa.evaluate(() => items.some(i => i.prod === "box" && i.l === 1.4)) && /leitor normal/.test(await pa.textContent("#notas")), "IA fora do ar: usa o leitor normal sem travar");
+  await pa.unroute("**/api/ai/interpret");
+  const rai = await pb.request.post(BASE + "/api/ai/interpret", { headers: { "content-type": "application/json" }, data: { text: "box" } });
+  ok(rai.status() === 403, "API da IA recusa chamada sem proteção CSRF (" + rai.status() + ")");
 
   ok(errs.length === 0, "Sem erros de JavaScript" + (errs.length ? ": " + errs.join(" | ") : ""));
   console.log(fails ? `\n${fails} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");

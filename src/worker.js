@@ -142,6 +142,57 @@ function cleanEvent(b) {
   };
 }
 
+// ---------- IA (Cloudflare Workers AI) ----------
+// Prompt da IA que "traduz" a mensagem do cliente para linhas que a calculadora entende.
+// A IA NÃO calcula preço: quem calcula é sempre a calculadora (tabela oficial).
+const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const BUILTIN_CATALOG = ["Box de abrir", "Box de canto", "Box camarão", "Porta pivotante", "Janela maxim-ar", "Guarda-corpo", "Fechamento de sacada", "Divisória de vidro", "Fachada / pele de vidro", "Tampo de vidro", "Vitrine", "Troca de ferragens", "Manutenção / conserto"];
+
+function aiSystemPrompt(extra) {
+  const cat = BUILTIN_CATALOG.concat(extra || []).map(n => "- " + n).join("\n");
+  return `Você trabalha numa vidraçaria (Oásis Vidros, Bahia). Sua tarefa: ler a mensagem de um cliente (WhatsApp, informal, com erros) e reescrever CADA pedido como UMA linha num formato padrão. Você NÃO calcula preços.
+
+FORMATO DE CADA LINHA (use só estas palavras; medidas sempre em METROS com vírgula, largura x altura):
+- Box 1,60 x 1,90                       (box de banheiro comum, frontal de correr; cor só se o cliente disser: fumê ou verde)
+- Porta de abrir 0,80 x 2,10 1 folha    (ou 2 folhas; acrescente: 10mm, verde, fumê, jateado, sem puxador — só se o cliente disser)
+- Porta de correr 1,20 x 2,10 2 folhas  (ou 3/4 folhas; acrescente: com fechadura, com régua, 2 puxadores — só se pedir)
+- Janela fixa/móvel 1,50 x 1,10         (ou "Janela móvel/móvel", "Janela 4 folhas"; se o modelo não foi dito escreva só "Janela 1,50 x 1,10")
+- Basculante 0,60 x 0,40
+- Fechamento de pia 1,80 x 0,80
+- Espelho 1,00 x 0,60                   (botão francês: "4 botões" só se disser a quantidade; se só disser "com botão", escreva "com botões")
+- Só o vidro 0,43 x 0,43 8mm            (troca de vidro / vidro avulso; "jateado" se fosco)
+- Itens do catálogo (escreva o nome exatamente como na lista, com medidas se tiver):
+${cat}
+
+REGRAS:
+1. Converta medidas: "80 por 2,10" = 0,80 x 2,10; "1 metro e sessenta" = 1,60; "160cm" = 1,60; "60x40cm" = 0,60 x 0,40. Se o cliente der só uma medida do box, escreva "Box 1,60" (sem altura).
+2. Quantidade maior que 1: termine a linha com "2 unidades".
+3. Nunca invente medida, cor, espessura ou modelo que o cliente não disse. Se faltar a medida, escreva a linha sem medida (ex.: "Porta de abrir").
+4. Ignore cumprimentos, perguntas de preço, prazos e assuntos que não são pedidos.
+5. Janela "de correr com uma parte fixa" = Janela fixa/móvel; "as duas partes correm" = Janela móvel/móvel.
+6. Porta sem dizer se é de abrir ou de correr: escreva "Porta de abrir ..." e coloque em "duvidas": "Confirmar se a porta é de abrir ou de correr".
+7. Peça quebrada (puxador, roldana, fechadura, dobradiça) = "Troca de ferragens".
+8. Se um pedido não se encaixa em nada da lista, coloque em "duvidas" explicando curto o que não ficou claro.
+9. Responda SOMENTE com JSON: {"itens":["linha 1","linha 2"],"duvidas":["..."]}
+
+EXEMPLO
+Mensagem: "oi, qto fica um box 1,40 por 1,85 fume e 3 espelhos redondos? e uma porta pro quarto 70x210"
+Resposta: {"itens":["Box 1,40 x 1,85 fumê","Espelho 3 unidades","Porta de abrir 0,70 x 2,10"],"duvidas":["Espelhos: qual a medida?","Confirmar se a porta é de abrir ou de correr"]}`;
+}
+
+// Limpa e valida a resposta da IA (é texto não confiável): só linhas curtas, sem HTML.
+function cleanAiOutput(raw) {
+  let o = raw;
+  if (typeof o === "string") {
+    const m = o.match(/\{[\s\S]*\}/);
+    try { o = JSON.parse(m ? m[0] : o); } catch { o = { itens: o.split(/\n+/) }; }
+  }
+  const line = s => String(s || "").replace(/[<>{}\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+  const itens = (Array.isArray(o && o.itens) ? o.itens : []).map(line).filter(Boolean).slice(0, 30);
+  const duvidas = (Array.isArray(o && o.duvidas) ? o.duvidas : []).map(line).filter(Boolean).slice(0, 10);
+  return { itens, duvidas };
+}
+
 const PAY_KINDS = ["entrada", "parcela", "pagamento"];
 const PAY_STATUS = ["pendente", "pago", "cancelado"];
 const PAY_METHODS = ["", "pix", "dinheiro", "cartao_credito", "cartao_debito", "transferencia", "boleto", "cheque", "outro"];
@@ -338,6 +389,26 @@ async function api(req, env, url) {
     if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "events", id, Number(b.base_version), user)); }
   }
 
+  if (p === "/api/ai/interpret" && m === "POST") {
+    const b = await body(req);
+    const text = str(b.text, 3000, true, "mensagem");
+    if (!env.AI) throw new HttpError(503, "A IA não está ativada neste servidor.");
+    await rateLimit(env, "ai:" + user.id, 60, 60 * 60 * 1000);
+    let extra = [];
+    try {
+      const st = await env.DB.prepare("SELECT value FROM settings WHERE k='pricing'").first();
+      const v = st ? JSON.parse(st.value) : null;
+      if (v && Array.isArray(v.cxc)) extra = v.cxc.filter(x => !x.off).map(x => String(x.nome).slice(0, 80));
+    } catch { /* sem serviços extras */ }
+    let r;
+    try {
+      r = await env.AI.run(AI_MODEL, { messages: [{ role: "system", content: aiSystemPrompt(extra) }, { role: "user", content: 'Mensagem do cliente:\n"""\n' + text.replace(/"""/g, '"') + '\n"""' }], max_tokens: 700, temperature: 0.1 });
+    } catch (e) { throw new HttpError(502, "A IA não respondeu agora. Tente de novo ou use sem IA."); }
+    const out = cleanAiOutput(r && r.response !== undefined ? r.response : r);
+    if (!out.itens.length && !out.duvidas.length) throw new HttpError(502, "A IA não conseguiu entender esta mensagem.");
+    return json(out);
+  }
+
   if ((mm = p.match(/^\/api\/payments\/([^/]+)$/))) {
     const id = uuid(mm[1]);
     if (m === "PUT") {
@@ -358,6 +429,18 @@ async function api(req, env, url) {
     for (const c of Object.keys(v.g)) for (const e of Object.keys(v.g[c])) num(v.g[c][e], "preço do vidro");
     for (const k of Object.keys(v.p)) num(v.p[k], "preço " + k);
     for (const k of Object.keys(v.cx || {})) if (v.cx[k] !== null) num(v.cx[k], "preço do catálogo");
+    if (v.cxc !== undefined) {
+      if (!Array.isArray(v.cxc) || v.cxc.length > 150) throw new HttpError(400, "Lista de serviços inválida");
+      const ids = new Set();
+      v.cxc = v.cxc.map(x => {
+        if (!x || typeof x !== "object" || typeof x.id !== "string" || !/^u_[a-z0-9]{4,24}$/.test(x.id) || ids.has(x.id)) throw new HttpError(400, "Serviço inválido");
+        ids.add(x.id);
+        const t = str(x.t, 4, true, "forma de cobrança");
+        if (!["m2", "un", "srv"].includes(t)) throw new HttpError(400, "Forma de cobrança inválida");
+        const kw = (Array.isArray(x.kw) ? x.kw : []).slice(0, 12).map(k => str(k, 60, false, "palavra-chave")).filter(Boolean);
+        return { id: x.id, nome: str(x.nome, 80, true, "nome do serviço"), t, kw, acr: !!x.acr, off: !!x.off, g: "Serviços da equipe", ic: t === "srv" ? "ferragem" : "vidro", u: 1 };
+      });
+    }
     const value = JSON.stringify(v);
     if (value.length > 50 * 1024) throw new HttpError(413, "Tabela muito grande");
     const cur = await env.DB.prepare("SELECT * FROM settings WHERE k='pricing'").first();

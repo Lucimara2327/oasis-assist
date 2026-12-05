@@ -28,6 +28,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 | PDF formal mostrava todos os campos, mesmo vazios | Só aparecem os campos preenchidos (também as caixas de frete, outros e desconto) |
 | PDF simples tinha linhas vazias na tabela e quadro de pagamento sem marcação | Só aparece o que foi preenchido |
 | PDF formal sem data | Data ao lado do título |
+| Serviços novos só entravam mexendo no código | Administradores usam **+ Adicionar serviço** em Preços. O serviço entra no Manual, na leitura da mensagem e nos PDFs |
+| "Entender e adicionar" só entendia mensagens bem escritas | Opção de **IA da Cloudflare** para mensagens informais. A conta continua sendo da calculadora, com a tabela oficial |
+| Cards de Ajustes com alturas diferentes | Cards alinhados, com a mesma altura em cada linha |
 
 ## Atenção
 

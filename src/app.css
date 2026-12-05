@@ -99,7 +99,7 @@ dialog .db{padding:4px 16px 18px}
 @media (min-width:960px){
  main.wrap{max-width:none;margin:0;padding:22px 32px 40px}
  .wide{max-width:none!important}
- #v-settings main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}
+ #v-settings main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:stretch}
  #v-settings main>.h1{grid-column:1/-1}
  #owner-area:not([hidden]){display:contents}
  #cP,#cC{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:8px 18px;align-items:center}
@@ -118,3 +118,10 @@ dialog .db{padding:4px 16px 18px}
 .bar{height:8px;border-radius:99px;background:var(--fld);overflow:hidden;margin:10px 0 4px;border:1px solid var(--line)}
 .bar i{display:block;height:100%;background:var(--ok);border-radius:99px}
 @media (min-width:1300px){.two{grid-template-columns:repeat(3,1fr)}}
+
+/* IA e serviços da equipe */
+.ai-box{margin-top:10px;padding:12px;border:1px solid var(--bd,#d6e4e3);border-radius:12px;background:rgba(10,120,120,.05)}
+.ai-box .ai-h{font-weight:700;margin-bottom:6px}
+.ai-box textarea{width:100%;box-sizing:border-box}
+#svc-list .row{cursor:pointer}
+#svc-list .row.done{opacity:.6}

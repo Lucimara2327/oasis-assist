@@ -45,7 +45,7 @@ function applyPricing(){var s=DB.settings.pricing;if(!s||!s.value||!s.value.g||!
  if(OUT.some(function(o){return o.key==="settings:pricing"}))return;
  C=clone(s.value);Object.keys(INI.p).forEach(function(k){if(C.p[k]===undefined)C.p[k]=INI.p[k]});if(!C.cx)C.cx={};
  try{localStorage.setItem("oasis_cfg_v2",JSON.stringify(C))}catch(e){}
- var a=document.activeElement;if(!(a&&a.closest&&a.closest("#cG,#cP,#cC")))cfgRows();render()}
+ if(typeof syncCustom==="function")syncCustom();var a=document.activeElement;if(!(a&&a.closest&&a.closest("#cG,#cP,#cC")))cfgRows();if(typeof renderSvc==="function")renderSvc();render()}
 function onCfgSaved(){if(!ME||!canEditPrices())return;clearTimeout(PRICE_T);PRICE_T=setTimeout(function(){queue("settings","pricing",{value:clone(C)})},900)}
 
 /* ---------- fila de alterações (funciona sem internet) ---------- */
@@ -112,7 +112,7 @@ function go(g){var a=g.split(":");
 /* ---------- atualização das telas ---------- */
 var RF=0;function refresh(now){if(!DB)return;if(now){RF=0;doRefresh();return}if(RF)return;RF=requestAnimationFrame(function(){RF=0;doRefresh()})}
 function doRefresh(){status();fillDatalist();qbar();
- if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="fin")renderFin();if(VIEW==="settings")renderSettings();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
+ if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="fin")renderFin();if(VIEW==="settings")renderSettings();if(VIEW==="pre"&&typeof renderSvc==="function")renderSvc();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
 
 function banners(){var h="";
  CONFLICTS.forEach(function(c,i){var o=c.op,nm=o.t==="clients"?((o.payload&&o.payload.name)||"cliente"):o.t==="events"?"compromisso "+((o.payload&&o.payload.client_name)||""):o.t==="payments"?"pagamento "+((o.payload&&o.payload.client_name)||""):o.t==="quotes"?"orçamento "+((o.payload&&o.payload.client_name)||""):"tabela de preços";
@@ -306,7 +306,7 @@ function eventDlg(id){var e=DB.events[id];if(!e)return;var q=e.quote_id&&DB.quot
    var x=b.querySelector("#ed-del");if(x)x.onclick=function(){if(confirm("Excluir este compromisso? (Fica guardado no backup.)")){queue("events",id,null,true);closeDlg();toast("Compromisso excluído.")}}})}
 
 /* ---------- preços: histórico ---------- */
-function fieldLabel(f){var a=f.split(".");if(a[0]==="g")return"Vidro "+(COR[a[1]]||a[1])+" "+a[2]+" mm (R$/m²)";if(a[0]==="p"){var g=GL.filter(function(x){return x[0]===a[1]})[0];return g?g[1]:a[1]}if(a[0]==="cx"){var c=cxItem(a[1]);return"Catálogo: "+(c?c.nome:a[1])}return f}
+function fieldLabel(f){var a=f.split(".");if(a[0]==="g")return"Vidro "+(COR[a[1]]||a[1])+" "+a[2]+" mm (R$/m²)";if(a[0]==="p"){var g=GL.filter(function(x){return x[0]===a[1]})[0];return g?g[1]:a[1]}if(a[0]==="cx"){var c=cxItem(a[1]);return(c&&c.u?"Serviço: ":"Catálogo: ")+(c?c.nome:a[1])}if(a[0]==="cxc")return"Serviços da equipe (lista)";return f}
 function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet.";return}
  api("/api/price-history").then(function(L){$("ph").innerHTML=L.length?L.map(function(h){return fDT(h.at)+" — <b>"+esc(h.user_name||"?")+"</b>: "+esc(fieldLabel(h.field))+(h.old_value!==null||h.new_value!==null?": "+esc(h.old_value===null?"(vazio)":h.old_value)+" → "+esc(h.new_value===null?"(vazio)":h.new_value):"")}).join("<br>"):"Nenhuma alteração registrada."},function(){$("ph").textContent="Não foi possível carregar agora."})}
 

@@ -1,0 +1,71 @@
+/* ===================== Serviços da equipe (catálogo próprio) + IA para entender mensagens ===================== */
+/* Os serviços ficam na tabela de preços compartilhada (C.cxc) e entram no catálogo da calculadora (CX) sem mexer no motor. */
+var SVC_T={m2:"por m²",un:"por unidade",srv:"valor do serviço"};
+function syncCustom(){for(var i=CX.length-1;i>=0;i--)if(CX[i].u)CX.splice(i,1);
+ (C.cxc||[]).forEach(function(x){CX.push({id:x.id,nome:x.nome,g:"Serviços da equipe",t:x.t,ic:x.t==="srv"?"ferragem":"vidro",kw:x.off?[]:(x.kw||[]).filter(Boolean),acr:!!x.acr,off:!!x.off,u:1})});
+ buildProdSelect()}
+function buildProdSelect(){var s=$("mp");if(!s)return;var v=s.value,cu=CX.filter(function(x){return x.u&&!x.off});
+ s.innerHTML=Object.keys(PR).map(function(k){return'<option value="'+k+'">'+PR[k]+"</option>"}).join("")+
+  '<optgroup label="Catálogo (sem regra pronta)">'+CX.filter(function(x){return!x.u}).map(function(x){return'<option value="cx:'+x.id+'">'+esc(x.nome)+"</option>"}).join("")+"</optgroup>"+
+  (cu.length?'<optgroup label="Serviços da equipe">'+cu.map(function(x){return'<option value="cx:'+x.id+'">'+esc(x.nome)+"</option>"}).join("")+"</optgroup>":"");
+ if(v&&s.querySelector('option[value="'+v.replace(/"/g,"")+'"]'))s.value=v}
+/* serviço da equipe: sem o aviso "confirmar com o dono" e, se o valor já é o final, sem o acréscimo */
+var _calc0=calc;calc=function(it,c){var o=_calc0(it,c);if(it&&it.prod==="cx"){var ci=cxItem(it.cx);if(ci&&ci.u)o.iss=o.iss.map(function(s){return s.indexOf("sem preço cadastrado")===0?"sem preço cadastrado: "+ci.nome+" — um administrador pode colocar o preço em Preços › Serviços da equipe":s});if(ci&&ci.u&&!o.iss.length){o.pend=false;o.warn=[];if(!ci.acr){o.venda=o.custo;o.acr=0}}}return o};
+
+function renderSvc(){var el=$("svc-list");if(!el)return;var L=(C.cxc||[]).slice().sort(function(a,b){return(a.off?1:0)-(b.off?1:0)||(a.nome<b.nome?-1:1)}),ed=canEditPrices();
+ $("svc-add").hidden=!ed;$("svc-ro").hidden=ed;
+ el.innerHTML=L.length?L.map(function(x){var pr=C.cx[x.id];return'<div class="row'+(x.off?" done":"")+'"'+(ed?' data-svc="'+esc(x.id)+'"':"")+'><div class="main"><div class="t1">'+esc(x.nome)+(x.off?" (removido)":"")+'</div><div class="t2">'+(pr==null?"sem preço":brl(pr)+" "+SVC_T[x.t])+(pr!=null?(x.acr?" · custo (soma "+C.p.acr+"%)":" · preço final"):"")+((x.kw||[]).length>1?" · também entende: "+esc(x.kw.slice(1).join(", ")):"")+"</div></div>"+(ed?"<span>›</span>":"")+"</div>"}).join(""):'<p class="empty">Nenhum serviço adicionado ainda.</p>'}
+function newSvcId(){var a="abcdefghijklmnopqrstuvwxyz0123456789",s="u_",r=crypto.getRandomValues(new Uint8Array(10));for(var i=0;i<10;i++)s+=a[r[i]%36];return s}
+function svcForm(id){if(!canEditPrices()){toast("Somente administradores adicionam serviços.",1);return}
+ var x=id?(C.cxc||[]).filter(function(s){return s.id===id})[0]:{t:"m2",acr:false,kw:[]},pr=id?C.cx[id]:null;if(!x)return;
+ dlg(id?"Editar serviço":"Adicionar serviço",'<form id="sf"><label for="sf-nome">Nome do serviço *</label><input id="sf-nome" maxlength="80" required placeholder="Ex.: Película fumê, Box de vidro 10 mm, Instalação de espelho" value="'+esc(x.nome||"")+'">'+
+  '<div class="f2"><div><label for="sf-t">Como cobra</label><select id="sf-t">'+Object.keys(SVC_T).map(function(k){return'<option value="'+k+'"'+(x.t===k?" selected":"")+">"+({m2:"Por m² (pede largura e altura)",un:"Por unidade",srv:"Valor fixo do serviço"})[k]+"</option>"}).join("")+'</select></div><div><label for="sf-pr">Preço (R$)</label><input id="sf-pr" inputmode="decimal" placeholder="deixe vazio se ainda não sabe" value="'+(pr==null?"":String(pr).replace(".",","))+'"></div></div>'+
+  '<label for="sf-acr">Esse preço é</label><select id="sf-acr"><option value="0"'+(x.acr?"":" selected")+'>Preço final para o cliente</option><option value="1"'+(x.acr?" selected":"")+">Preço de custo (o sistema soma "+C.p.acr+"% de acréscimo)</option></select>"+
+  '<label for="sf-kw">Outras palavras que o cliente usa (opcional)</label><input id="sf-kw" maxlength="300" placeholder="Ex.: insulfilm, película escura" value="'+esc((x.kw||[]).slice(1).join(", "))+'">'+
+  '<p class="note">Depois de salvo, o serviço aparece na aba Manual, é reconhecido na mensagem do cliente e entra nos PDFs. Sem preço, ele aparece no orçamento mas avisa e não soma.</p>'+
+  '<button type="submit">Salvar serviço</button>'+(id?'<div class="actions">'+(x.off?'<button type="button" class="s" id="sf-on">Reativar</button>':'<button type="button" class="danger" id="sf-off">Remover da lista</button>')+"</div>":"")+'<p class="err" id="sf-err"></p></form>',
+  function(b){var g=function(k){return b.querySelector("#sf-"+k)};
+   function put(o){C.cxc=(C.cxc||[]).filter(function(s){return s.id!==o.id}).concat([o]);afterSvc()}
+   b.querySelector("#sf").onsubmit=function(e){e.preventDefault();var nome=g("nome").value.trim().replace(/\s+/g," "),pv=g("pr").value.trim(),p=pv===""?null:nm(pv);
+    if(nome.length<3)return g("err").textContent="Escreva o nome do serviço.";
+    if(pv!==""&&!(p>=0))return g("err").textContent="Preço inválido (ex.: 120,00).";
+    var key=normS(nome);if(CX.some(function(c){return c.id!==id&&!c.off&&normS(c.nome)===key}))return g("err").textContent="Já existe um item com esse nome.";
+    var kw=[key].concat(g("kw").value.split(",").map(normS).filter(function(k){return k.length>=3})).filter(function(k,i,a){return a.indexOf(k)===i}).slice(0,12);
+    var nid=id||newSvcId();C.cx[nid]=p;put({id:nid,nome:nome,t:g("t").value,kw:kw,acr:g("acr").value==="1",off:!!x.off,g:"Serviços da equipe",ic:g("t").value==="srv"?"ferragem":"vidro",u:1});
+    closeDlg();toast(id?"Serviço atualizado.":"Serviço adicionado: "+nome+".")};
+   var off=g("off");if(off)off.onclick=function(){if(confirm("Remover "+x.nome+" da lista? Orçamentos antigos com ele continuam abrindo normalmente.")){var o=Object.assign({},x,{off:true});put(o);closeDlg();toast("Serviço removido da lista.")}};
+   var on=g("on");if(on)on.onclick=function(){put(Object.assign({},x,{off:false}));closeDlg();toast("Serviço reativado.")}})}
+function afterSvc(){syncCustom();cxRows();lockPrices();save();renderSvc();render()}
+
+/* ---------- IA: entender a mensagem do cliente ---------- */
+var AI_PASS=false,AI_BUSY=false;
+function aiOn(){var c=$("ai-on");return!!(c&&c.checked)}
+function runParse(text){var m=$("msg"),orig=m.value;AI_PASS=true;try{m.value=text;$("ler").click()}finally{m.value=orig;AI_PASS=false}}
+function aiBox(res,lines){var b=$("ai-box");if(!res){b.hidden=true;b.innerHTML="";return}
+ b.hidden=false;b.innerHTML='<div class="ai-h">🤖 A IA entendeu assim <span class="note">(confira; o preço é sempre da tabela oficial)</span></div><textarea id="ai-txt" aria-label="O que a IA entendeu" style="min-height:70px">'+esc(lines)+"</textarea>"+
+  (res.duvidas&&res.duvidas.length?'<div class="note">❓ '+res.duvidas.map(esc).join("<br>❓ ")+"</div>":"")+
+  '<div class="actions"><button type="button" class="s" id="ai-redo">Recalcular com este texto</button><button type="button" class="s" id="ai-plain">Entender sem IA</button></div>';
+ $("ai-redo").onclick=function(){runParse($("ai-txt").value);addDoubts(res.duvidas)};
+ $("ai-plain").onclick=function(){aiBox(null);runParse($("msg").value)}}
+function addDoubts(D){if(!D||!D.length)return;D.forEach(function(d){var q=d.slice(-1)==="?"?d:d+"?";if(extraQ.indexOf(q)<0)extraQ.push(q)});render()}
+function aiInterpret(){var txt=$("msg").value.trim(),btn=$("ler"),t0=btn.textContent;
+ AI_BUSY=true;btn.disabled=true;btn.textContent="🤖 Entendendo a mensagem…";
+ function done(){AI_BUSY=false;btn.disabled=false;btn.textContent=t0}
+ api("/api/ai/interpret","POST",{text:txt}).then(function(r){done();
+   var lines=(r.itens||[]).join("\n");
+   if(!lines){aiBox(r,"");$("notas").innerHTML='<span class="warn">A IA não encontrou itens de vidraçaria nesta mensagem.</span>';addDoubts(r.duvidas);return}
+   runParse(lines);aiBox(r,lines);addDoubts(r.duvidas)},
+  function(e){done();aiBox(null);runParse(txt);$("notas").insertAdjacentHTML("afterbegin",'<span class="warn">'+esc(e.status?e.message:"Sem internet")+" — usei o leitor normal.</span><br>")})}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#ler");if(!b||AI_PASS)return;
+ if(AI_BUSY){e.stopImmediatePropagation();e.preventDefault();return}
+ if(!aiOn()||!ONLINE||!$("msg").value.trim()){aiBox(null);return}
+ if(items.some(function(i){return i.src==="msg"&&i.edited})&&!confirm("Você editou itens na mão. Entender novamente vai refazer esses itens a partir da mensagem. Continuar?")){e.stopImmediatePropagation();e.preventDefault();return}
+ items.forEach(function(i){if(i.src==="msg")i.edited=false});
+ e.stopImmediatePropagation();e.preventDefault();aiInterpret()},true);
+
+/* ---------- início ---------- */
+(function(){var n=$("notas");if(n){n.insertAdjacentHTML("beforebegin",'<label class="chk" style="margin-top:8px"><input type="checkbox" id="ai-on"> 🤖 Usar a IA para entender a mensagem</label>');n.insertAdjacentHTML("afterend",'<div id="ai-box" class="ai-box" hidden></div>')}
+ var c=$("ai-on");if(c){var v=null;try{v=localStorage.getItem("oa_ai")}catch(e){}c.checked=v!=="0";c.onchange=function(){try{localStorage.setItem("oa_ai",c.checked?"1":"0")}catch(e){}if(!c.checked)aiBox(null)}}
+ var a=$("svc-add");if(a)a.onclick=function(){svcForm(null)};
+ var l=$("svc-list");if(l)l.onclick=function(e){var r=e.target.closest("[data-svc]");if(r)svcForm(r.dataset.svc)};
+ syncCustom();cxRows();})();
