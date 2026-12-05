@@ -1,0 +1,387 @@
+// Oásis Assist — Worker (API + app)
+// Banco: D1 (binding DB). Segredo: SETUP_CODE (só para criar a primeira conta de dono).
+import APP_HTML from "../public/index.html";
+async function getHtml() { return APP_HTML; } // BUILD:HTML
+
+const SESSION_DAYS = 30;
+const PBKDF2_ITER = 100000; // máximo aceito pelo Workers
+const MAX_BODY = 300 * 1024;
+
+const SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Cross-Origin-Opener-Policy": "same-origin",
+};
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
+class HttpError extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SEC_HEADERS, ...headers } });
+}
+
+// ---------- utilidades de criptografia ----------
+const enc = new TextEncoder();
+function b64u(buf) { let s = ""; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function rand(n) { const b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
+async function sha256(s) { return b64u(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
+async function pbkdf2(pass, saltB64) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveBits"]);
+  const salt = Uint8Array.from(atob(saltB64.replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - saltB64.length % 4) % 4)), c => c.charCodeAt(0));
+  return b64u(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITER }, key, 256));
+}
+function safeEq(a, b) { if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+
+// ---------- validação ----------
+function str(v, max, required, label) {
+  if (v === undefined || v === null) v = "";
+  if (typeof v !== "string") v = String(v);
+  v = v.trim();
+  if (required && !v) throw new HttpError(400, `Campo obrigatório: ${label}`);
+  if (v.length > max) throw new HttpError(400, `${label}: texto muito longo (máx. ${max})`);
+  return v;
+}
+function email(v) { v = str(v, 200, true, "e-mail").toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new HttpError(400, "E-mail inválido"); return v; }
+function password(v) { if (typeof v !== "string" || v.length < 8) throw new HttpError(400, "A senha precisa ter pelo menos 8 caracteres"); if (v.length > 200) throw new HttpError(400, "Senha muito longa"); return v; }
+function uuid(v) { if (typeof v !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) throw new HttpError(400, "Identificador inválido"); return v.toLowerCase(); }
+function int(v, label) { const n = Number(v); if (!Number.isInteger(n) || n < 0) throw new HttpError(400, `${label} inválido`); return n; }
+function num(v, label) { const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 1e9) throw new HttpError(400, `${label} inválido`); return Math.round(n * 100) / 100; }
+const digits = s => (s || "").replace(/\D/g, "");
+
+async function body(req) {
+  const len = Number(req.headers.get("content-length") || 0);
+  if (len > MAX_BODY) throw new HttpError(413, "Dados muito grandes");
+  const t = await req.text();
+  if (t.length > MAX_BODY) throw new HttpError(413, "Dados muito grandes");
+  if (!t) return {};
+  try { const o = JSON.parse(t); if (!o || typeof o !== "object" || Array.isArray(o)) throw 0; return o; } catch { throw new HttpError(400, "JSON inválido"); }
+}
+
+// ---------- sessão ----------
+function cookieOf(req, name) { const c = req.headers.get("cookie") || ""; const m = c.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)")); return m ? m[1] : null; }
+function sessionCookie(token, maxAge) { return `oa_s=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`; }
+
+async function currentUser(req, env) {
+  const t = cookieOf(req, "oa_s");
+  if (!t || t.length > 100) return null;
+  const h = await sha256(t);
+  const row = await env.DB.prepare("SELECT u.id,u.email,u.name,u.role,u.active,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").bind(h).first();
+  if (!row || !row.active || row.expires_at < Date.now()) return null;
+  return { id: row.id, email: row.email, name: row.name, role: row.role, tokenHash: h };
+}
+async function createSession(env, userId) {
+  const token = b64u(rand(32)), now = Date.now();
+  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)").bind(await sha256(token), userId, now, now + SESSION_DAYS * 864e5).run();
+  return token;
+}
+function requireUser(u) { if (!u) throw new HttpError(401, "Faça login para continuar"); return u; }
+function requireOwner(u) { requireUser(u); if (u.role !== "owner") throw new HttpError(403, "Somente o dono pode fazer isso"); return u; }
+
+// ---------- limite de tentativas (login, cadastro) ----------
+async function rateLimit(env, key, max, windowMs) {
+  const now = Date.now();
+  const r = await env.DB.prepare("SELECT n,window_start FROM login_attempts WHERE k=?").bind(key).first();
+  if (r && now - r.window_start < windowMs && r.n >= max) throw new HttpError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
+  if (!r || now - r.window_start >= windowMs) await env.DB.prepare("INSERT INTO login_attempts(k,n,window_start) VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=1,window_start=excluded.window_start").bind(key, now).run();
+  else await env.DB.prepare("UPDATE login_attempts SET n=n+1 WHERE k=?").bind(key).run();
+}
+async function clearLimit(env, key) { await env.DB.prepare("DELETE FROM login_attempts WHERE k=?").bind(key).run(); }
+
+// ---------- registros ----------
+const CLIENT_FIELDS = { name: [200, true, "nome"], phone: [40], whatsapp: [40], email: [200], doc: [30], address: [300], district: [120], city: [120], cep: [20], notes: [2000], first_contact: [10] };
+function cleanClient(b) {
+  const o = {};
+  for (const [k, [max, req, label]] of Object.entries(CLIENT_FIELDS)) o[k] = str(b[k], max, !!req, label || k);
+  if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) throw new HttpError(400, "E-mail do cliente inválido");
+  if (o.first_contact && !/^\d{4}-\d{2}-\d{2}$/.test(o.first_contact)) throw new HttpError(400, "Data do primeiro contato inválida");
+  o.phone_digits = digits(o.phone) || digits(o.whatsapp);
+  return o;
+}
+const QUOTE_STATUS = ["rascunho", "enviado", "aprovado", "recusado", "cancelado"];
+function cleanQuote(b) {
+  const status = str(b.status || "rascunho", 20, true, "status");
+  if (!QUOTE_STATUS.includes(status)) throw new HttpError(400, "Status inválido");
+  if (!b.data || typeof b.data !== "object") throw new HttpError(400, "Dados do orçamento ausentes");
+  const data = JSON.stringify(b.data);
+  if (data.length > 200 * 1024) throw new HttpError(413, "Orçamento muito grande");
+  return {
+    client_id: b.client_id ? uuid(b.client_id) : null,
+    client_name: str(b.client_name, 200, false, "cliente"),
+    phone: str(b.phone, 40, false, "telefone"),
+    status, data,
+    total: num(b.total || 0, "total"),
+    cost_total: num(b.cost_total || 0, "custo"),
+    text: str(b.text, 20000, false, "texto"),
+  };
+}
+
+async function upsert(env, table, id, fields, baseVersion, user, extraInsert) {
+  const now = Date.now();
+  const cur = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
+  if (!cur) {
+    const cols = Object.keys(fields);
+    const vals = cols.map(k => fields[k]);
+    let sql = `INSERT INTO ${table}(id,${cols.join(",")},version,deleted,created_at,created_by,updated_at,updated_by${extraInsert ? "," + extraInsert.col : ""}) VALUES(?,${cols.map(() => "?").join(",")},1,0,?,?,?,?${extraInsert ? "," + extraInsert.expr : ""})`;
+    await env.DB.prepare(sql).bind(id, ...vals, now, user.id, now, user.id).run();
+  } else {
+    if (cur.deleted) throw new HttpError(409, "Este registro foi excluído em outro aparelho.", { conflict: true, current: cur });
+    if (baseVersion !== cur.version) throw new HttpError(409, "Este registro foi alterado em outro aparelho.", { conflict: true, current: cur });
+    const cols = Object.keys(fields);
+    const r = await env.DB.prepare(`UPDATE ${table} SET ${cols.map(k => k + "=?").join(",")},version=version+1,updated_at=?,updated_by=? WHERE id=? AND version=?`)
+      .bind(...cols.map(k => fields[k]), now, user.id, id, cur.version).run();
+    if (!r.meta.changes) throw new HttpError(409, "Este registro foi alterado em outro aparelho.", { conflict: true, current: await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first() });
+  }
+  return env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
+}
+
+async function softDelete(env, table, id, baseVersion, user) {
+  const cur = await env.DB.prepare(`SELECT version,deleted FROM ${table} WHERE id=?`).bind(id).first();
+  if (!cur) throw new HttpError(404, "Registro não encontrado");
+  if (cur.deleted) return { ok: true };
+  if (baseVersion !== cur.version) throw new HttpError(409, "Este registro foi alterado em outro aparelho. Atualize antes de excluir.", { conflict: true, current: await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first() });
+  await env.DB.prepare(`UPDATE ${table} SET deleted=1,version=version+1,updated_at=?,updated_by=? WHERE id=? AND version=?`).bind(Date.now(), user.id, id, cur.version).run();
+  return { ok: true };
+}
+
+// ---------- rotas ----------
+async function api(req, env, url) {
+  const p = url.pathname, m = req.method;
+  if (m !== "GET" && m !== "HEAD") {
+    if (req.headers.get("x-oasis") !== "1") throw new HttpError(403, "Requisição recusada");
+    const origin = req.headers.get("origin");
+    if (origin && origin !== url.origin) throw new HttpError(403, "Origem não permitida");
+  }
+  const ip = req.headers.get("cf-connecting-ip") || "local";
+  const user = await currentUser(req, env);
+
+  if (p === "/api/status" && m === "GET") {
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first("n");
+    return json({ setup_needed: n === 0, setup_enabled: !!env.SETUP_CODE, user: user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null });
+  }
+
+  if (p === "/api/setup" && m === "POST") {
+    const b = await body(req);
+    await rateLimit(env, "setup:" + ip, 10, 15 * 60e3);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first("n");
+    if (n > 0) throw new HttpError(403, "O sistema já foi configurado. Entre com sua conta.");
+    if (!env.SETUP_CODE || !safeEq(String(b.code || ""), env.SETUP_CODE)) throw new HttpError(403, "Código de configuração incorreto");
+    const name = str(b.name, 100, true, "nome"), em = email(b.email), pw = password(b.password);
+    const salt = b64u(rand(16)), id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO users(id,email,name,pass_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,'owner',1,?)").bind(id, em, name, await pbkdf2(pw, salt), salt, Date.now()).run();
+    const token = await createSession(env, id);
+    return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token, SESSION_DAYS * 86400) });
+  }
+
+  if (p === "/api/login" && m === "POST") {
+    const b = await body(req);
+    const em = email(b.email);
+    await rateLimit(env, "ip:" + ip, 20, 15 * 60e3);
+    await rateLimit(env, "em:" + em, 8, 15 * 60e3);
+    const u = await env.DB.prepare("SELECT id,pass_hash,salt,active FROM users WHERE email=?").bind(em).first();
+    const pw = typeof b.password === "string" ? b.password.slice(0, 200) : "";
+    const h = await pbkdf2(pw, u ? u.salt : "AAAAAAAAAAAAAAAAAAAAAA");
+    if (!u || !safeEq(h, u.pass_hash) || !u.active) throw new HttpError(401, "E-mail ou senha incorretos");
+    await clearLimit(env, "em:" + em);
+    await env.DB.prepare("DELETE FROM sessions WHERE expires_at<?").bind(Date.now()).run();
+    const token = await createSession(env, u.id);
+    return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token, SESSION_DAYS * 86400) });
+  }
+
+  if (p === "/api/register" && m === "POST") {
+    const b = await body(req);
+    await rateLimit(env, "reg:" + ip, 10, 15 * 60e3);
+    const code = str(b.invite, 100, true, "código do convite");
+    const inv = await env.DB.prepare("SELECT * FROM invites WHERE code_hash=?").bind(await sha256(code)).first();
+    if (!inv || inv.used_at || inv.expires_at < Date.now()) throw new HttpError(403, "Convite inválido, expirado ou já usado");
+    const name = str(b.name, 100, true, "nome"), em = email(b.email), pw = password(b.password);
+    if (await env.DB.prepare("SELECT 1 FROM users WHERE email=?").bind(em).first()) throw new HttpError(409, "Já existe uma conta com este e-mail");
+    const salt = b64u(rand(16)), id = crypto.randomUUID(), now = Date.now();
+    const r = await env.DB.prepare("UPDATE invites SET used_at=?,used_by=? WHERE code_hash=? AND used_at IS NULL").bind(now, id, inv.code_hash).run();
+    if (!r.meta.changes) throw new HttpError(403, "Convite já usado");
+    await env.DB.prepare("INSERT INTO users(id,email,name,pass_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,?,1,?)").bind(id, em, name, await pbkdf2(pw, salt), salt, inv.role, now).run();
+    const token = await createSession(env, id);
+    return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token, SESSION_DAYS * 86400) });
+  }
+
+  if (p === "/api/logout" && m === "POST") {
+    if (user) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(user.tokenHash).run();
+    return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
+  }
+
+  // ----- daqui para baixo: precisa estar logado -----
+  requireUser(user);
+
+  if (p === "/api/me" && m === "GET") return json({ id: user.id, name: user.name, email: user.email, role: user.role });
+
+  if (p === "/api/password" && m === "POST") {
+    const b = await body(req);
+    await rateLimit(env, "pw:" + user.id, 8, 15 * 60e3);
+    const u = await env.DB.prepare("SELECT pass_hash,salt FROM users WHERE id=?").bind(user.id).first();
+    if (!safeEq(await pbkdf2(String(b.old || "").slice(0, 200), u.salt), u.pass_hash)) throw new HttpError(401, "Senha atual incorreta");
+    const pw = password(b.new), salt = b64u(rand(16));
+    await env.DB.prepare("UPDATE users SET pass_hash=?,salt=? WHERE id=?").bind(await pbkdf2(pw, salt), salt, user.id).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash<>?").bind(user.id, user.tokenHash).run();
+    return json({ ok: true });
+  }
+
+  if (p === "/api/sync" && m === "GET") {
+    const since = Math.max(0, Number(url.searchParams.get("since")) || 0);
+    const now = Date.now();
+    const [c, q, s, u] = await env.DB.batch([
+      env.DB.prepare("SELECT * FROM clients WHERE updated_at>? ORDER BY updated_at").bind(since),
+      env.DB.prepare("SELECT * FROM quotes WHERE updated_at>? ORDER BY updated_at").bind(since),
+      env.DB.prepare("SELECT * FROM settings WHERE updated_at>?").bind(since),
+      env.DB.prepare("SELECT id,name FROM users"),
+    ]);
+    return json({ now, clients: c.results, quotes: q.results, settings: s.results, users: u.results });
+  }
+
+  let mm;
+  if ((mm = p.match(/^\/api\/clients\/([^/]+)$/))) {
+    const id = uuid(mm[1]);
+    if (m === "PUT") {
+      const b = await body(req);
+      const f = cleanClient(b);
+      const exists = await env.DB.prepare("SELECT 1 FROM clients WHERE id=?").bind(id).first();
+      if (!exists && f.phone_digits && !b.allow_duplicate) {
+        const dup = await env.DB.prepare("SELECT * FROM clients WHERE phone_digits=? AND deleted=0 AND id<>? LIMIT 1").bind(f.phone_digits, id).first();
+        if (dup) throw new HttpError(409, `Já existe um cliente com este telefone: ${dup.name}`, { duplicate: dup });
+      }
+      return json(await upsert(env, "clients", id, f, Number(b.base_version), user));
+    }
+    if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "clients", id, Number(b.base_version), user)); }
+  }
+
+  if ((mm = p.match(/^\/api\/quotes\/([^/]+)$/))) {
+    const id = uuid(mm[1]);
+    if (m === "PUT") {
+      const b = await body(req);
+      const f = cleanQuote(b);
+      if (f.client_id && !(await env.DB.prepare("SELECT 1 FROM clients WHERE id=?").bind(f.client_id).first())) f.client_id = null;
+      return json(await upsert(env, "quotes", id, f, Number(b.base_version), user, { col: "number", expr: "(SELECT COALESCE(MAX(number),0)+1 FROM quotes)" }));
+    }
+    if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "quotes", id, Number(b.base_version), user)); }
+  }
+
+  if (p === "/api/settings/pricing" && m === "PUT") {
+    requireOwner(user);
+    const b = await body(req);
+    const v = b.value;
+    if (!v || typeof v !== "object" || !v.g || !v.p) throw new HttpError(400, "Tabela de preços inválida");
+    for (const c of Object.keys(v.g)) for (const e of Object.keys(v.g[c])) num(v.g[c][e], "preço do vidro");
+    for (const k of Object.keys(v.p)) num(v.p[k], "preço " + k);
+    for (const k of Object.keys(v.cx || {})) if (v.cx[k] !== null) num(v.cx[k], "preço do catálogo");
+    const value = JSON.stringify(v);
+    if (value.length > 50 * 1024) throw new HttpError(413, "Tabela muito grande");
+    const cur = await env.DB.prepare("SELECT * FROM settings WHERE k='pricing'").first();
+    const base = Number(b.base_version) || 0, now = Date.now();
+    if (!cur) {
+      if (base !== 0) throw new HttpError(409, "A tabela de preços mudou. Atualize.", { conflict: true });
+      await env.DB.prepare("INSERT INTO settings(k,value,version,updated_at,updated_by) VALUES('pricing',?,1,?,?)").bind(value, now, user.id).run();
+      await env.DB.prepare("INSERT INTO price_history(user_id,user_name,field,old_value,new_value,at) VALUES(?,?,?,?,?,?)").bind(user.id, user.name, "tabela inicial", null, "cadastrada", now).run();
+    } else {
+      if (base !== cur.version) throw new HttpError(409, "A tabela de preços foi alterada em outro aparelho.", { conflict: true, current: cur });
+      const r = await env.DB.prepare("UPDATE settings SET value=?,version=version+1,updated_at=?,updated_by=? WHERE k='pricing' AND version=?").bind(value, now, user.id, cur.version).run();
+      if (!r.meta.changes) throw new HttpError(409, "A tabela de preços foi alterada em outro aparelho.", { conflict: true });
+      const old = JSON.parse(cur.value), diffs = [];
+      const walk = (a, b2, path) => {
+        const keys = new Set([...Object.keys(a || {}), ...Object.keys(b2 || {})]);
+        for (const k of keys) {
+          const x = a ? a[k] : undefined, y = b2 ? b2[k] : undefined;
+          if ((x && typeof x === "object") || (y && typeof y === "object")) walk(x, y, path + k + ".");
+          else if (x !== y && path + k !== "v") diffs.push([path + k, x === undefined || x === null ? null : String(x), y === undefined || y === null ? null : String(y)]);
+        }
+      };
+      walk(old, v, "");
+      if (diffs.length) await env.DB.batch(diffs.slice(0, 200).map(d => env.DB.prepare("INSERT INTO price_history(user_id,user_name,field,old_value,new_value,at) VALUES(?,?,?,?,?,?)").bind(user.id, user.name, d[0], d[1], d[2], now)));
+    }
+    return json(await env.DB.prepare("SELECT * FROM settings WHERE k='pricing'").first());
+  }
+
+  if (p === "/api/price-history" && m === "GET") {
+    const r = await env.DB.prepare("SELECT field,old_value,new_value,user_name,at FROM price_history ORDER BY id DESC LIMIT 300").all();
+    return json(r.results);
+  }
+
+  // ----- administração (só dono) -----
+  if (p === "/api/users" && m === "GET") {
+    requireOwner(user);
+    const r = await env.DB.prepare("SELECT id,email,name,role,active,created_at FROM users ORDER BY created_at").all();
+    return json(r.results);
+  }
+  if ((mm = p.match(/^\/api\/users\/([^/]+)$/)) && m === "PATCH") {
+    requireOwner(user);
+    const id = uuid(mm[1]), b = await body(req);
+    if (id === user.id) throw new HttpError(400, "Você não pode alterar a própria conta por aqui");
+    const target = await env.DB.prepare("SELECT id FROM users WHERE id=?").bind(id).first();
+    if (!target) throw new HttpError(404, "Usuário não encontrado");
+    if (b.role !== undefined) { if (!["owner", "member"].includes(b.role)) throw new HttpError(400, "Papel inválido"); await env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(b.role, id).run(); }
+    if (b.active !== undefined) {
+      await env.DB.prepare("UPDATE users SET active=? WHERE id=?").bind(b.active ? 1 : 0, id).run();
+      if (!b.active) await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+    }
+    return json({ ok: true });
+  }
+  if (p === "/api/invites" && m === "POST") {
+    requireOwner(user);
+    const b = await body(req);
+    const role = b.role === "owner" ? "owner" : "member";
+    const code = b64u(rand(18)), now = Date.now();
+    await env.DB.prepare("INSERT INTO invites(code_hash,role,note,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?)").bind(await sha256(code), role, str(b.note, 100, false, "observação"), user.id, now, now + 7 * 864e5).run();
+    return json({ code, role, expires_at: now + 7 * 864e5 });
+  }
+  if (p === "/api/invites" && m === "GET") {
+    requireOwner(user);
+    const r = await env.DB.prepare("SELECT substr(code_hash,1,8) AS ref,role,note,created_at,expires_at,used_at FROM invites ORDER BY created_at DESC LIMIT 50").all();
+    return json(r.results);
+  }
+  if (p === "/api/backup" && m === "GET") {
+    requireOwner(user);
+    const [c, q, s, h, u] = await env.DB.batch([
+      env.DB.prepare("SELECT * FROM clients"), env.DB.prepare("SELECT * FROM quotes"), env.DB.prepare("SELECT * FROM settings"),
+      env.DB.prepare("SELECT * FROM price_history"), env.DB.prepare("SELECT id,email,name,role,active,created_at FROM users"),
+    ]);
+    return json({ app: "oasis-assist", format: 1, exported_at: Date.now(), exported_by: user.email, clients: c.results, quotes: q.results, settings: s.results, price_history: h.results, users: u.results }, 200,
+      { "Content-Disposition": `attachment; filename="oasis-backup-${new Date().toISOString().slice(0, 10)}.json"` });
+  }
+
+  throw new HttpError(404, "Rota não encontrada");
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/api/")) {
+      try { return await api(req, env, url); }
+      catch (e) {
+        if (e instanceof HttpError) return json({ error: e.message, ...(e.extra || {}) }, e.status);
+        console.error(e);
+        return json({ error: "Erro interno. Tente de novo." }, 500);
+      }
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Método não permitido", { status: 405, headers: SEC_HEADERS });
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      return new Response(await getHtml(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "Content-Security-Policy": CSP, ...SEC_HEADERS } });
+    }
+    if (url.pathname === "/manifest.webmanifest") {
+      return new Response(JSON.stringify({ name: "Oásis Assist", short_name: "Oásis", start_url: "/", display: "standalone", background_color: "#04292c", theme_color: "#04292c", lang: "pt-BR", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }] }), { headers: { "Content-Type": "application/manifest+json", ...SEC_HEADERS } });
+    }
+    if (url.pathname === "/icon.svg") {
+      return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#04292c"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg>', { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", ...SEC_HEADERS } });
+    }
+    if (url.pathname === "/sw.js") {
+      return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", ...SEC_HEADERS } });
+    }
+    return new Response("Página não encontrada", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", ...SEC_HEADERS } });
+  },
+};
+
+// Service worker: guarda só a página do app para abrir sem internet. Nunca guarda respostas da API.
+const SW = `const C="oasis-v1";
+self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.add("/")));self.skipWaiting()});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
+self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||u.pathname.startsWith("/api/"))return;
+if(u.pathname==="/"||u.pathname==="/index.html"){e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put("/",cp));return r}).catch(()=>caches.match("/")))}});`;

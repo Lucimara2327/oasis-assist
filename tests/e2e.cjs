@@ -1,0 +1,162 @@
+const { chromium } = require("playwright");
+const BASE = process.env.BASE || "http://localhost:8787";
+const SHOTS = process.env.SHOTS || "./test-shots";
+let fails = 0;
+function ok(c, m) { console.log((c ? "✅ " : "❌ ") + m); if (!c) fails++; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const b = await chromium.launch();
+  const A = await b.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+  const pa = await A.newPage(); const errs = [];
+  pa.on("pageerror", e => errs.push("A: " + e.message)); pa.on("dialog", d => d.accept());
+  await pa.goto(BASE);
+  await pa.waitForSelector("#f-setup:not([hidden])");
+  ok(true, "Tela de primeiro acesso aparece");
+  // código errado
+  await pa.fill("#s-code", "errado"); await pa.fill("#s-name", "Dono Teste"); await pa.fill("#s-email", "dono@teste.com"); await pa.fill("#s-pass", "senha-forte-1");
+  await pa.click("#f-setup button[type=submit]"); await pa.waitForFunction(() => document.querySelector("#s-err").textContent.length > 0);
+  ok(/incorreto/.test(await pa.textContent("#s-err")), "Código de configuração errado é recusado");
+  await pa.fill("#s-code", "teste-local-123"); await pa.fill("#s-pass", "senha-forte-1");
+  await pa.click("#f-setup button[type=submit]");
+  await pa.waitForSelector("#app:not([hidden])");
+  ok(true, "Conta do dono criada e app aberto");
+  await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
+  ok(true, "Status: Sincronizado");
+  await pa.screenshot({ path: SHOTS + "/m-home.png", fullPage: true });
+
+  // testes de conferência
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.click("#tst");
+  const tr = await pa.textContent("#tr");
+  ok(!tr.includes("❌") && (tr.match(/✅/g) || []).length >= 12, "Testes de conferência da calculadora: todos ✅ (" + (tr.match(/✅/g) || []).length + ")");
+  ok(!(await pa.isDisabled("#k_acr")), "Dono pode editar preços");
+
+  // orçamento pela mensagem
+  await pa.click('nav [data-v="calc"]');
+  await pa.fill("#msg", "Box 1,60 x 1,90 e uma porta de abrir 80x210 de 2 folhas. Janela fixa/móvel 1,50 x 1,10 verde.");
+  await pa.click("#ler");
+  const tt = await pa.textContent("#tt");
+  ok(/R\$/.test(tt) && tt !== "R$ 0,00", "Mensagem interpretada, total: " + tt.replace(/\s/g, " "));
+  await pa.click('.tabs [data-t="for"]');
+  await pa.fill("#cli", "Maria Souza"); await pa.fill("#fone", "(75) 98888-1111");
+  await pa.click('.tabs [data-t="txt"]');
+  await pa.click("#ger");
+  await pa.waitForSelector("#out", { state: "visible" });
+  ok((await pa.textContent("#wt")).includes("Maria Souza"), "Mensagem de WhatsApp gerada");
+  await pa.click("#sv");
+  await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
+  ok(await pa.isVisible("#qbar"), "Barra 'editando orçamento #' aparece");
+  ok(/#1/.test(await pa.textContent("#qbar-t")), "Número 1 atribuído: " + (await pa.textContent("#qbar-t")));
+  // PDF
+  const [dl] = await Promise.all([pa.waitForEvent("download"), pa.click('.tabs [data-t="for"]').then(() => pa.click("#gsimples"))]);
+  ok(/\.pdf$/.test(dl.suggestedFilename()), "PDF simples gerado: " + dl.suggestedFilename());
+  const [dl2] = await Promise.all([pa.waitForEvent("download"), pa.click("#dform summary").then(() => pa.click("#gformal"))]);
+  ok(/\.pdf$/.test(dl2.suggestedFilename()), "PDF formal gerado: " + dl2.suggestedFilename());
+
+  // cliente criado automaticamente
+  await pa.click('nav [data-v="clients"]');
+  ok((await pa.textContent("#c-list")).includes("Maria Souza"), "Cliente criado automaticamente ao salvar o orçamento");
+  // duplicidade
+  await pa.click('#v-clients [data-go="newclient"]');
+  await pa.fill("#cf-name", "Maria S."); await pa.fill("#cf-phone", "75988881111");
+  let confirmMsg = ""; pa.removeAllListeners("dialog"); pa.on("dialog", d => { confirmMsg = d.message(); d.dismiss(); });
+  await pa.click("#cf button[type=submit]");
+  ok(/Já existe um cliente com este telefone/.test(confirmMsg), "Aviso de cliente duplicado pelo telefone");
+  pa.removeAllListeners("dialog"); pa.on("dialog", d => d.accept());
+  await pa.click("#dlg-x");
+
+  // convite
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
+  await pa.click("#inv-new"); await pa.waitForSelector("#inv-out:not([hidden])");
+  const link = (await pa.textContent("#inv-link")).trim();
+  ok(/#convite=/.test(link), "Convite gerado");
+
+  // aparelho 2 (desktop) aceita convite
+  const B = await b.newContext({ viewport: { width: 1366, height: 860 } });
+  const pb = await B.newPage(); pb.on("pageerror", e => errs.push("B: " + e.message)); pb.on("dialog", d => d.accept());
+  await pb.goto(link.replace(/^https?:\/\/[^/]+/, BASE));
+  await pb.waitForSelector("#f-reg:not([hidden])");
+  await pb.fill("#r-name", "Lívia Membro"); await pb.fill("#r-email", "livia@teste.com"); await pb.fill("#r-pass", "outra-senha-2");
+  await pb.click("#f-reg button[type=submit]"); await pb.waitForSelector("#app:not([hidden])");
+  ok(true, "Membro criou conta pelo convite (outro aparelho)");
+  await pb.waitForFunction(() => document.querySelector("#recent").textContent.includes("Maria Souza"), null, { timeout: 15000 });
+  ok(true, "Aparelho 2 vê o orçamento criado no aparelho 1");
+  await pb.screenshot({ path: SHOTS + "/d-home.png" });
+  // convite usado de novo
+  const r2 = await B.request.post(BASE + "/api/register", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { invite: link.split("convite=")[1], name: "X", email: "x@x.com", password: "12345678" } });
+  ok(r2.status() === 403, "Convite não pode ser usado duas vezes (" + r2.status() + ")");
+  // permissões do membro
+  await pb.click('nav [data-v="pre"]');
+  ok(await pb.isDisabled("#k_acr"), "Membro vê preços travados");
+  const rp = await pb.request.put(BASE + "/api/settings/pricing", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { base_version: 1, value: { g: {}, p: {} } } });
+  ok(rp.status() === 403, "API recusa membro alterando preços (" + rp.status() + ")");
+  const ru = await pb.request.get(BASE + "/api/users"); ok(ru.status() === 403, "API recusa membro listando usuários (" + ru.status() + ")");
+  const rbk = await pb.request.get(BASE + "/api/backup"); ok(rbk.status() === 403, "API recusa backup para membro (" + rbk.status() + ")");
+  const rcsrf = await pb.request.put(BASE + "/api/clients/11111111-1111-4111-8111-111111111111", { headers: { "content-type": "application/json" }, data: { name: "x" } });
+  ok(rcsrf.status() === 403, "API recusa escrita sem cabeçalho de proteção (CSRF) (" + rcsrf.status() + ")");
+  const anon = await chromium.launch().then(x => x.newContext()).then(c => c.request.get(BASE + "/api/sync"));
+  ok(anon.status() === 401, "API recusa quem não está logado (" + anon.status() + ")");
+
+  // dono altera preço -> membro recebe
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.fill("#k_pux", "45"); await pa.press("#k_pux", "Tab");
+  await sleep(1500);
+  await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
+  await pb.evaluate(() => syncNow()); await sleep(1500);
+  ok((await pb.inputValue("#k_pux")) === "45", "Preço alterado pelo dono chega no aparelho 2");
+  await pa.click("#ph-box summary"); await sleep(1200);
+  ok((await pa.textContent("#ph")).includes("Puxador"), "Histórico de preço registra a alteração: " + (await pa.textContent("#ph")).split("\n")[0].slice(0, 90));
+
+  // edição no aparelho 2 -> aparelho 1
+  await pb.click('nav [data-v="quotes"]'); await pb.click("#q-list [data-q]");
+  await pb.selectOption("#qd-st", "aprovado"); await sleep(1500); await pb.click("#dlg-x");
+  await pa.evaluate(() => syncNow()); await sleep(1500);
+  await pa.click('nav [data-v="home"]');
+  ok((await pa.textContent("#kpis")).includes("1Aprovados"), "Status aprovado feito no aparelho 2 aparece no aparelho 1");
+
+  // conflito: os dois editam o mesmo cliente
+  const cid = await pa.evaluate(() => clientsArr()[0].id);
+  await A.setOffline(true); await pa.evaluate(() => { ONLINE = false; });
+  await pa.evaluate(id => { var c = DB.clients[id]; var p = Object.assign({}, c); ["id","version","deleted","created_at","created_by","updated_at","updated_by","phone_digits","_p","_new"].forEach(k => delete p[k]); p.notes = "nota do aparelho 1"; queue("clients", id, p); }, cid);
+  ok((await pa.textContent("#sync span")).startsWith("Sem internet"), "Sem internet: status mostra pendências (" + (await pa.textContent("#sync span")) + ")");
+  // aparelho 2 cria cliente e edita o mesmo cliente enquanto A está offline
+  await pb.evaluate(id => { var c = DB.clients[id]; var p = Object.assign({}, c); ["id","version","deleted","created_at","created_by","updated_at","updated_by","phone_digits","_p","_new"].forEach(k => delete p[k]); p.notes = "nota do aparelho 2"; queue("clients", id, p); }, cid);
+  await sleep(1500);
+  // A cria um orçamento offline também
+  await pa.evaluate(() => { queue("clients", uid(), { name: "Cliente Offline", phone: "75911112222", whatsapp: "", email: "", doc: "", address: "", district: "", city: "", cep: "", notes: "", first_contact: todayISO() }); });
+  const pend = await pa.evaluate(() => OUT.length); ok(pend === 2, "Alterações feitas sem internet ficam guardadas (" + pend + ")");
+  ok((await pa.evaluate(() => JSON.parse(localStorage.getItem("oa_outbox_v1")).out.length)) === 2, "Pendências ficam gravadas no aparelho (sobrevivem a fechar o app)");
+  await A.setOffline(false); await pa.evaluate(() => { ONLINE = true; return syncNow(); }); await sleep(2500);
+  const conf = await pa.evaluate(() => CONFLICTS.length);
+  ok(conf === 1, "Conflito detectado (sem sobrescrever em silêncio): " + conf);
+  await pa.click('nav [data-v="home"]');
+  ok((await pa.textContent("#banners")).includes("alterado em outro aparelho"), "Aviso de conflito com opções aparece");
+  await pa.click('#banners [data-ch="mine"]'); await sleep(2000);
+  await pb.evaluate(() => syncNow()); await sleep(1500);
+  ok((await pb.evaluate(id => DB.clients[id].notes, cid)) === "nota do aparelho 1", "Escolha 'manter a minha' gravou e chegou no outro aparelho");
+  ok((await pb.evaluate(() => clientsArr().some(c => c.name === "Cliente Offline"))), "Cliente criado sem internet sincronizou ao reconectar");
+
+  // reabrir e duplicar orçamento
+  await pa.click('nav [data-v="quotes"]'); await pa.click("#q-list [data-q]"); await pa.click("#qd-dup");
+  ok(!(await pa.isVisible("#qbar")) && (await pa.evaluate(() => items.length)) === 3, "Duplicar abre cópia com os 3 itens, sem vínculo");
+  await pa.click("#sdraft"); await sleep(2000);
+  ok((await pa.evaluate(() => quotesArr().length)) === 2, "Cópia salva como orçamento novo");
+
+  // login/logout
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
+  await pa.click("#logout"); await pa.waitForSelector("#f-login:not([hidden])");
+  ok(true, "Saiu da conta");
+  for (let i = 0; i < 2; i++) { await pa.fill("#l-email", "dono@teste.com"); await pa.fill("#l-pass", "errada123"); await pa.click("#f-login button[type=submit]"); await sleep(400); }
+  ok(/incorretos/.test(await pa.textContent("#l-err")), "Senha errada recusada");
+  await pa.fill("#l-pass", "senha-forte-1"); await pa.click("#f-login button[type=submit]");
+  await pa.waitForSelector("#app:not([hidden])"); ok(true, "Entrou de novo");
+  await pa.waitForFunction(() => quotesArr().length === 2, null, { timeout: 10000 }); ok(true, "Dados recarregados do servidor após login");
+  await pa.screenshot({ path: SHOTS + "/m-home2.png", fullPage: true });
+  await pa.click('nav [data-v="calc"]'); await pa.screenshot({ path: SHOTS + "/m-calc.png", fullPage: true });
+  await pb.click('nav [data-v="clients"]'); await pb.click("#c-list [data-c]"); await sleep(300); await pb.screenshot({ path: SHOTS + "/d-client.png" });
+
+  ok(errs.length === 0, "Sem erros de JavaScript" + (errs.length ? ": " + errs.join(" | ") : ""));
+  console.log(fails ? `\n${fails} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");
+  await b.close(); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error("ERRO:", e); process.exit(2); });

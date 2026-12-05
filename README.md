@@ -1,0 +1,98 @@
+# Oásis Assist
+
+Sistema de orçamentos e clientes da **Oásis Vidros**. Ele funciona no celular e no computador, e tudo fica sincronizado entre os aparelhos.
+
+- **Endereço:** https://oasis-assist.maralucy690.workers.dev
+- **Onde roda:** Cloudflare Workers (site + API) e Cloudflare D1 (banco de dados). Não usa Supabase.
+
+## O que já tem (Fase 1)
+
+| Área | O que faz |
+|---|---|
+| Login | Cada pessoa tem conta própria. Novas pessoas só entram com um **convite** criado pelo dono. |
+| Calculadora | A mesma calculadora de antes, com os mesmos preços, as mesmas fórmulas e os mesmos PDFs. Agora ela salva no banco. |
+| Orçamentos | Lista com busca e status (rascunho → enviado → aprovado / recusado / cancelado). Dá para duplicar um orçamento. |
+| Clientes | Cadastro automático ao salvar um orçamento. Avisa quando o telefone já existe. Tem botão de WhatsApp, botão de mapa e o histórico do cliente. |
+| Preços | Só o **dono** pode alterar. Toda mudança fica registrada no histórico. |
+| Offline | Sem internet, as alterações ficam guardadas no aparelho e são enviadas quando a conexão volta. |
+| Conflitos | Se duas pessoas mudarem a mesma coisa ao mesmo tempo, o sistema pergunta qual versão manter. |
+| Backup | O dono pode baixar um arquivo com todos os dados (em Ajustes). |
+
+## Primeiro acesso (fazer uma vez só)
+
+1. Abra o endereço acima.
+2. Aparece a tela **"Primeiro acesso"**. Preencha:
+   - **Código de configuração**: o código que foi passado em particular. Ele não fica salvo aqui no projeto, de propósito.
+   - seu nome, e-mail e uma senha com pelo menos 8 caracteres.
+3. Essa conta vira o **dono**. Depois de criada, a tela de primeiro acesso não aparece mais para ninguém.
+
+## Colocar outra pessoa ou aparelho
+
+- **Mesmo dono em outro aparelho:** basta abrir o endereço e entrar com o mesmo e-mail e senha.
+- **Nova pessoa (funcionário):**
+  1. Vá em **Ajustes → Convites → Gerar convite**.
+  2. Mande o link para a pessoa. O link vale por 7 dias e só pode ser usado uma vez.
+  3. A pessoa cria a própria senha e entra como **membro**. Um membro faz orçamentos e cadastra clientes, mas **não** altera preços, não apaga registros e não baixa backup.
+- Para bloquear alguém, use **Ajustes → Equipe**.
+
+## Instalar como aplicativo
+
+- **Android (Chrome):** menu ⋮ → "Adicionar à tela inicial".
+- **iPhone (Safari):** botão compartilhar → "Adicionar à Tela de Início".
+
+## Segurança (resumo)
+
+- As senhas são guardadas com PBKDF2 (100 mil rodadas). Ninguém consegue ler a senha, nem quem tem acesso ao banco.
+- O login fica num cookie protegido (HttpOnly, Secure, SameSite=Strict) e dura 30 dias.
+- Há um limite de tentativas: depois de várias senhas erradas, o acesso fica bloqueado por 15 minutos.
+- O site recusa pedidos que venham de outros sites (proteção contra CSRF).
+- O site envia cabeçalhos de segurança (CSP, HSTS, anti-iframe).
+- As permissões de dono e membro são checadas no servidor, não só na tela.
+- **Nunca** coloque o código de configuração nem senhas no GitHub.
+
+## Backup e restauração
+
+- **Backup manual:** Ajustes → **Baixar backup**. Guarde o arquivo num lugar seguro (por exemplo, Google Drive).
+- **Volta no tempo (D1 Time Travel):** a Cloudflare guarda o histórico do banco dos últimos 30 dias. Se algo for apagado por engano:
+  ```bash
+  npx wrangler d1 time-travel info oasis-assist-db
+  npx wrangler d1 time-travel restore oasis-assist-db --timestamp=2026-12-01T12:00:00Z
+  ```
+  Atenção: restaurar volta o banco **inteiro** para aquele momento.
+- Os registros apagados no app não somem de verdade. Eles ficam marcados como apagados ("soft delete").
+
+## Para quem for mexer no código
+
+```
+original/   calculadora original (não alterar, serve de referência)
+src/        worker.js (API), shell.html, app.css, app.js
+scripts/    assemble.mjs (monta public/index.html a partir da calculadora original)
+            build-deploy.mjs (gera dist/ minificado)
+schema.sql  estrutura do banco D1
+tests/      e2e.cjs (testes completos com Playwright)
+```
+
+Comandos:
+
+```bash
+npm install
+echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
+npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
+npm run dev                                         # http://localhost:8787
+BASE=http://localhost:8787 npm run test:e2e         # 41 testes
+npm run deploy                                      # publica na Cloudflare
+```
+
+O `assemble.mjs` confere que o "motor" da calculadora (preços e fórmulas) continua **idêntico** ao original. Se alguém alterar sem querer, o build para com erro.
+
+### Deploy automático pelo GitHub (opcional)
+
+No painel da Cloudflare: **Workers & Pages → oasis-assist → Settings → Builds → Connect** e escolha o repositório. A partir daí, cada `git push` publica sozinho.
+
+## Próximas fases
+
+2. Agenda (medições e instalações)
+3. Pedidos / produção
+4. Financeiro (entradas, saídas, a receber)
+5. Relatórios
+6. WhatsApp pela API oficial da Meta (depende da aprovação da conta)

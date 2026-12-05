@@ -1,0 +1,14 @@
+name = "oasis-assist"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = false }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "oasis-assist-db"
+database_id = "7eead4f3-ac4b-4cb5-a223-4347ef80cf60"
+
+[observability]
+enabled = true

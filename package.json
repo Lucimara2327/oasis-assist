@@ -1,0 +1,19 @@
+{
+  "name": "oasis-assist",
+  "version": "1.0.0",
+  "description": "Oásis Assist — sistema de orçamentos e clientes da Oásis Vidros (Cloudflare Workers + D1)",
+  "scripts": {
+    "assemble": "node scripts/assemble.mjs",
+    "dev": "node scripts/assemble.mjs && wrangler dev",
+    "build": "node scripts/assemble.mjs && node scripts/build-deploy.mjs",
+    "deploy": "node scripts/assemble.mjs && wrangler deploy",
+    "test:e2e": "node tests/e2e.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  },
+  "private": true
+}

@@ -1,0 +1,113 @@
+<div id="auth" hidden><div class="auth">
+ <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
+ <form id="f-login" class="card" hidden>
+  <h2 style="margin-top:0">Entrar</h2>
+  <label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required>
+  <label for="l-pass">Senha</label><input id="l-pass" type="password" autocomplete="current-password" required>
+  <button type="submit">Entrar</button><p class="err" id="l-err" role="alert"></p>
+ </form>
+ <form id="f-setup" class="card" hidden>
+  <h2 style="margin-top:0">Primeiro acesso</h2>
+  <p class="note">Crie a conta do dono. Só funciona uma vez e exige o código de configuração.</p>
+  <label for="s-code">Código de configuração</label><input id="s-code" autocomplete="off" required>
+  <label for="s-name">Seu nome</label><input id="s-name" autocomplete="name" required>
+  <label for="s-email">E-mail</label><input id="s-email" type="email" autocomplete="username" required>
+  <label for="s-pass">Senha (mínimo 8 caracteres)</label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" required>
+  <button type="submit">Criar conta do dono</button><p class="err" id="s-err" role="alert"></p>
+ </form>
+ <form id="f-reg" class="card" hidden>
+  <h2 style="margin-top:0">Aceitar convite</h2>
+  <p class="note">Você foi convidado(a) para usar o sistema da Oásis Vidros.</p>
+  <label for="r-code">Código do convite</label><input id="r-code" autocomplete="off" required>
+  <label for="r-name">Seu nome</label><input id="r-name" autocomplete="name" required>
+  <label for="r-email">E-mail</label><input id="r-email" type="email" autocomplete="username" required>
+  <label for="r-pass">Senha (mínimo 8 caracteres)</label><input id="r-pass" type="password" autocomplete="new-password" minlength="8" required>
+  <button type="submit">Criar minha conta</button><p class="err" id="r-err" role="alert"></p>
+  <p style="text-align:center"><button type="button" class="link" id="go-login">Já tenho conta</button></p>
+ </form>
+</div></div>
+
+<div id="app" hidden>
+<header class="hdr">
+ <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><span>Oásis Assist</span></div>
+ <button class="pill" id="sync" type="button" style="width:auto;margin:0;cursor:pointer" title="Sincronizar agora"><i></i><span>…</span></button>
+</header>
+<div class="shell">
+<nav class="nav" aria-label="Menu principal">
+ <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Início</button>
+ <button data-v="calc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h4"/></svg><span>Novo<span class="lbl-long"> orçamento</span></span></button>
+ <button data-v="quotes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Orçamentos</button>
+ <button data-v="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c1.8.7 3 2.5 3.5 5.2"/></svg>Clientes</button>
+ <button data-v="pre" class="side-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Preços</button>
+ <button data-v="settings" class="side-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Ajustes</button>
+ <button data-v="more" class="mob-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Mais</button>
+</nav>
+<div class="views">
+
+<section class="view" id="v-home"><main class="wrap wide">
+ <h1 class="h1" id="hi">Olá!</h1><p class="sub" id="today"></p>
+ <div id="banners"></div>
+ <div class="quick">
+  <button data-go="newquote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Novo orçamento</button>
+  <button class="s" data-go="newclient"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.5 3.4-5.5 6.5-5.5 1.4 0 2.7.4 3.8 1.2M19 14v6M16 17h6"/></svg>Novo cliente</button>
+  <button class="s" data-go="quotes:enviado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Aguardando</button>
+  <button class="s" data-go="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Buscar cliente</button>
+ </div>
+ <div class="grid" id="kpis"></div>
+ <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Últimos orçamentos</h2><div id="recent" class="list"></div></div>
+ <p class="note">Agenda, pedidos, financeiro e relatórios entram nas próximas etapas.</p>
+</main></section>
+
+<section class="view" id="v-calc"><main class="wrap">
+ <div id="qbar" class="qbar" hidden><span id="qbar-t"></span><button class="s" id="qbar-new">Novo</button></div>
+ <datalist id="dl-cli"></datalist>
+{{CALC_MARKUP}}
+</main></section>
+
+<section class="view" id="v-quotes"><main class="wrap wide">
+ <h1 class="h1">Orçamentos</h1><p class="sub">Todos os orçamentos salvos, compartilhados entre os aparelhos.</p>
+ <div class="tools"><input id="q-search" type="search" placeholder="Buscar por cliente, telefone ou número" aria-label="Buscar orçamentos"><button class="btn-inline" data-go="newquote">+ Novo</button></div>
+ <div class="chips" id="q-chips"></div>
+ <div class="card"><div id="q-list" class="list"></div></div>
+</main></section>
+
+<section class="view" id="v-clients"><main class="wrap wide">
+ <h1 class="h1">Clientes</h1><p class="sub">Cadastro e histórico de cada cliente.</p>
+ <div class="tools"><input id="c-search" type="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar clientes"><button class="btn-inline" data-go="newclient">+ Novo cliente</button></div>
+ <div class="card"><div id="c-list" class="list"></div></div>
+</main></section>
+
+<section class="view" id="v-pre"><main class="wrap">
+ <h1 class="h1">Produtos e preços</h1><p class="sub" id="pre-role"></p>
+{{PRE_MARKUP}}
+ <details class="card" id="ph-box"><summary>🕓 Histórico de alterações de preço</summary><div id="ph" class="note" style="margin-top:10px"></div></details>
+</main></section>
+
+<section class="view" id="v-more"><main class="wrap">
+ <h1 class="h1">Mais</h1>
+ <div class="card list">
+  <div class="row" data-go="pre"><div class="main"><div class="t1">Produtos e preços</div><div class="t2">Tabela oficial, catálogo e testes de conferência</div></div><span>›</span></div>
+  <div class="row" data-go="settings"><div class="main"><div class="t1">Ajustes</div><div class="t2">Conta, equipe, convites e backup</div></div><span>›</span></div>
+ </div>
+</main></section>
+
+<section class="view" id="v-settings"><main class="wrap">
+ <h1 class="h1">Ajustes</h1>
+ <div class="card"><h2 style="margin-top:0">Minha conta</h2><dl class="kv" id="me-kv"></dl>
+  <div class="actions"><button class="s" id="pw-open">Trocar senha</button><button class="danger" id="logout">Sair</button></div></div>
+ <div id="owner-area" hidden>
+  <div class="card"><h2 style="margin-top:0">Equipe</h2><p class="note">Dono: altera preços, exclui registros, convida pessoas e baixa backup. Membro: faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div>
+   <div class="g2"><div><label for="inv-role">Convidar como</label><select id="inv-role"><option value="member">Membro</option><option value="owner">Dono</option></select></div><div><label for="inv-note">Para quem (opcional)</label><input id="inv-note" placeholder="Ex.: Lívia"></div></div>
+   <button id="inv-new">Gerar convite</button>
+   <div id="inv-out" hidden><p class="note">Envie este link para a pessoa. Ele vale por 7 dias e só pode ser usado uma vez. Por segurança, ele aparece só agora.</p><div class="codebox" id="inv-link"></div><div class="actions"><button id="inv-copy">Copiar link</button><button class="s" id="inv-wa">Enviar pelo WhatsApp</button></div></div>
+  </div>
+  <div class="card"><h2 style="margin-top:0">Backup</h2><p class="note">Baixa um arquivo com todos os clientes, orçamentos e preços. Guarde em local seguro: ele contém dados pessoais dos clientes (LGPD).</p><button class="s" id="backup">Baixar backup agora</button></div>
+ </div>
+ <div class="card"><h2 style="margin-top:0">Este aparelho</h2><p class="note" id="dev-info"></p></div>
+</main></section>
+
+</div></div>
+</div>
+
+<dialog id="dlg"><div class="dh"><h2 id="dlg-t"></h2><button type="button" id="dlg-x" aria-label="Fechar">×</button></div><div class="db" id="dlg-b"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>

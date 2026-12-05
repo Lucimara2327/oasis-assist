@@ -1,0 +1,105 @@
+-- Oásis Assist — banco D1 (SQLite) — Fase 1
+-- Todas as datas em milissegundos UTC (Date.now()). A tela mostra no fuso America/Bahia.
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  pass_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('owner','member')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS invites (
+  code_hash TEXT PRIMARY KEY,
+  role TEXT NOT NULL CHECK (role IN ('owner','member')),
+  note TEXT,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  used_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  k TEXT PRIMARY KEY,
+  n INTEGER NOT NULL,
+  window_start INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT,
+  phone_digits TEXT,
+  whatsapp TEXT,
+  email TEXT,
+  doc TEXT,
+  address TEXT,
+  district TEXT,
+  city TEXT,
+  cep TEXT,
+  notes TEXT,
+  first_contact TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  created_by TEXT,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_clients_updated ON clients(updated_at);
+CREATE INDEX IF NOT EXISTS idx_clients_phone ON clients(phone_digits);
+
+CREATE TABLE IF NOT EXISTS quotes (
+  id TEXT PRIMARY KEY,
+  number INTEGER UNIQUE,
+  client_id TEXT REFERENCES clients(id),
+  client_name TEXT,
+  phone TEXT,
+  status TEXT NOT NULL DEFAULT 'rascunho'
+    CHECK (status IN ('rascunho','enviado','aprovado','recusado','cancelado')),
+  data TEXT NOT NULL,            -- JSON: itens, campos do PDF, forma de pagamento etc.
+  total REAL NOT NULL DEFAULT 0,
+  cost_total REAL NOT NULL DEFAULT 0,
+  text TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  created_by TEXT,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_quotes_updated ON quotes(updated_at);
+CREATE INDEX IF NOT EXISTS idx_quotes_client ON quotes(client_id);
+
+-- Tabela de preços e regras comerciais (chave 'pricing' guarda o objeto C da calculadora)
+CREATE TABLE IF NOT EXISTS settings (
+  k TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+
+-- Histórico de alterações de preço: quem, quando, valor anterior e novo
+CREATE TABLE IF NOT EXISTS price_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT,
+  user_name TEXT,
+  field TEXT NOT NULL,
+  old_value TEXT,
+  new_value TEXT,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_price_history_at ON price_history(at);
