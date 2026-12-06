@@ -33,6 +33,8 @@ A base é a calculadora original (`original/calculadora-original.html`).
 | Clientes do WhatsApp cadastrados um por um | O WhatsApp Business é ligado pela Meta (coexistência). As conversas chegam sozinhas, os clientes são criados automaticamente e a resposta continua pelo app, de graça |
 | Convite aberto no aparelho de quem já estava logado entrava direto como essa pessoa | O app pergunta se é outra pessoa e abre o cadastro com o código já preenchido |
 | Itens do catálogo que a Oásis não faz ficavam sempre na lista | Botão ✕ (administradores) para remover, e "Trazer de volta" |
+| Nome do cliente ficava escondido na aba PDFs | Card **Cliente** (nome e telefone) no topo do orçamento |
+| Parcela tinha que ser digitada no formato "2/3" | Duas caixinhas: "2 de 3"; e **Dividir em** no pagamento avulso |
 | Só modo escuro | Modo **escuro** (padrão) e **claro**, com botão no topo e opção Automático |
 | Cards de Ajustes com alturas diferentes | Cards alinhados, com a mesma altura em cada linha |
 

@@ -35,11 +35,11 @@ let pre = markup.slice(preStart, preEnd).trim();
 markup = markup.slice(0, preStart) + markup.slice(preEnd);
 pre = rep(pre, '<div class="pane" id="p-pre">', '<div id="p-pre">', "preços fora das abas");
 // telas grandes: calculadora em duas colunas (entrada à esquerda, itens/total à direita)
-markup = rep(markup, '<div class="tabs">', '<div class="calc-l"><div class="tabs">', "coluna esquerda da calculadora");
+markup = rep(markup, '<label for="cli">Cliente</label><input id="cli">\n<label for="fone">Fone</label><input id="fone" inputmode="tel">\n', '<p class="note" style="margin-top:0">Cliente e telefone ficam no topo do orçamento.</p>\n', "cliente sai do PDF simples");
+markup = rep(markup, '<div class="tabs">', '<div class="calc-l"><div class="card" id="cli-card"><div class="g2"><div><label for="cli">Cliente</label><input id="cli" list="dl-cli" autocomplete="off" placeholder="Nome do cliente"></div><div><label for="fone">Telefone / WhatsApp</label><input id="fone" inputmode="tel" autocomplete="off" placeholder="(75) 9…"></div></div><p class="note" style="margin-bottom:0">Escolha um cliente já cadastrado ou digite um nome novo. Ele vai para a mensagem, os PDFs e é cadastrado ao salvar.</p></div><div class="tabs">', "coluna esquerda da calculadora + cliente no topo");
 markup = rep(markup, '<div id="flow">', '</div><div id="flow">', "coluna direita da calculadora");
 pre = rep(pre, 'Todos os valores são editáveis e ficam salvos neste aparelho. Os orçamentos já adicionados usam os preços atuais da tabela.',
   'Tabela oficial da empresa: a mesma em todos os aparelhos. Os orçamentos abertos na calculadora usam os preços atuais da tabela.', "texto da tabela");
-markup = rep(markup, '<input id="cli">', '<input id="cli" list="dl-cli" autocomplete="off">', "cliente com lista");
 markup = rep(markup, '<button id="ger">📋 Gerar orçamento</button>', '<button id="ger">📋 Gerar orçamento</button><button class="s" id="sdraft">💾 Salvar rascunho</button>', "botão rascunho");
 markup = rep(markup, '<button id="sv">Salvar orçamento</button>',
   '<label for="q-status">Situação do orçamento</label><select id="q-status"><option value="rascunho">Rascunho</option><option value="enviado" selected>Enviado — aguardando aprovação</option><option value="aprovado">Aprovado</option><option value="recusado">Recusado</option><option value="cancelado">Cancelado</option></select><button id="sv">Salvar orçamento</button>', "situação ao salvar");

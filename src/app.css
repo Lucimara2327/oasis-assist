@@ -166,3 +166,9 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 .urow .actions{flex:1 1 100%;display:flex;gap:8px}
 .urow .actions button{flex:1;margin:0}
 @media(min-width:700px){.urow .actions{flex:0 0 auto}.urow .actions button{flex:none}}
+
+/* parcela "2 de 3" */
+.inst{display:flex;align-items:center;gap:8px}.inst input{flex:1;min-width:0;text-align:center}.inst span{color:var(--mute);font-size:.9rem}
+/* cliente no topo do orçamento */
+#cli-card .g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 10px}
+#cli-card label{margin-top:0}

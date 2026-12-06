@@ -407,12 +407,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // App Secret: assinatura obrigatória
   await pa.evaluate(() => go("settings")); await pa.waitForSelector("#wa-sec");
   const SECRET = "0123456789abcdef0123456789abcdef";
-  await pa.fill("#wa-sec", SECRET); await pa.click("#wa-ss"); await pa.waitForFunction(() => /conferida/.test(document.querySelector("#wa-cfg").textContent));
+  await pa.fill("#wa-sec", SECRET); await pa.click("#wa-ss"); await pa.waitForFunction(() => /🔒/.test(document.querySelector("#wa-cfg").textContent));
   const echo = JSON.stringify(env("smb_message_echoes", { message_echoes: [{ from: "557588159008", to: "5575999990000", id: "wamid.E1", timestamp: String(T0), type: "text", text: { body: "Oi Carla! Fica R$ 850, posso agendar a medição?" } }] }));
   const rUnsig = await pa.request.post(hp, { headers: { "content-type": "application/json" }, data: echo });
   const sig = "sha256=" + require("crypto").createHmac("sha256", SECRET).update(echo).digest("hex");
   const rSig = await pa.request.post(hp, { headers: { "content-type": "application/json", "x-hub-signature-256": sig }, data: echo });
-  ok(rUnsig.status() === 401 && rSig.status() === 200, "Com App Secret: sem assinatura é recusado (401), assinada é aceita (200)");
+  ok(rUnsig.status() === 401 && rSig.status() === 200, "Com App Secret: sem assinatura é recusado (401), assinada é aceita (200) [" + rUnsig.status() + "/" + rSig.status() + "]");
   const th2 = await pa.evaluate(() => api("/api/wa/threads"));
   ok(!(th2.threads.find(x => x.phone === "5575999990000").last_in_ts > th2.threads.find(x => x.phone === "5575999990000").last_out_ts), "Resposta pelo app WhatsApp Business tira a conversa de 'aguardando'");
   // tela
@@ -430,6 +430,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(true, "Início mostra o card do WhatsApp");
   const rmc = await pb.request.get(BASE + "/api/wa/config"), rmt2 = await pb.request.get(BASE + "/api/wa/threads");
   ok(rmc.status() === 403 && rmt2.status() === 200, "Membro vê as conversas mas não vê o endereço secreto (" + rmc.status() + "/" + rmt2.status() + ")");
+
+  // ===== Pagamento avulso: parcela "2 de 3" e dividir em vezes =====
+  await pa.evaluate(() => go("newpay")); await pa.waitForSelector("#pf-amt");
+  await pa.fill("#pf-cli", "Cliente Parcelas"); await pa.fill("#pf-amt", "500"); await pa.fill("#pf-in", "2");
+  await pa.click("#pf button[type=submit]");
+  ok(/duas caixinhas/.test(await pa.textContent("#pf-err")), "Parcela só com o número pede o total (sem o erro confuso de formato)");
+  await pa.fill("#pf-of", "2"); await pa.click("#pf button[type=submit]"); await pa.waitForSelector("#pd-rec");
+  ok(await pa.evaluate(() => paymentsArr().some(p => p.client_name === "Cliente Parcelas" && p.installment === "2/2" && p.amount === 500)), "Parcela 2 de 2 salva como 2/2");
+  await pa.evaluate(() => closeDlg());
+  await pa.evaluate(() => go("newpay")); await pa.waitForSelector("#pf-amt");
+  await pa.fill("#pf-cli", "Cliente Dividido"); await pa.fill("#pf-amt", "500,01"); await pa.selectOption("#pf-n", "2");
+  ok(await pa.isHidden("#pf-instw") && (await pa.textContent("#pf-prev")).includes("Parcela 2/2"), "Dividir em 2x mostra a prévia e esconde o campo de parcela");
+  await pa.click("#pf button[type=submit]");
+  const dv = await pa.evaluate(() => paymentsArr().filter(p => p.client_name === "Cliente Dividido").sort((a, b) => a.due_date < b.due_date ? -1 : 1).map(p => [p.installment, p.amount, p.status]));
+  ok(JSON.stringify(dv) === JSON.stringify([["1/2", 250.01, "pago"], ["2/2", 250, "pendente"]]), "Dividido em 2x: 1ª recebida, 2ª a receber, sem perder centavo " + JSON.stringify(dv));
+  // cliente no topo do orçamento
+  await pa.evaluate(() => go("calc"));
+  ok(await pa.isVisible("#cli-card #cli") && await pa.isVisible("#cli-card #fone"), "Cliente e telefone aparecem no topo do orçamento");
 
   // ===== Catálogo: remover itens que não usam =====
   await pa.evaluate(() => go("pre")); await pa.waitForSelector('[data-cxh="vitrine"]');

@@ -206,6 +206,12 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 .urow .actions{flex:1 1 100%;display:flex;gap:8px}
 .urow .actions button{flex:1;margin:0}
 @media(min-width:700px){.urow .actions{flex:0 0 auto}.urow .actions button{flex:none}}
+
+/* parcela "2 de 3" */
+.inst{display:flex;align-items:center;gap:8px}.inst input{flex:1;min-width:0;text-align:center}.inst span{color:var(--mute);font-size:.9rem}
+/* cliente no topo do orçamento */
+#cli-card .g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 10px}
+#cli-card label{margin-top:0}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -288,7 +294,7 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
  <div id="qbar" class="qbar" hidden><span id="qbar-t"></span><button class="s" id="qbar-new">Novo</button></div>
  <datalist id="dl-cli"></datalist>
 <h1 class="h1" style="margin-bottom:12px">Orçamento</h1>
-<div class="calc-l"><div class="tabs"><button class="on" data-t="txt">💬 Mensagem</button><button data-t="man">✍️ Manual</button><button data-t="for">📑 PDFs</button></div>
+<div class="calc-l"><div class="card" id="cli-card"><div class="g2"><div><label for="cli">Cliente</label><input id="cli" list="dl-cli" autocomplete="off" placeholder="Nome do cliente"></div><div><label for="fone">Telefone / WhatsApp</label><input id="fone" inputmode="tel" autocomplete="off" placeholder="(75) 9…"></div></div><p class="note" style="margin-bottom:0">Escolha um cliente já cadastrado ou digite um nome novo. Ele vai para a mensagem, os PDFs e é cadastrado ao salvar.</p></div><div class="tabs"><button class="on" data-t="txt">💬 Mensagem</button><button data-t="man">✍️ Manual</button><button data-t="for">📑 PDFs</button></div>
 
 <div class="pane on" id="p-txt"><div class="card">
 <label for="msg">Cole a mensagem do cliente</label>
@@ -329,8 +335,7 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 <label for="fav">Desconto à vista</label><select id="fav"><option value="0">Não mostrar</option><option value="1">Mostrar</option></select>
 <button id="gformal">Gerar PDF formal</button></details>
 <details class="card" id="dsimp" open><summary>📄 PDF simples</summary>
-<label for="cli">Cliente</label><input id="cli" list="dl-cli" autocomplete="off">
-<label for="fone">Fone</label><input id="fone" inputmode="tel">
+<p class="note" style="margin-top:0">Cliente e telefone ficam no topo do orçamento.</p>
 <label for="pg">Forma de pagamento</label><select id="pg"><option value="">Não informada</option><option>Dinheiro</option><option>PIX</option><option>Cartão</option></select>
 <label for="av">Preço à vista (<span id="avp">5</span>%)</label><select id="av"><option value="0">Não mostrar</option><option value="1">Mostrar</option></select>
 <button id="gsimples">Gerar PDF simples</button></details>
@@ -1339,25 +1344,35 @@ function payForm(id,pre){var p=id?DB.payments[id]:Object.assign({kind:"pagamento
  dlg(id?"Editar pagamento":"Registrar pagamento",'<form id="pf">'+
   '<label for="pf-q">Orçamento / pedido</label><select id="pf-q">'+quoteOpts(p.quote_id)+"</select>"+
   '<label for="pf-cli">Cliente</label><input id="pf-cli" list="dl-cli" autocomplete="off" maxlength="200" value="'+esc(p.client_name||"")+'">'+
-  '<div class="f2"><div><label for="pf-kind">Tipo</label><select id="pf-kind">'+opts(PK,p.kind)+'</select></div><div><label for="pf-inst">Parcela (ex.: 2/3)</label><input id="pf-inst" maxlength="7" inputmode="numeric" value="'+esc(p.installment||"")+'"></div>'+
+  '<div class="f2"><div><label for="pf-kind">Tipo</label><select id="pf-kind">'+opts(PK,p.kind)+'</select></div><div id="pf-instw"><label for="pf-in">Parcela (opcional)</label><div class="inst"><input id="pf-in" inputmode="numeric" maxlength="2" placeholder="nº" aria-label="Número da parcela" value="'+esc((p.installment||"").split("/")[0]||"")+'"><span>de</span><input id="pf-of" inputmode="numeric" maxlength="2" placeholder="total" aria-label="Total de parcelas" value="'+esc((p.installment||"").split("/")[1]||"")+'"></div></div>'+
+  (id?"":'<div><label for="pf-n">Dividir em</label><select id="pf-n">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(n){return'<option value="'+n+'">'+(n===1?"1x (não dividir)":n+"x")+"</option>"}).join("")+'</select></div><div id="pf-ivw" hidden><label for="pf-iv">Intervalo</label><select id="pf-iv"><option value="m">Mensal</option><option value="15">A cada 15 dias</option><option value="7">Semanal</option></select></div>')+
   '<div><label for="pf-amt">Valor (R$) *</label><input id="pf-amt" inputmode="decimal" required value="'+(p.amount?mfmt(p.amount):"")+'"></div><div><label for="pf-met">Forma de pagamento</label><select id="pf-met">'+opts(PM,p.method,"— não informada —")+"</select></div>"+
   '<div><label for="pf-st">Situação</label><select id="pf-st"><option value="pago"'+(p.status==="pago"?" selected":"")+'>Já recebido</option><option value="pendente"'+(p.status==="pendente"?" selected":"")+'>A receber</option><option value="cancelado"'+(p.status==="cancelado"?" selected":"")+'>Cancelado</option></select></div>'+
   '<div id="pf-pdw"><label for="pf-pd">Recebido em</label><input id="pf-pd" type="date" value="'+esc(p.paid_date||todayISO())+'"></div>'+
   '<div><label for="pf-due">Vencimento</label><input id="pf-due" type="date" required value="'+esc(p.due_date||todayISO())+'"></div></div>'+
   '<label for="pf-notes">Observações</label><textarea id="pf-notes" maxlength="2000" style="min-height:60px">'+esc(p.notes||"")+"</textarea>"+
-  '<p class="note" id="pf-info"></p><button type="submit">Salvar</button><p class="err" id="pf-err"></p></form>',
+  '<p class="note" id="pf-info"></p><div id="pf-prev" class="list"></div><button type="submit">Salvar</button><p class="err" id="pf-err"></p></form>',
   function(b){var g=function(k){return b.querySelector("#pf-"+k)},cid=p.client_id||null,phone=p.phone||"";
    function info(){var q=DB.quotes[g("q").value];if(!q){g("info").textContent="";return}var f=quoteFin(q),own=id&&p.status!=="cancelado"&&p.quote_id===q.id?p.amount:0,ownPaid=id&&p.status==="pago"&&p.quote_id===q.id?p.amount:0;
     g("info").textContent="Pedido "+quoteNo(q)+": total "+brl(f.total)+" · já recebido "+brl(R2c(f.paid-ownPaid))+" · falta "+brl(R2c(f.total-f.paid+ownPaid))+"."}
    function stc(){g("pdw").hidden=g("st").value!=="pago"}
-   g("st").onchange=stc;stc();info();
+   function nsplit(){return g("n")?+g("n").value:1}
+   /* dividir: o valor digitado é o TOTAL; a 1ª parte segue a situação escolhida, as outras ficam "a receber" */
+   function plan(){var n=nsplit(),amt=parseMoney(g("amt").value),d0=g("due").value,iv=g("iv")?g("iv").value:"m";if(n<2||!(amt>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d0))return[];
+    return splitAmount(amt,n).map(function(v,i){var paid=i===0&&g("st").value==="pago";return{kind:"parcela",installment:(i+1)+"/"+n,amount:v,status:i===0?g("st").value:"pendente",paid_date:paid?g("pd").value:null,due_date:i===0?d0:iv==="m"?addMonths(d0,i):addDays(d0,i*(+iv))}})}
+   function prev(){var n=nsplit();g("instw").hidden=n>1;if(g("ivw"))g("ivw").hidden=n<2;var L=plan();
+    g("prev").innerHTML=L.length?'<p class="note" style="margin:8px 0 0">Valor total dividido em '+n+"x:</p>"+L.map(function(x){return'<div class="row"><div class="main"><div class="t1">Parcela '+x.installment+'</div><div class="t2">'+(x.status==="pago"?"recebida em "+fISO(x.paid_date):"vence "+fISO(x.due_date))+'</div></div><div class="val">'+brl(x.amount)+"</div></div>"}).join(""):""}
+   if(g("n")){g("n").onchange=prev;g("iv").onchange=prev;g("amt").addEventListener("input",prev);g("due").addEventListener("change",prev);g("pd").addEventListener("change",prev)}
+   g("st").onchange=function(){stc();prev()};stc();info();prev();
    g("q").onchange=function(){var q=DB.quotes[this.value];if(q){var o=payFromQuote(q);g("cli").value=o.client_name;cid=o.client_id;phone=o.phone;if(!parseMoney(g("amt").value)){var f=quoteFin(q);if(f.free>0)g("amt").value=mfmt(f.free)}}info()};
    g("cli").addEventListener("change",function(){var v=normS(this.value),c=clientsArr().filter(function(x){return normS(x.name)===v})[0];cid=c?c.id:null;if(c)phone=c.whatsapp||c.phone||phone});
    g("pd").onchange=function(){if(!id&&g("st").value==="pago")g("due").value=this.value};
-   b.querySelector("#pf").onsubmit=function(e){e.preventDefault();var amt=parseMoney(g("amt").value),st=g("st").value,inst=g("inst").value.trim();
+   b.querySelector("#pf").onsubmit=function(e){e.preventDefault();var amt=parseMoney(g("amt").value),st=g("st").value,inst="";
     var err=function(m){g("err").textContent=m};
     if(!(amt>0))return err("Informe o valor (ex.: 350,00).");
-    if(inst&&!/^\d{1,2}\/\d{1,2}$/.test(inst))return err("Parcela no formato 2/3.");
+    var pin=g("in").value.trim(),pof=g("of").value.trim();
+    if((pin||pof)&&nsplit()<2){if(!/^\d{1,2}$/.test(pin)||!/^\d{1,2}$/.test(pof))return err("Parcela: preencha as duas caixinhas (ex.: 2 de 3) ou deixe as duas vazias.");if(+pin<1||+pin>+pof)return err("Parcela: o número não pode ser maior que o total (ex.: 2 de 3).")}
+    inst=nsplit()<2&&pin&&pof?(+pin)+"/"+(+pof):"";
     if(!/^\d{4}-\d{2}-\d{2}$/.test(g("due").value))return err("Informe o vencimento.");
     if(st==="pago"&&!/^\d{4}-\d{2}-\d{2}$/.test(g("pd").value))return err("Informe a data em que foi recebido.");
     if(!g("cli").value.trim()&&!g("q").value)return err("Informe o cliente ou escolha o orçamento.");
@@ -1365,6 +1380,7 @@ function payForm(id,pre){var p=id?DB.payments[id]:Object.assign({kind:"pagamento
     if(q&&st!=="cancelado"){var f=quoteFin(q),own=id&&p.status!=="cancelado"&&p.quote_id===q.id?p.amount:0;if(R2c(f.paid+f.pend-own+amt)>f.total+0.009&&!confirm("Com este valor, o total combinado ("+brl(R2c(f.paid+f.pend-own+amt))+") passa do valor do pedido ("+brl(f.total)+"). Salvar mesmo assim?"))return}
     var cn=g("cli").value.trim();if(cid&&DB.clients[cid]&&normS(DB.clients[cid].name)!==normS(cn))cid=null;
     var o={kind:g("kind").value,installment:inst,amount:amt,method:g("met").value,status:st,paid_date:st==="pago"?g("pd").value:null,due_date:g("due").value,quote_id:g("q").value||null,client_id:cid,client_name:cn,phone:phone,notes:g("notes").value.trim()};
+    if(!id&&nsplit()>1){var L=plan();L.forEach(function(x){queue("payments",uid(),payPayload(Object.assign({},o,x)))});closeDlg();toast(L.length+" parcelas salvas ("+brl(amt)+" no total).");return}
     var nid=id||uid();queue("payments",nid,payPayload(o));closeDlg();toast(st==="pago"?"Recebimento de "+brl(amt)+" registrado.":"Parcela de "+brl(amt)+" salva.");
     if(!id&&st==="pago")setTimeout(function(){payDlg(nid)},60)}})}
 
