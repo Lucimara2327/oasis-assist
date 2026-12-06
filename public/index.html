@@ -139,9 +139,7 @@ dialog .db{padding:4px 16px 18px}
 @media (min-width:960px){
  main.wrap{max-width:none;margin:0;padding:22px 32px 40px}
  .wide{max-width:none!important}
- #v-settings #wa-card{grid-column:1/-1}
- #v-settings main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:stretch}
- #v-settings main>.h1{grid-column:1/-1}
+ #v-settings main{max-width:760px}
  #owner-area:not([hidden]){display:contents}
  #cP,#cC{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:8px 18px;align-items:center}
  #cP label,#cC label,#cP input,#cC input{margin:0}
@@ -229,6 +227,25 @@ button.linklike{background:none!important;border:0!important;color:var(--acc);pa
 .charged{color:var(--ok,#3ecf8e)}
 .urow .actions{flex-wrap:wrap}
 .row.aud .t1{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* Ajustes em seções que abrem e fecham */
+details.set{padding:0;overflow:hidden}
+details.set>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;min-height:56px;-webkit-tap-highlight-color:transparent}
+details.set>summary::-webkit-details-marker{display:none}
+details.set>summary:hover{background:var(--hov)}
+details.set>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.set-ic{font-size:1.35rem;width:2rem;text-align:center;flex:none}
+.set-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.set-tx b{font-size:1rem}
+.set-tx small{color:var(--mute);font-size:.82rem;overflow-wrap:anywhere}
+.set-ch{flex:none;font-size:1.4rem;color:var(--mute);transition:transform .2s}
+details.set[open]>summary .set-ch{transform:rotate(90deg)}
+details.set[open]>summary{border-bottom:1px solid var(--line)}
+.set-b{padding:4px 16px 16px}
+.warn-t{color:var(--warn)}
+details.set>summary::after{content:none!important;display:none}
+details.set>summary .set-tx small{font-weight:400}
+details.set>summary{color:var(--ink,inherit)}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -430,23 +447,18 @@ button.linklike{background:none!important;border:0!important;color:var(--acc);pa
 </main></section>
 
 <section class="view" id="v-settings"><main class="wrap">
- <h1 class="h1">Ajustes</h1>
- <div class="card"><h2 style="margin-top:0">Minha conta</h2><dl class="kv" id="me-kv"></dl>
-  <div class="actions"><button class="s" id="pw-open">Trocar senha</button><button class="danger" id="logout">Sair</button></div>
-  <div class="sec">Segurança</div><p class="note" id="sess-n"></p><p class="note">Perdeu o celular ou entrou num aparelho de outra pessoa? Toque abaixo: o app sai de <b>todos</b> os aparelhos (inclusive este) e será preciso entrar de novo com a senha.</p><button class="s" id="logout-all">🚪 Sair de todos os aparelhos</button></div>
- <div id="owner-area" hidden>
-  <div class="card"><h2 style="margin-top:0">Equipe</h2><p class="note">Administrador: altera a tabela de preços (vidros e materiais), exclui registros, convida pessoas e baixa backup. Membro: vê a tabela, faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div>
+ <h1 class="h1">Ajustes</h1><p class="sub">Toque em uma seção para abrir.</p>
+ <details class="card set" id="set-conta"><summary><span class="set-ic" aria-hidden="true">👤</span><span class="set-tx"><b>Minha conta</b><small id="set-conta-s">Nome, e-mail e senha</small></span><span class="set-ch" aria-hidden="true">›</span></summary><div class="set-b"><dl class="kv" id="me-kv"></dl><div class="actions"><button class="s" id="pw-open">Trocar senha</button><button class="danger" id="logout">Sair</button></div></div></details>
+ <details class="card set" id="set-seg"><summary><span class="set-ic" aria-hidden="true">🔒</span><span class="set-tx"><b>Segurança</b><small>Aparelhos conectados<span class="own-only" hidden> e histórico de atividades</span></small></span><span class="set-ch" aria-hidden="true">›</span></summary><div class="set-b"><p class="note" id="sess-n"></p><p class="note">Perdeu o celular ou entrou num aparelho de outra pessoa? Toque abaixo: o app sai de <b>todos</b> os aparelhos (inclusive este) e será preciso entrar de novo com a senha.</p><button class="s" id="logout-all">🚪 Sair de todos os aparelhos</button><div class="own-only" id="aud-card" hidden><div class="sec">🕓 Histórico de atividades</div><p class="note">Quem criou, alterou, excluiu ou cobrou algo, e quem entrou no app. Só administradores veem.</p><label for="aud-user">Pessoa</label><select id="aud-user"><option value="">Todas</option></select>
+   <div id="aud-list" class="list" style="margin-top:10px"></div><p class="note" id="aud-count"></p><div class="actions"><button class="s" id="aud-more" hidden>Ver mais</button><button class="s" id="aud-less" hidden>Ver menos</button></div></div></div></details>
+ <details class="card set own-only" id="set-equipe" hidden><summary><span class="set-ic" aria-hidden="true">👥</span><span class="set-tx"><b>Equipe</b><small>Pessoas, papéis e convites</small></span><span class="set-ch" aria-hidden="true">›</span></summary><div class="set-b"><p class="note">Administrador: altera a tabela de preços, exclui registros, convida pessoas e faz a cópia de segurança. Membro: vê a tabela, faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div><div class="sec">Convidar alguém</div>
    <div class="g2"><div><label for="inv-role">Convidar como</label><select id="inv-role"><option value="member">Membro</option><option value="owner">Administrador</option></select></div><div><label for="inv-note">Para quem (opcional)</label><input id="inv-note" placeholder="Ex.: Lívia"></div></div>
    <button id="inv-new">Gerar convite</button>
-   <div id="inv-out" hidden><p class="note">Envie este link para a pessoa. Ele vale por 7 dias e só pode ser usado uma vez. Por segurança, ele aparece só agora.</p><div class="codebox" id="inv-link"></div><div class="actions"><button id="inv-copy">Copiar link</button><button class="s" id="inv-wa">Enviar pelo WhatsApp</button></div></div>
-  </div>
-  <div class="card" id="aud-card"><h2 style="margin-top:0">🕓 Histórico de atividades</h2><p class="note">Quem criou, alterou, excluiu ou cobrou algo, e quem entrou no app. Só administradores veem.</p>
-   <label for="aud-user">Pessoa</label><select id="aud-user"><option value="">Todas</option></select>
-   <div id="aud-list" class="list" style="margin-top:10px"></div><p class="note" id="aud-count"></p><div class="actions"><button class="s" id="aud-more" hidden>Ver mais</button><button class="s" id="aud-less" hidden>Ver menos</button></div></div>
-  <div class="card" id="wa-card"><h2 style="margin-top:0">WhatsApp</h2><div id="wa-cfg"><p class="empty">Carregando…</p></div></div>
-  <div class="card"><h2 style="margin-top:0">💾 Cópia de segurança</h2><p class="note">Baixa um arquivo com todos os clientes, orçamentos e preços. Guarde em local seguro: ele contém dados pessoais dos clientes (LGPD).</p><p class="note" id="bk-last"></p><div class="actions"><button id="backup">Baixar cópia completa</button><button class="s" id="backup-cli">Clientes em planilha</button></div><p class="note">Dica: faça uma cópia por mês e guarde no Google Drive ou no e-mail. A <b>cópia completa</b> guarda tudo (clientes, orçamentos, agenda, financeiro e preços). A <b>planilha</b> abre no Excel / Google Planilhas.</p></div>
- </div>
- <div class="card"><h2 style="margin-top:0">Este aparelho</h2><label for="theme-sel" style="margin-top:0">Aparência</label><select id="theme-sel"><option value="dark">Escuro</option><option value="light">Claro</option><option value="auto">Automático (igual ao celular/computador)</option></select><p class="note" id="dev-info" style="margin-top:10px"></p></div>
+   <div id="inv-out" hidden><p class="note">Envie este link para a pessoa. Ele vale por 7 dias e só pode ser usado uma vez. Por segurança, ele aparece só agora.</p><div class="codebox" id="inv-link"></div><div class="actions"><button id="inv-copy">Copiar link</button><button class="s" id="inv-wa">Enviar pelo WhatsApp</button></div></div></div></details>
+ <details class="card set own-only" id="set-dados" hidden><summary><span class="set-ic" aria-hidden="true">💾</span><span class="set-tx"><b>Cópia de segurança</b><small id="set-dados-s">Baixar todos os dados</small></span><span class="set-ch" aria-hidden="true">›</span></summary><div class="set-b"><p class="note">Baixa um arquivo com todos os clientes, orçamentos e preços. Guarde em local seguro: ele contém dados pessoais dos clientes (LGPD).</p><p class="note" id="bk-last"></p><div class="actions"><button id="backup">Baixar cópia completa</button><button class="s" id="backup-cli">Clientes em planilha</button></div><p class="note">Dica: faça uma cópia por mês e guarde no Google Drive ou no e-mail. A <b>cópia completa</b> guarda tudo (clientes, orçamentos, agenda, financeiro e preços). A <b>planilha</b> abre no Excel / Google Planilhas.</p></div></details>
+ <details class="card set own-only" id="set-wa" hidden><summary><span class="set-ic" aria-hidden="true">💬</span><span class="set-tx"><b>WhatsApp</b><small>Conexão com o WhatsApp Business</small></span><span class="set-ch" aria-hidden="true">›</span></summary><div class="set-b"><div id="wa-cfg"><p class="empty">Carregando…</p></div></div></details>
+ <details class="card set" id="set-apar"><summary><span class="set-ic" aria-hidden="true">📱</span><span class="set-tx"><b>Este aparelho</b><small>Aparência (claro/escuro) e sincronização</small></span><span class="set-ch" aria-hidden="true">›</span></summary><div class="set-b"><label for="theme-sel">Aparência</label><select id="theme-sel"><option value="dark">Escuro</option><option value="light">Claro</option><option value="auto">Automático (igual ao celular/computador)</option></select><p class="note" id="dev-info" style="margin-top:10px"></p></div></details>
+ 
 </main></section>
 
 </div></div>
@@ -1045,6 +1057,7 @@ function go(g){var a=g.split(":");
  if(a[0]==="newevent")return eventForm(null);
  if(a[0]==="newpay")return payForm(null);
  if(a[0]==="quotes"){QFILTER=a[1]||"todos";return show("quotes")}
+ if(a[0]==="settings"&&a[1]){show("settings");var sd=$("set-"+a[1]);if(sd&&!sd.hidden){sd.open=true;setTimeout(function(){sd.scrollIntoView({block:"start",behavior:"smooth"})},50)}return}
  show(a[0])}
 
 /* ---------- atualização das telas ---------- */
@@ -1251,7 +1264,8 @@ function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet
 /* ---------- ajustes ---------- */
 function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Administrador":"Membro")+"</dd>";
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
- $("owner-area").hidden=ME.role!=="owner";bkLast();sessCount();if(ME.role==="owner")audLoad(true);if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
+ document.querySelectorAll("#v-settings .own-only").forEach(function(el){el.hidden=ME.role!=="owner"});
+ $("set-conta-s").textContent=ME.name+" · "+(ME.role==="owner"?"Administrador":"Membro");bkLast();sessCount();if(ME.role==="owner")audLoad(true);if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
 function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){audUsers(L);$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
   return'<div class="row urow"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="s" data-uo="'+u.id+'" data-un="'+esc(u.name)+'">Desconectar aparelhos</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
@@ -1332,7 +1346,8 @@ function lateBanner(){if(typeof paymentsArr!=="function")return"";var L=payments
 /* ---------- cópia de segurança ---------- */
 function bkInfo(){var s=DB.settings.last_backup,v=s&&s.value;return v&&v.at?v:null}
 function bkDays(){var v=bkInfo();return v?Math.floor((Date.now()-v.at)/864e5):null}
-function bkLast(){var el=$("bk-last");if(!el)return;var v=bkInfo(),d=bkDays();
+function bkLast(){var el=$("bk-last");if(!el)return;var v=bkInfo(),d=bkDays(),ss=$("set-dados-s");
+ if(ss)ss.innerHTML=v?(d>=30?'<span class="warn-t">⚠️ Última cópia há '+d+" dias</span>":"Última cópia: "+esc(fD(v.at))+" ✅"):'<span class="warn-t">⚠️ Nenhuma cópia feita ainda</span>';
  el.innerHTML=v?"Última cópia: <b>"+esc(fDT(v.at))+"</b>"+(v.by?" por "+esc(v.by):"")+(d>=30?' · <span style="color:var(--warn)">já passou de 30 dias, faça uma nova</span>':" ✅"):'<span style="color:var(--warn)">Nenhuma cópia feita ainda.</span>'}
 function bkBanner(){if(!ME||ME.role!=="owner")return"";var d=bkDays();if(d!==null&&d<30)return"";
  return'<div class="banner"><b>💾 '+(d===null?"Faça a primeira cópia de segurança":"Faz "+d+" dias desde a última cópia de segurança")+"</b><br>Leva 2 segundos e protege os dados se algo der errado. Guarde o arquivo no Google Drive ou no e-mail."+'<div class="actions"><button data-bk="1">Baixar cópia agora</button></div></div>'}

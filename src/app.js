@@ -107,6 +107,7 @@ function go(g){var a=g.split(":");
  if(a[0]==="newevent")return eventForm(null);
  if(a[0]==="newpay")return payForm(null);
  if(a[0]==="quotes"){QFILTER=a[1]||"todos";return show("quotes")}
+ if(a[0]==="settings"&&a[1]){show("settings");var sd=$("set-"+a[1]);if(sd&&!sd.hidden){sd.open=true;setTimeout(function(){sd.scrollIntoView({block:"start",behavior:"smooth"})},50)}return}
  show(a[0])}
 
 /* ---------- atualização das telas ---------- */
@@ -313,7 +314,8 @@ function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet
 /* ---------- ajustes ---------- */
 function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Administrador":"Membro")+"</dd>";
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
- $("owner-area").hidden=ME.role!=="owner";bkLast();sessCount();if(ME.role==="owner")audLoad(true);if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
+ document.querySelectorAll("#v-settings .own-only").forEach(function(el){el.hidden=ME.role!=="owner"});
+ $("set-conta-s").textContent=ME.name+" · "+(ME.role==="owner"?"Administrador":"Membro");bkLast();sessCount();if(ME.role==="owner")audLoad(true);if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
 function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){audUsers(L);$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
   return'<div class="row urow"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="s" data-uo="'+u.id+'" data-un="'+esc(u.name)+'">Desconectar aparelhos</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
@@ -394,7 +396,8 @@ function lateBanner(){if(typeof paymentsArr!=="function")return"";var L=payments
 /* ---------- cópia de segurança ---------- */
 function bkInfo(){var s=DB.settings.last_backup,v=s&&s.value;return v&&v.at?v:null}
 function bkDays(){var v=bkInfo();return v?Math.floor((Date.now()-v.at)/864e5):null}
-function bkLast(){var el=$("bk-last");if(!el)return;var v=bkInfo(),d=bkDays();
+function bkLast(){var el=$("bk-last");if(!el)return;var v=bkInfo(),d=bkDays(),ss=$("set-dados-s");
+ if(ss)ss.innerHTML=v?(d>=30?'<span class="warn-t">⚠️ Última cópia há '+d+" dias</span>":"Última cópia: "+esc(fD(v.at))+" ✅"):'<span class="warn-t">⚠️ Nenhuma cópia feita ainda</span>';
  el.innerHTML=v?"Última cópia: <b>"+esc(fDT(v.at))+"</b>"+(v.by?" por "+esc(v.by):"")+(d>=30?' · <span style="color:var(--warn)">já passou de 30 dias, faça uma nova</span>':" ✅"):'<span style="color:var(--warn)">Nenhuma cópia feita ainda.</span>'}
 function bkBanner(){if(!ME||ME.role!=="owner")return"";var d=bkDays();if(d!==null&&d<30)return"";
  return'<div class="banner"><b>💾 '+(d===null?"Faça a primeira cópia de segurança":"Faz "+d+" dias desde a última cópia de segurança")+"</b><br>Leva 2 segundos e protege os dados se algo der errado. Guarde o arquivo no Google Drive ou no e-mail."+'<div class="actions"><button data-bk="1">Baixar cópia agora</button></div></div>'}

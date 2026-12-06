@@ -99,9 +99,7 @@ dialog .db{padding:4px 16px 18px}
 @media (min-width:960px){
  main.wrap{max-width:none;margin:0;padding:22px 32px 40px}
  .wide{max-width:none!important}
- #v-settings #wa-card{grid-column:1/-1}
- #v-settings main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:stretch}
- #v-settings main>.h1{grid-column:1/-1}
+ #v-settings main{max-width:760px}
  #owner-area:not([hidden]){display:contents}
  #cP,#cC{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:8px 18px;align-items:center}
  #cP label,#cC label,#cP input,#cC input{margin:0}
@@ -189,3 +187,22 @@ button.linklike{background:none!important;border:0!important;color:var(--acc);pa
 .charged{color:var(--ok,#3ecf8e)}
 .urow .actions{flex-wrap:wrap}
 .row.aud .t1{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* Ajustes em seções que abrem e fecham */
+details.set{padding:0;overflow:hidden}
+details.set>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;min-height:56px;-webkit-tap-highlight-color:transparent}
+details.set>summary::-webkit-details-marker{display:none}
+details.set>summary:hover{background:var(--hov)}
+details.set>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.set-ic{font-size:1.35rem;width:2rem;text-align:center;flex:none}
+.set-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.set-tx b{font-size:1rem}
+.set-tx small{color:var(--mute);font-size:.82rem;overflow-wrap:anywhere}
+.set-ch{flex:none;font-size:1.4rem;color:var(--mute);transition:transform .2s}
+details.set[open]>summary .set-ch{transform:rotate(90deg)}
+details.set[open]>summary{border-bottom:1px solid var(--line)}
+.set-b{padding:4px 16px 16px}
+.warn-t{color:var(--warn)}
+details.set>summary::after{content:none!important;display:none}
+details.set>summary .set-tx small{font-weight:400}
+details.set>summary{color:var(--ink,inherit)}

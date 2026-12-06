@@ -4,6 +4,8 @@ const SHOTS = process.env.SHOTS || "./test-shots";
 let fails = 0;
 function ok(c, m) { console.log((c ? "✅ " : "❌ ") + m); if (!c) fails++; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Ajustes agora tem seções que abrem e fecham: abre todas para os testes seguintes
+const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings details.set").forEach(d => { if (!d.hidden) d.open = true; }));
 
 (async () => {
   const b = await chromium.launch();
@@ -98,6 +100,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // convite
   await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
+  ok(await pa.evaluate(() => [...document.querySelectorAll("#v-settings details.set")].every(d => !d.open)) && !(await pa.isVisible("#inv-new")), "Ajustes abre organizado: só os títulos das seções");
+  if (process.env.SHOTS) await pa.screenshot({ path: process.env.SHOTS + "/m-settings.png", fullPage: true });
+  await pa.click("#set-equipe > summary");
+  ok(await pa.isVisible("#inv-new") && !(await pa.isVisible("#backup")), "Tocar em Equipe abre só a Equipe");
   await pa.click("#inv-new"); await pa.waitForSelector("#inv-out:not([hidden])");
   const link = (await pa.textContent("#inv-link")).trim();
   ok(/#convite=/.test(link), "Convite gerado");
@@ -176,7 +182,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok((await pa.evaluate(() => quotesArr().length)) === 2, "Cópia salva como orçamento novo");
 
   // convite como administrador (ex.: irmã / sócia)
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]'); await openSets(pa);
   await pa.selectOption("#inv-role", "owner"); await pa.click("#inv-new"); await sleep(800);
   const link2 = (await pa.textContent("#inv-link")).trim();
   const Cx = await b.newContext({ viewport: { width: 1280, height: 860 } });
@@ -187,11 +193,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pc.click('nav [data-v="pre"]');
   ok(!(await pc.isDisabled("#k_acr")), "Segundo administrador (por convite) pode editar preços");
   ok((await pc.request.get(BASE + "/api/users")).status() === 200, "Segundo administrador acessa a equipe");
-  await pc.click('nav [data-v="settings"]');
+  await pc.click('nav [data-v="settings"]'); await openSets(pc);
   ok((await pc.textContent("#me-kv")).includes("Administrador"), "Papel aparece como Administrador");
   await Cx.close();
   // login/logout
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]'); await openSets(pa);
   await pa.click("#logout"); await pa.waitForSelector("#f-login:not([hidden])");
   ok(true, "Saiu da conta");
   for (let i = 0; i < 2; i++) { await pa.fill("#l-email", "dono@teste.com"); await pa.fill("#l-pass", "errada123"); await pa.click("#f-login button[type=submit]"); await sleep(400); }
@@ -390,11 +396,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(await pa.evaluate(() => document.documentElement.dataset.theme === "light" && getComputedStyle(document.body).backgroundColor === "rgb(238, 246, 245)"), "Botão troca para o modo claro");
   await pa.reload(); await pa.waitForSelector("#app:not([hidden])");
   ok(await pa.evaluate(() => document.documentElement.dataset.theme === "light"), "Modo claro continua depois de recarregar");
-  await pa.evaluate(() => go("settings")); await pa.selectOption("#theme-sel", "dark");
+  await pa.evaluate(() => go("settings")); await openSets(pa); await pa.selectOption("#theme-sel", "dark");
   ok(await pa.evaluate(() => !document.documentElement.dataset.theme), "Ajustes › Aparência volta para o escuro");
 
   // ===== WhatsApp (webhook da Meta, coexistência) =====
-  await pa.evaluate(() => go("settings")); await pa.waitForSelector("#wa-create");
+  await pa.evaluate(() => go("settings")); await openSets(pa); await pa.waitForSelector("#wa-create");
   await pa.click("#wa-create"); await pa.waitForSelector("#wa-url");
   const hook = (await pa.textContent("#wa-url")).trim(), vtok = (await pa.textContent("#wa-vt")).trim();
   ok(/\/api\/wa\/hook\/[\w-]{20,}$/.test(hook), "Administrador gera o endereço do webhook");
@@ -424,7 +430,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pa.evaluate(() => syncNow()); await sleep(500);
   ok(await pa.evaluate(() => clientsArr().some(c => c.name === "Carla Souza" && c.phone_digits === "75999990000")), "Cliente criada sozinha pelo WhatsApp (sem cadastrar um por um)");
   // App Secret: assinatura obrigatória
-  await pa.evaluate(() => go("settings")); await pa.waitForSelector("#wa-sec"); await sleep(1200);
+  await pa.evaluate(() => go("settings")); await openSets(pa); await pa.waitForSelector("#wa-sec"); await sleep(1200);
   const SECRET = "0123456789abcdef0123456789abcdef";
   await pa.fill("#wa-sec", SECRET); await pa.click("#wa-ss"); await pa.waitForFunction(() => /🔒/.test(document.querySelector("#wa-cfg").textContent));
   const echo = JSON.stringify(env("smb_message_echoes", { message_echoes: [{ from: "557588159008", to: "5575999990000", id: "wamid.E1", timestamp: String(T0), type: "text", text: { body: "Oi Carla! Fica R$ 850, posso agendar a medição?" } }] }));
@@ -516,7 +522,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ===== Cópia de segurança =====
   await pa.evaluate(() => go("home")); await sleep(300);
   ok(/primeira cópia de segurança/.test(await pa.textContent("#banners")), "Início lembra a dona de fazer a primeira cópia");
-  await pa.evaluate(() => go("settings")); await sleep(300);
+  await pa.evaluate(() => go("settings")); await openSets(pa); await sleep(300);
   ok(/Nenhuma cópia/.test(await pa.textContent("#bk-last")), "Ajustes mostra que ainda não há cópia");
   const [bkd] = await Promise.all([pa.waitForEvent("download"), pa.click("#backup")]);
   const bkj = JSON.parse(require("fs").readFileSync(await bkd.path(), "utf8"));
@@ -525,13 +531,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(/Última cópia: .* ✅/.test(await pa.textContent("#bk-last")), "Ajustes mostra a data da última cópia: " + (await pa.textContent("#bk-last")));
   await pa.evaluate(() => go("home")); await sleep(300);
   ok(!/cópia de segurança/.test(await pa.textContent("#banners")), "Depois da cópia, o lembrete some");
-  await pa.evaluate(() => go("settings")); await sleep(200);
+  await pa.evaluate(() => go("settings")); await openSets(pa); await sleep(200);
   const [bkc] = await Promise.all([pa.waitForEvent("download"), pa.click("#backup-cli")]);
   const bkcsv = require("fs").readFileSync(await bkc.path(), "utf8");
   ok(bkcsv.startsWith("\ufeffNome;Telefone;WhatsApp") && bkcsv.includes("Maria Souza"), "Clientes em planilha (CSV)");
   // ===== Histórico de atividades =====
   await pa.request.post(BASE + "/api/login", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { email: "dono@teste.com", password: "senha-errada-123" } }).catch(() => {});
-  await pa.evaluate(() => go("settings")); await pa.evaluate(() => { AUD.t = 0; audLoad(true); }); await sleep(1200);
+  await pa.evaluate(() => go("settings")); await openSets(pa); await pa.evaluate(() => { AUD.t = 0; audLoad(true); }); await sleep(1200);
   const aud = await pa.evaluate(() => AUD.rows.map(x => x.action + " " + x.summary).join("\n"));
   ok(await pa.$$eval("#aud-list .row", r => r.length) === 5 && await pa.isVisible("#aud-more") && await pa.isHidden("#aud-less"), "Histórico começa compacto: 5 itens e o botão \"Ver mais\"");
   await pa.click("#aud-more"); await sleep(300);
@@ -542,6 +548,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(/situação: a receber → pago|alterou/.test(aud), "Histórico mostra o que mudou (ex.: situação a receber → pago)");
   const audM = await pb.request.get(BASE + "/api/audit");
   ok(audM.status() === 403, "Membro não vê o histórico (" + audM.status() + ")");
+  await pb.evaluate(() => go("settings")); await sleep(300);
+  ok(await pb.isHidden("#set-equipe") && await pb.isHidden("#set-dados") && await pb.isHidden("#set-wa") && await pb.isVisible("#set-seg") && await pb.isVisible("#set-conta"), "Membro vê só as seções dele (Minha conta, Segurança, Este aparelho)");
+  await pa.evaluate(() => { document.querySelectorAll("#v-settings details.set").forEach(d => d.open = false); go("settings:dados"); }); await sleep(300);
+  ok(await pa.isVisible("#backup") && !(await pa.isVisible("#inv-new")), "Atalho abre direto a seção certa (Cópia de segurança)");
+  ok(/Última cópia: .* ✅/.test(await pa.textContent("#set-dados-s")), "O título da seção já mostra a última cópia: " + await pa.textContent("#set-dados-s"));
+  await openSets(pa);
   if (process.env.SHOTS) { await (await pa.$("#aud-card")).scrollIntoViewIfNeeded(); await pa.screenshot({ path: process.env.SHOTS + "/d-audit.png" }); }
   // cliente no topo do orçamento
   await pa.evaluate(() => go("calc"));
@@ -575,14 +587,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ===== Sair de todos os aparelhos =====
   const E = await b.newContext({ viewport: { width: 390, height: 844 } }), pe = await E.newPage(); pe.on("dialog", d => d.accept());
   await pe.goto(BASE); await pe.fill("#l-email", "terceira@teste.com"); await pe.fill("#l-pass", "senha-tres-3"); await pe.click("#f-login button[type=submit]"); await pe.waitForSelector("#app:not([hidden])");
-  await pe.evaluate(() => go("settings")); await pe.waitForFunction(() => /conectada em 2 aparelhos/.test(document.querySelector("#sess-n").textContent), null, { timeout: 8000 }).catch(() => {});
+  await pe.evaluate(() => go("settings")); await openSets(pe); await pe.waitForFunction(() => /conectada em 2 aparelhos/.test(document.querySelector("#sess-n").textContent), null, { timeout: 8000 }).catch(() => {});
   ok(/conectada em 2 aparelhos/.test(await pe.textContent("#sess-n")), "Ajustes mostra em quantos aparelhos a conta está: " + await pe.textContent("#sess-n"));
   await pe.click("#logout-all"); await pe.waitForSelector("#f-login:not([hidden])", { timeout: 10000 });
   const meD = await pd.evaluate(() => fetch("/api/me").then(r => r.status));
   ok(meD === 401, "Sair de todos: este aparelho volta ao login e o outro aparelho também perde o acesso (" + meD + ")");
   // administradora desconecta outra pessoa
   await pe.fill("#l-email", "terceira@teste.com"); await pe.fill("#l-pass", "senha-tres-3"); await pe.click("#f-login button[type=submit]"); await pe.waitForSelector("#app:not([hidden])");
-  await pa.evaluate(() => { go("settings"); $("users")._loaded = 0; renderSettings(); }); await pa.waitForSelector('#users [data-un="Terceira Pessoa"]');
+  await pa.evaluate(() => { go("settings"); $("users")._loaded = 0; renderSettings(); }); await openSets(pa); await pa.waitForSelector('#users [data-un="Terceira Pessoa"]');
   await pa.click('#users [data-un="Terceira Pessoa"]'); await sleep(800);
   const meE = await pe.evaluate(() => fetch("/api/me").then(r => r.status));
   ok(meE === 401, "Administradora desconecta os aparelhos de outra pessoa (" + meE + ")");
