@@ -232,8 +232,9 @@ function cleanPayment(b) {
   let paid_date = isoDate(b.paid_date, "Data do pagamento", false);
   if (status === "pago" && !paid_date) throw new HttpError(400, "Informe a data do pagamento");
   if (status !== "pago") paid_date = null;
+  const last_charge = isoDate(b.last_charge, "Data da última cobrança", false);
   return {
-    kind, status, method, split: split || null, amount, installment, due_date, paid_date,
+    kind, status, method, split: split || null, last_charge, amount, installment, due_date, paid_date,
     quote_id: b.quote_id ? uuid(b.quote_id) : null,
     client_id: b.client_id ? uuid(b.client_id) : null,
     client_name: str(b.client_name, 200, false, "cliente"),

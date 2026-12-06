@@ -28,7 +28,13 @@ function finTotals(month){var t=todayISO(),m=month||t.slice(0,7),rec=0,pend=0,la
  return{rec:R2c(rec),pend:R2c(pend),late:R2c(late),nlate:nl,free:R2c(free)}}
 
 function pRow(p){var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],d=st==="pago"?p.paid_date:p.due_date;
- return'<div class="row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><span class="ev-time">'+esc(fISO(d).slice(0,5))+'</span><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),q?"Orçamento "+quoteNo(q):"",payMethodTxt(p),st==="pago"?"pago em "+fISO(p.paid_date):"vence "+fISO(p.due_date)].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div style="text-align:right"><div class="val">'+brl(p.amount)+'</div><span class="badge b-'+st+'">'+PS[st]+"</span></div></div>"}
+ return'<div class="row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><span class="ev-time">'+esc(fISO(d).slice(0,5))+'</span><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),q?"Orçamento "+quoteNo(q):"",payMethodTxt(p),st==="pago"?"pago em "+fISO(p.paid_date):"vence "+fISO(p.due_date)].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+(st==="atrasado"||st==="pendente"?chargeInfo(p):"")+'</div>'+(canCharge(p)?'<button class="s charge" data-charge="'+esc(p.id)+'" aria-label="Cobrar '+esc(p.client_name||"")+' no WhatsApp">📲 Cobrar</button>':"")+'</div><div style="text-align:right"><div class="val">'+brl(p.amount)+'</div><span class="badge b-'+st+'">'+PS[st]+"</span></div></div>"}
+/* cobrança em um toque: atrasadas ou vencendo em até 3 dias, com telefone */
+function canCharge(p){if(p.status!=="pendente"||!p.phone||dig(p.phone).length<10)return false;return p.due_date<=addDays(todayISO(),3)}
+function chargeInfo(p){if(!p.last_charge)return p.status==="pendente"&&!p.phone?' · <span class="t2">sem telefone para cobrar</span>':"";var d=Math.round((Date.parse(todayISO())-Date.parse(p.last_charge))/864e5);
+ return' · <span class="charged">cobrado '+(d<=0?"hoje":d===1?"ontem":"há "+d+" dias")+(p.updated_by&&DB.users[p.updated_by]?" por "+esc(String(DB.users[p.updated_by]).split(" ")[0]):"")+"</span>"}
+function chargeNow(id){var p=DB.payments[id];if(!p)return;window.open(waLink(p.phone,chargeText(p)),"_blank");
+ if(p.last_charge!==todayISO()){var o=payPayload(p);o.last_charge=todayISO();queue("payments",id,o)}toast("Mensagem de cobrança aberta no WhatsApp.")}
 function oRow(x){var q=x.q,f=x.f;
  return'<div class="row" data-fq="'+esc(q.id)+'"><div class="main"><div class="t1">'+esc(quoteNo(q)+" · "+(q.client_name||"Sem nome"))+'</div><div class="t2">Recebido '+brl(f.paid)+" de "+brl(f.total)+(f.late?' · <span style="color:var(--err)">atrasado '+brl(f.late)+"</span>":"")+(f.free>0.009?" · sem parcela definida: "+brl(f.free):"")+'</div></div><div style="text-align:right"><div class="val">'+brl(f.rest)+'</div><span class="t2">falta</span></div></div>'}
 
@@ -49,7 +55,7 @@ function renderFin(){if(!$("v-fin"))return;var t=todayISO(),mi=$("f-month");if(!
  $("f-list").innerHTML=banners()+h}
 function monthName(m){var d=new Date(m+"-15T12:00:00Z");return d.toLocaleDateString("pt-BR",{timeZone:"UTC",month:"long",year:"numeric"})}
 
-function payPayload(p){var o={};["kind","status","method","split","amount","installment","due_date","paid_date","quote_id","client_id","client_name","phone","notes"].forEach(function(k){o[k]=p[k]===undefined||p[k]===null?(k==="quote_id"||k==="client_id"||k==="paid_date"?null:k==="amount"?0:""):p[k]});return o}
+function payPayload(p){var o={};["kind","status","method","split","last_charge","amount","installment","due_date","paid_date","quote_id","client_id","client_name","phone","notes"].forEach(function(k){o[k]=p[k]===undefined||p[k]===null?(k==="quote_id"||k==="client_id"||k==="paid_date"?null:k==="amount"?0:""):p[k]});return o}
 function payFromQuote(q){var c=q.client_id&&DB.clients[q.client_id];return{quote_id:q.id,client_id:q.client_id||null,client_name:q.client_name||(c&&c.name)||"",phone:q.phone||(c&&(c.whatsapp||c.phone))||""}}
 function parseMoney(v){v=String(v||"").trim().replace(/[R$\s]/g,"");if(v.indexOf(",")>-1)v=v.replace(/\./g,"").replace(",",".");var n=parseFloat(v);return isFinite(n)?R2c(n):NaN}
 function mfmt(n){return(+n||0).toFixed(2).replace(".",",")}
@@ -156,19 +162,19 @@ function finQuoteDlg(qid){var q=DB.quotes[qid];if(!q)return;var f=quoteFin(q),L=
    b.querySelector("#fq-list").onclick=function(e){var r=e.target.closest("[data-pay]");if(r)payDlg(r.dataset.pay)}})}
 
 function chargeText(p){var nm=(p.client_name||"").split(" ")[0],late=p.due_date<todayISO(),q=p.quote_id&&DB.quotes[p.quote_id];
- return"Olá"+(nm?", "+nm:"")+"! Aqui é da Oásis Vidros. "+(late?"Passando para lembrar que a ":"Passando para lembrar da ")+payTitle(p).toLowerCase()+(q&&q.number?" do pedido #"+q.number:"")+", no valor de "+brl(p.amount)+(late?", venceu em "+fISO(p.due_date)+".":", com vencimento "+(p.due_date===todayISO()?"hoje":"em "+fISO(p.due_date))+".")+(p.method==="pix"?" Pode ser pelo PIX.":"")+" Qualquer dúvida, estamos à disposição. Obrigado!"}
+ return"Olá"+(nm?", "+nm:"")+"! Aqui é da Oásis Vidros. "+(late?"Passando para lembrar que a ":"Passando para lembrar da ")+payTitle(p).toLowerCase().replace(/(\d+)\/(\d+)/,"$1 de $2")+(q&&q.number?" do pedido nº "+q.number:"")+", no valor de "+brl(p.amount)+(late?", venceu em "+fISO(p.due_date)+".":", com vencimento "+(p.due_date===todayISO()?"hoje":"em "+fISO(p.due_date))+".")+(p.method==="pix"?" Pode ser pelo PIX.":"")+" Qualquer dúvida, estamos à disposição. Obrigado!"}
 function setPayStatus(id,st){var p=DB.payments[id];if(!p)return;var o=payPayload(p);o.status=st;o.paid_date=st==="pago"?(p.paid_date||todayISO()):null;queue("payments",id,o);toast(st==="pago"?"Marcado como pago.":"Situação: "+PS[st])}
 
 function payDlg(id){var p=DB.payments[id];if(!p)return;var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],own=ME.role==="owner";
  dlg(payTitle(p)+" · "+brl(p.amount),'<dl class="kv" style="margin-top:10px"><dt>Situação</dt><dd><span class="badge b-'+st+'">'+PS[st]+"</span></dd>"+
   [["Cliente",p.client_name],["Telefone",p.phone],["Forma",payMethodTxt(p,1)],["Vencimento",fISO(p.due_date)],["Recebido em",p.status==="pago"?fISO(p.paid_date):""],["Recibo nº",p.number&&p.status==="pago"?String(p.number).padStart(4,"0"):""],["Observações",p.notes],["Lançado por",p.created_by&&DB.users[p.created_by]]].filter(function(x){return x[1]}).map(function(x){return"<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>"}).join("")+
   (q?'<dt>Pedido</dt><dd><button class="link" id="pd-q">'+esc(quoteNo(q))+" · "+brl(q.total||0)+"</button></dd>":"")+"</dl>"+
-  '<div class="actions">'+(p.status==="pendente"?'<button id="pd-paid">Marcar como pago hoje</button>':"")+(p.status==="pago"?'<button id="pd-rec">Recibo (PDF)</button>':"")+(p.status==="pago"?'<button class="s" id="pd-share">Enviar recibo no WhatsApp</button>':"")+(p.status==="pendente"&&p.phone?'<button class="s" id="pd-wa">Cobrar no WhatsApp</button>':"")+'<button class="s" id="pd-edit">Editar</button>'+(p.status!=="cancelado"?'<button class="s" id="pd-cancel">Cancelar lançamento</button>':"")+(own?'<button class="danger" id="pd-del">Excluir</button>':"")+"</div>"+
+  '<div class="actions">'+(p.status==="pendente"?'<button id="pd-paid">Marcar como pago hoje</button>':"")+(p.status==="pago"?'<button id="pd-rec">Recibo (PDF)</button>':"")+(p.status==="pago"?'<button class="s" id="pd-share">Enviar recibo no WhatsApp</button>':"")+(p.status==="pendente"&&p.phone?'<button class="s" id="pd-wa">Cobrar no WhatsApp'+(p.last_charge?" de novo":"")+"</button>":"")+'<button class="s" id="pd-edit">Editar</button>'+(p.status!=="cancelado"?'<button class="s" id="pd-cancel">Cancelar lançamento</button>':"")+(own?'<button class="danger" id="pd-del">Excluir</button>':"")+"</div>"+
   (p.status==="pago"&&!p.number?'<p class="note">O número do recibo aparece quando o lançamento for enviado (precisa de internet).</p>':""),
   function(b){var on=function(k,fn){var el=b.querySelector("#pd-"+k);if(el)el.onclick=fn};
    on("paid",function(){setPayStatus(id,"pago");payDlg(id)});
    on("rec",function(){reciboPdf(id)});
-   on("wa",function(){window.open(waLink(p.phone,chargeText(p)),"_blank")});
+   on("wa",function(){chargeNow(id);payDlg(id)});
    on("share",function(){shareRecibo(id)});
    on("edit",function(){payForm(id)});
    on("cancel",function(){if(confirm("Cancelar este lançamento? Ele deixa de contar no financeiro.")){setPayStatus(id,"cancelado");closeDlg()}});
@@ -285,6 +291,7 @@ function relDlg(){var t=todayISO().slice(0,7);
   mi.oninput=pv;pv();b.querySelector("#rl-pdf").onclick=function(){relatorioPdf(mi.value||t)};b.querySelector("#rl-csv").onclick=function(){relatorioCsv(mi.value||t)}})}
 
 /* eventos da tela */
-document.addEventListener("click",function(e){var t=e.target.closest("[data-ff],[data-pay],[data-fq]");if(!t)return;var d=t.dataset;
- if(d.ff){FFILTER=d.ff;renderFin()}else if(d.pay&&!t.closest("#dlg"))payDlg(d.pay);else if(d.fq)finQuoteDlg(d.fq)});
+document.addEventListener("click",function(e){var c=e.target.closest("[data-charge]");if(c){e.stopPropagation();chargeNow(c.dataset.charge);return}
+ var t=e.target.closest("[data-ff],[data-pay],[data-fq]");if(!t)return;var d=t.dataset;
+ if(d.ff){FFILTER=d.ff;if(t.hasAttribute("data-gofin")&&VIEW!=="fin")show("fin");else renderFin()}else if(d.pay&&!t.closest("#dlg"))payDlg(d.pay);else if(d.fq)finQuoteDlg(d.fq)});
 $("f-search").addEventListener("input",renderFin);$("f-rel").addEventListener("click",relDlg);$("f-month").addEventListener("change",renderFin);

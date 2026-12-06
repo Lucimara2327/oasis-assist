@@ -494,6 +494,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pa.evaluate(() => closeDlg());
   const badSplit = await pa.evaluate(async () => (await fetch("/api/payments/" + crypto.randomUUID(), { method: "PUT", headers: { "content-type": "application/json", "x-oasis": "1" }, body: JSON.stringify({ base_version: 0, kind: "pagamento", status: "pago", method: "pix", split: "pix:10.00;dinheiro:5.00", amount: 20, due_date: "2026-12-01", paid_date: "2026-12-01", client_name: "X" }) })).status);
   ok(badSplit === 400, "Servidor recusa formas cuja soma não bate (" + badSplit + ")");
+  // ===== Cobrança em um toque =====
+  await pa.evaluate(() => go("newpay")); await pa.waitForSelector("#pf-amt");
+  await pa.fill("#pf-cli", "Cliente Atrasado"); await pa.fill("#pf-amt", "300"); await pa.selectOption("#pf-st", "pendente");
+  await pa.evaluate(() => { const d = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10); document.querySelector("#pf-due").value = d; });
+  await pa.click("#pf button[type=submit]"); await sleep(300);
+  await pa.evaluate(() => { const p = paymentsArr().filter(p => p.client_name === "Cliente Atrasado")[0]; const o = payPayload(p); o.phone = "(75) 98888-2222"; queue("payments", p.id, o); });
+  await pa.evaluate(() => syncNow()); await sleep(1200);
+  await pa.evaluate(() => go("home")); await sleep(300);
+  ok(/parcelas? atrasadas?/.test(await pa.textContent("#banners")) && await pa.isVisible('#banners [data-gofin]'), "Início avisa as parcelas atrasadas com atalho para cobrar");
+  await pa.click('#banners [data-gofin]'); await sleep(300);
+  ok(await pa.evaluate(() => VIEW === "fin" && FFILTER === "atr"), "O atalho abre o Financeiro já em Atrasados");
+  const chId = await pa.evaluate(() => paymentsArr().filter(p => p.client_name === "Cliente Atrasado")[0].id);
+  await pa.evaluate(() => { window._wo = window.open; window._opened = []; window.open = (u) => { window._opened.push(u); return null; }; });
+  await pa.click('#f-list [data-charge="' + chId + '"]');
+  const chUrl = decodeURIComponent(await pa.evaluate(() => window._opened[0] || ""));
+  await pa.evaluate(() => { window.open = window._wo; });
+  ok(/wa\.me\/5575988882222/.test(chUrl) && /venceu em/.test(chUrl) && !(await pa.isVisible("#dlg[open]")), "Botão Cobrar abre o WhatsApp do cliente com a mensagem (sem abrir o diálogo)");
+  await pa.evaluate(() => syncNow()); await sleep(1200);
+  ok(await pa.evaluate((id) => DB.payments[id].last_charge === todayISO() && !DB.payments[id]._p, chId) && /cobrado hoje/.test(await pa.textContent("#f-list")), "Fica registrado \"cobrado hoje\" (para a equipe não cobrar duas vezes)");
   // cliente no topo do orçamento
   await pa.evaluate(() => go("calc"));
   ok(await pa.isVisible("#cli-card #cli") && await pa.isVisible("#cli-card #fone"), "Cliente e telefone aparecem no topo do orçamento");

@@ -184,3 +184,6 @@ button.linklike{background:none!important;border:0!important;color:var(--acc);pa
 .f2>div{min-width:0}
 .f2 input,.f2 select{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
 .steps{margin:8px 0 0;padding-left:1.3em;line-height:1.55}.steps li{margin:4px 0}
+/* cobrar em um toque */
+.row .charge{margin:6px 0 0!important;padding:6px 12px!important;width:auto!important;min-height:0;font-size:.85rem;border-radius:999px}
+.charged{color:var(--ok,#3ecf8e)}

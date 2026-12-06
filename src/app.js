@@ -129,7 +129,7 @@ function approvedAt(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x)
 function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false}).format(new Date());
  $("hi").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", Equipe Oásis!";
  $("today").textContent=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"});
- $("banners").innerHTML=banners();
+ $("banners").innerHTML=banners()+lateBanner();
  var Q=quotesArr(),mo=ym(Date.now()),ap=Q.filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===mo}),env=Q.filter(function(q){return q.status==="enviado"}),rs=Q.filter(function(q){return q.status==="rascunho"});
  var sold=ap.reduce(function(s,q){return s+(q.total||0)},0);
  $("kpis").innerHTML='<button class="kpi" data-go="quotes:enviado"><b>'+env.length+"</b><span>Aguardando aprovação</span></button>"+
@@ -384,3 +384,8 @@ function delClientDlg(id){var c=DB.clients[id];if(!c)return;
   b.querySelector("#dc-only").onclick=function(){queue("clients",id,null,true);closeDlg();toast("Cadastro excluído. Os pagamentos continuam no Financeiro.")};
   b.querySelector("#dc-all").onclick=function(){if(!confirm("Apagar "+c.name+", "+Q.length+" orçamento(s) e "+P.length+" pagamento(s)? Os valores saem do Financeiro e dos relatórios."))return;
    P.forEach(function(p){queue("payments",p.id,null,true)});Q.forEach(function(q){queue("quotes",q.id,null,true)});queue("clients",id,null,true);closeDlg();toast("Cliente, orçamentos e pagamentos apagados.")}})}
+
+/* aviso no início: parcelas atrasadas, com atalho para cobrar */
+function lateBanner(){if(typeof paymentsArr!=="function")return"";var L=paymentsArr().filter(function(p){return payState(p)==="atrasado"});if(!L.length)return"";
+ var t=L.reduce(function(a,p){return a+p.amount},0),nc=L.filter(function(p){return p.last_charge!==todayISO()&&canCharge(p)}).length;
+ return'<div class="banner warn"><b>⚠️ '+L.length+(L.length===1?" parcela atrasada":" parcelas atrasadas")+" · "+brl(t)+"</b>"+(nc?"<br>"+nc+(nc===1?" ainda não foi cobrada hoje.":" ainda não foram cobradas hoje."):"<br>Todas já foram cobradas hoje. 👍")+'<div class="actions"><button data-ff="atr" data-gofin="1">Ver e cobrar</button></div></div>'}
