@@ -163,13 +163,13 @@ function payDlg(id){var p=DB.payments[id];if(!p)return;var st=payState(p),q=p.qu
  dlg(payTitle(p)+" · "+brl(p.amount),'<dl class="kv" style="margin-top:10px"><dt>Situação</dt><dd><span class="badge b-'+st+'">'+PS[st]+"</span></dd>"+
   [["Cliente",p.client_name],["Telefone",p.phone],["Forma",payMethodTxt(p,1)],["Vencimento",fISO(p.due_date)],["Recebido em",p.status==="pago"?fISO(p.paid_date):""],["Recibo nº",p.number&&p.status==="pago"?String(p.number).padStart(4,"0"):""],["Observações",p.notes],["Lançado por",p.created_by&&DB.users[p.created_by]]].filter(function(x){return x[1]}).map(function(x){return"<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>"}).join("")+
   (q?'<dt>Pedido</dt><dd><button class="link" id="pd-q">'+esc(quoteNo(q))+" · "+brl(q.total||0)+"</button></dd>":"")+"</dl>"+
-  '<div class="actions">'+(p.status==="pendente"?'<button id="pd-paid">Marcar como pago hoje</button>':"")+(p.status==="pago"?'<button id="pd-rec">Recibo (PDF)</button>':"")+(p.status==="pago"&&p.phone?'<button class="s" id="pd-thx">Enviar no WhatsApp</button>':"")+(p.status==="pendente"&&p.phone?'<button class="s" id="pd-wa">Cobrar no WhatsApp</button>':"")+'<button class="s" id="pd-edit">Editar</button>'+(p.status!=="cancelado"?'<button class="s" id="pd-cancel">Cancelar lançamento</button>':"")+(own?'<button class="danger" id="pd-del">Excluir</button>':"")+"</div>"+
+  '<div class="actions">'+(p.status==="pendente"?'<button id="pd-paid">Marcar como pago hoje</button>':"")+(p.status==="pago"?'<button id="pd-rec">Recibo (PDF)</button>':"")+(p.status==="pago"?'<button class="s" id="pd-share">Enviar recibo no WhatsApp</button>':"")+(p.status==="pendente"&&p.phone?'<button class="s" id="pd-wa">Cobrar no WhatsApp</button>':"")+'<button class="s" id="pd-edit">Editar</button>'+(p.status!=="cancelado"?'<button class="s" id="pd-cancel">Cancelar lançamento</button>':"")+(own?'<button class="danger" id="pd-del">Excluir</button>':"")+"</div>"+
   (p.status==="pago"&&!p.number?'<p class="note">O número do recibo aparece quando o lançamento for enviado (precisa de internet).</p>':""),
   function(b){var on=function(k,fn){var el=b.querySelector("#pd-"+k);if(el)el.onclick=fn};
    on("paid",function(){setPayStatus(id,"pago");payDlg(id)});
    on("rec",function(){reciboPdf(id)});
    on("wa",function(){window.open(waLink(p.phone,chargeText(p)),"_blank")});
-   on("thx",function(){var nm=(p.client_name||"").split(" ")[0];window.open(waLink(p.phone,"Olá"+(nm?", "+nm:"")+"! Aqui é da Oásis Vidros. Confirmamos o recebimento de "+brl(p.amount)+" ("+payTitle(p).toLowerCase()+(q&&q.number?" do pedido #"+q.number:"")+") em "+fISO(p.paid_date)+". Obrigado pela confiança!"+(q?(function(){var f=quoteFin(q);return f.rest>0.009?" Saldo restante: "+brl(f.rest)+".":" Pedido quitado. ✅"})():"")),"_blank")});
+   on("share",function(){shareRecibo(id)});
    on("edit",function(){payForm(id)});
    on("cancel",function(){if(confirm("Cancelar este lançamento? Ele deixa de contar no financeiro.")){setPayStatus(id,"cancelado");closeDlg()}});
    on("del",function(){if(confirm("Excluir este lançamento? (Fica guardado no backup.)")){queue("payments",id,null,true);closeDlg();toast("Lançamento excluído.")}});
@@ -208,7 +208,7 @@ function payRef(p,q,full){var inst=p.installment?String(p.installment).replace(/
  return r}
 function fileSafe(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")}
 
-function reciboPdf(id){var p=DB.payments[id];if(!p||p.status!=="pago")return;var q=p.quote_id&&DB.quotes[p.quote_id],f=q?quoteFin(q):null;
+function reciboPdf(id,ret){var p=DB.payments[id];if(!p||p.status!=="pago")return;var q=p.quote_id&&DB.quotes[p.quote_id],f=q?quoteFin(q):null;
  try{var o=fDoc(),d=o.d,no=p.number?String(p.number).padStart(4,"0"):"";
   o.foot="Recibo"+(no?" nº "+no:"")+" — Oásis Vidros — CNPJ "+EMP.cnpj;
   o.head();
@@ -224,8 +224,22 @@ function reciboPdf(id){var p=DB.payments[id];if(!p||p.status!=="pago")return;var
   o.y+=6;d.text(dataLonga(p.paid_date)+".",o.M,o.y,10,0,o.IK);
   o.y+=70;d.ln(o.M+130,o.y,o.M+o.W-130,o.y,"#8a8a8a",0.7);d.text("Oásis Vidros - CNPJ "+EMP.cnpj,o.M+o.W/2,o.y+12,8,1,o.IK,"c");
   o.bottom();
-  savePdf(d.finish(),"Recibo"+(no?"-"+no:"")+"-"+(fileSafe(p.client_name)||"cliente")+"-"+fISO(p.paid_date).replace(/\//g,"-")+".pdf");toast("Recibo baixado.")}
+  var by=d.finish(),fn="Recibo"+(no?"-"+no:"")+"-"+(fileSafe(p.client_name)||"cliente")+"-"+fISO(p.paid_date).replace(/\//g,"-")+".pdf";
+  if(ret)return{bytes:by,name:fn};savePdf(by,fn);toast("Recibo baixado.")}
  catch(e){toast("Não foi possível gerar o recibo: "+e.message,1)}}
+/* mensagem que acompanha o recibo */
+function thxText(p){var q=p.quote_id&&DB.quotes[p.quote_id],nm=(p.client_name||"").split(" ")[0];
+ return"Olá"+(nm?", "+nm:"")+"! Aqui é da Oásis Vidros. Confirmamos o recebimento de "+brl(p.amount)+" ("+payTitle(p).toLowerCase().replace(/(\d+)\/(\d+)/,"$1 de $2")+(q&&q.number?" do pedido nº "+q.number:"")+") em "+fISO(p.paid_date)+"."+(q?(function(){var f=quoteFin(q);return f.rest>0.009?" Saldo restante: "+brl(f.rest)+".":" Pedido quitado. ✅"})():"")+" Segue o recibo. Obrigado pela confiança!"}
+/* enviar o recibo: no celular abre "Compartilhar" com o PDF (escolha o WhatsApp);
+   no computador baixa o PDF e abre a conversa para anexar */
+function shareRecibo(id){var p=DB.payments[id];if(!p)return;var r=reciboPdf(id,true);if(!r)return;var txt=thxText(p);
+ var file=null;try{file=new File([r.bytes],r.name,{type:"application/pdf"})}catch(e){}
+ if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+  navigator.share({files:[file],text:txt,title:"Recibo Oásis Vidros"}).then(function(){toast("Recibo enviado.")}).catch(function(e){if(e&&e.name!=="AbortError")shareFallback(p,r,txt)});return}
+ shareFallback(p,r,txt)}
+function shareFallback(p,r,txt){savePdf(r.bytes,r.name);
+ dlg("Enviar recibo no WhatsApp",'<p>O recibo <b>'+esc(r.name)+'</b> foi baixado.</p><ol class="steps"><li>Toque em <b>Abrir conversa</b> (a mensagem já vai escrita).</li><li>No WhatsApp, toque no clipe 📎 e escolha o arquivo do recibo (fica em <b>Downloads</b>).</li><li>Envie. 🙂</li></ol><div class="actions"><a class="btnlike" id="sf-open" target="_blank" rel="noopener" href="'+esc(waLink(p.phone||"",txt))+'">Abrir conversa'+(p.phone?"":" (escolher contato)")+'</a><button class="s" id="sf-back">Voltar</button></div>',
+ function(b){b.querySelector("#sf-back").onclick=function(){payDlg(p.id)}})}
 
 /* ===== Relatório do mês ===== */
 function monthData(m){var P=paymentsArr(),t=todayISO(),rec=P.filter(function(p){return p.status==="pago"&&(p.paid_date||"").slice(0,7)===m}).sort(function(a,b){return a.paid_date<b.paid_date?-1:1}),

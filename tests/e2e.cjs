@@ -482,6 +482,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const mrf = require("fs").readFileSync(await mrd.path()).toString("latin1");
   ok(/R\$.1\.000,00 em dinheiro e R\$.600,00 no Pix/.test(mrf), "Recibo: \"R$ 1.000,00 em dinheiro e R$ 600,00 no Pix\"");
   if (process.env.SHOTS) require("fs").copyFileSync(await mrd.path(), process.env.SHOTS + "/recibo-misto.pdf");
+  // enviar recibo no WhatsApp: computador (baixa + abre conversa) e celular (Compartilhar com o PDF)
+  const [shd] = await Promise.all([pa.waitForEvent("download"), pa.click("#pd-share")]);
+  await pa.waitForSelector("#sf-open");
+  const sfh = await pa.getAttribute("#sf-open", "href");
+  ok(/^Recibo-\d{4}-Cliente-Misto/.test(shd.suggestedFilename()) && /^https:\/\/wa\.me\//.test(sfh) && decodeURIComponent(sfh).includes("Segue o recibo"), "Computador: baixa o recibo e abre a conversa com a mensagem pronta");
+  await pa.click("#sf-back"); await pa.waitForSelector("#pd-share");
+  const shr = await pa.evaluate(async () => { let got = null; navigator.canShare = (d) => !!(d && d.files); navigator.share = (d) => { got = { n: d.files[0].name, t: d.files[0].type, s: d.files[0].size, tx: d.text }; return Promise.resolve(); };
+    document.querySelector("#pd-share").click(); await new Promise(r => setTimeout(r, 300)); return got; });
+  ok(shr && /^Recibo-.*\.pdf$/.test(shr.n) && shr.t === "application/pdf" && shr.s > 1000 && /1\.600,00/.test(shr.tx), "Celular: abre o Compartilhar com o PDF do recibo e a mensagem " + JSON.stringify(shr && { n: shr.n, s: shr.s }));
   await pa.evaluate(() => closeDlg());
   const badSplit = await pa.evaluate(async () => (await fetch("/api/payments/" + crypto.randomUUID(), { method: "PUT", headers: { "content-type": "application/json", "x-oasis": "1" }, body: JSON.stringify({ base_version: 0, kind: "pagamento", status: "pago", method: "pix", split: "pix:10.00;dinheiro:5.00", amount: 20, due_date: "2026-12-01", paid_date: "2026-12-01", client_name: "X" }) })).status);
   ok(badSplit === 400, "Servidor recusa formas cuja soma não bate (" + badSplit + ")");
