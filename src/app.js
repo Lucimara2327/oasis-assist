@@ -236,7 +236,7 @@ function clientDlg(id){var c=DB.clients[id];if(!c)return;var Q=quotesArr().filte
   function(b){var w=b.querySelector("#cd-wa");if(w)w.onclick=function(){window.open(waLink(c.whatsapp||c.phone,"Olá, "+c.name.split(" ")[0]+"! Aqui é da Oásis Vidros."),"_blank")};
    var mp=b.querySelector("#cd-map");if(mp)mp.onclick=function(){window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(addr),"_blank")};
    b.querySelector("#cd-new").onclick=function(){closeDlg();newQuote(c)};b.querySelector("#cd-ag").onclick=function(){eventForm(null,evFromClient(c))};b.querySelector("#cd-edit").onclick=function(){clientForm(id)};
-   var x=b.querySelector("#cd-del");if(x)x.onclick=function(){if(confirm("Excluir "+c.name+"? Os orçamentos dele continuam salvos.")){queue("clients",id,null,true);closeDlg();toast("Cliente excluído.")}};
+   var x=b.querySelector("#cd-del");if(x)x.onclick=function(){delClientDlg(id)};
    b.querySelector("#cd-q").onclick=function(e){var r=e.target.closest("[data-q]");if(r)quoteDlg(r.dataset.q)}})}
 
 
@@ -369,3 +369,18 @@ authSubmit($("f-setup"),"/api/setup",{code:"s-code",name:"s-name",email:"s-email
 authSubmit($("f-reg"),"/api/register",{invite:"r-code",name:"r-name",email:"r-email",password:"r-pass"},"r-err");
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("/sw.js").catch(function(){});
 boot();
+
+/* Excluir cliente: o dinheiro recebido é histórico do caixa, então por padrão os pagamentos ficam.
+   Só apaga junto se a pessoa escolher (ex.: cliente de teste ou cadastrado por engano). */
+function delClientDlg(id){var c=DB.clients[id];if(!c)return;
+ var Q=quotesArr().filter(function(q){return q.client_id===id}),qi={};Q.forEach(function(q){qi[q.id]=1});
+ var P=paymentsArr().filter(function(p){return p.client_id===id||(p.quote_id&&qi[p.quote_id])}),pg=P.filter(function(p){return p.status==="pago"}).reduce(function(a,p){return a+p.amount},0);
+ if(!Q.length&&!P.length){if(confirm("Excluir "+c.name+"?")){queue("clients",id,null,true);closeDlg();toast("Cliente excluído.")}return}
+ dlg("Excluir "+c.name,'<p>Este cliente tem <b>'+Q.length+" orçamento"+(Q.length===1?"":"s")+"</b> e <b>"+P.length+" pagamento"+(P.length===1?"":"s")+"</b>"+(pg?" (já recebido: <b>"+brl(pg)+"</b>)":"")+'.</p>'+
+  '<p class="note">Excluir o cliente apaga só o <b>cadastro</b> (nome, telefone, endereço). O dinheiro que entrou continua no Financeiro e no relatório do mês, porque ele realmente entrou no caixa.</p>'+
+  '<p class="note">Só apague tudo se foi um <b>teste</b> ou um cadastro feito por engano.</p>'+
+  '<div class="actions"><button id="dc-only">Excluir só o cadastro</button><button class="danger" id="dc-all">Apagar tudo (teste/engano)</button><button class="s" id="dc-no">Cancelar</button></div>',
+ function(b){b.querySelector("#dc-no").onclick=closeDlg;
+  b.querySelector("#dc-only").onclick=function(){queue("clients",id,null,true);closeDlg();toast("Cadastro excluído. Os pagamentos continuam no Financeiro.")};
+  b.querySelector("#dc-all").onclick=function(){if(!confirm("Apagar "+c.name+", "+Q.length+" orçamento(s) e "+P.length+" pagamento(s)? Os valores saem do Financeiro e dos relatórios."))return;
+   P.forEach(function(p){queue("payments",p.id,null,true)});Q.forEach(function(q){queue("quotes",q.id,null,true)});queue("clients",id,null,true);closeDlg();toast("Cliente, orçamentos e pagamentos apagados.")}})}

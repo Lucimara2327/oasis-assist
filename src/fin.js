@@ -152,50 +152,101 @@ function payDlg(id){var p=DB.payments[id];if(!p)return;var st=payState(p),q=p.qu
    on("q",function(){finQuoteDlg(q.id)})})}
 
 /* recibo de um pagamento (PDF A5, com logo) */
+/* ===== PDFs no mesmo estilo do orçamento/pedido formal (faixa verde, caixa de contato, logo, tabelas com borda) ===== */
+function fDoc(){var d=Doc(595,842,false),o={d:d,M:46,W:503,y:0,IK:"#1a1a1a",SL:"#3a3a4a",foot:"",pg:1};
+ o.top=function(){d.fill(10,18,558,4,"#57bb8a",null,0);o.y=48};
+ o.bottom=function(){d.ln(69,796,525,796,"#8a8a8a",0.7);if(o.foot)d.text(o.foot,297,808,6.5,1,o.IK,"c");d.text("Oásis",525,810,12,1,"#9a9a9a","r")};
+ o.ens=function(h){if(o.y+h>770){o.bottom();d.page();o.pg++;o.top()}};
+ o.head=function(){o.top();d.fill(o.M,o.y,210,84,null,o.IK,1);
+  ["CNPJ: "+EMP.cnpj,"Instagram: "+EMP.ig,"Telefone: "+EMP.tel].forEach(function(t,i){d.text(t,o.M+9,o.y+27+i*18,11,1,o.IK)});
+  if(jb())d.img(o.M+o.W-112,o.y-4,112,112);o.y+=132};
+ /* caixa com "Rótulo: valor" em linhas (o valor quebra linha se for longo) */
+ o.kv=function(rows){var L=rows.map(function(r){var lw=tw(r[0],10,1)+5;return{r:r,lw:lw,v:wrap(String(r[1]),o.W-18-lw,10,0)}}),h=L.reduce(function(a,x){return a+x.v.length*14+6},0)+18;
+  o.ens(h);d.fill(o.M,o.y,o.W,h,null,o.IK,1);var yy=o.y+22;
+  L.forEach(function(x){d.text(x.r[0],o.M+10,yy,10,1,o.IK);x.v.forEach(function(s,k){d.text(s,o.M+10+x.lw,yy+k*14,10,0,o.IK)});yy+=x.v.length*14+6});o.y+=h};
+ /* caixas de totais lado a lado (como TOTAL / DESCONTO / TOTAL À VISTA) */
+ o.boxes=function(B,hl){var bw=o.W/B.length,x=o.M,h=46;o.ens(h);
+  B.forEach(function(b,i){d.fill(x,o.y,bw,h,null,o.IK,1);d.text(b[0],x+6,o.y+14,7.5,1,o.IK);d.text(b[1],x+6,o.y+33,10.5,1,b[2]||o.IK);x+=bw});o.y+=h};
+ /* tabela com borda; w = larguras, a = alinhamentos */
+ o.row=function(w,c,a,op){op=op||{};var sz=op.sz||8.5,L=c.map(function(t,i){return wrap(String(t==null?"":t),w[i]-10,sz,op.b)}),n=Math.max.apply(null,L.map(function(z){return z.length})),h=Math.max(op.h||24,n*(sz+3)+12),x=o.M;
+  o.ens(h);if(op.fill)d.fill(o.M,o.y,o.W,h,op.fill,null,0);
+  c.forEach(function(t,i){d.fill(x,o.y,w[i],h,null,o.IK,0.8);L[i].forEach(function(s,k){d.text(s,a[i]==="r"?x+w[i]-5:a[i]==="c"?x+w[i]/2:x+5,o.y+h/2-((L[i].length-1)*(sz+3))/2+sz*0.35+k*(sz+3),sz,op.b,op.col||o.IK,a[i])});x+=w[i]});o.y+=h};
+ o.title=function(t,right){o.ens(30);d.text(t,o.M,o.y,21,1,o.SL);if(right)d.text(right,o.M+o.W,o.y,10,0,o.SL,"r");o.y+=14};
+ o.sec=function(t){o.y+=22;o.ens(40);d.text(t,o.M,o.y,11,1,o.SL);o.y+=8};
+ return o}
+function dataLonga(iso){return iso?new Date(iso+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"}):""}
+function payRef(p,q,full){var inst=p.installment?String(p.installment).replace(/^(\d+)\s*\/\s*(\d+)$/,"$1 de $2"):"",
+  r=(p.kind==="parcela"?"Parcela"+(inst?" "+inst:""):p.kind==="entrada"?"Entrada":"Pagamento");
+ if(q){r+=" do pedido"+(q.number?" nº "+q.number:"");
+  if(full){var its=[];try{its=(q.data&&q.data.items||[]).map(function(it){return String(desc(it)||"").split(" — ")[0].split(",")[0].trim()}).filter(Boolean)}catch(e){}
+   if(its.length)r+=" — "+its.slice(0,3).join(", ")+(its.length>3?" e mais "+(its.length-3):"");
+   if(q.data&&q.data.fields&&q.data.fields.sloc)r+=" ("+q.data.fields.sloc+")"}}
+ return r}
+function fileSafe(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")}
+
 function reciboPdf(id){var p=DB.payments[id];if(!p||p.status!=="pago")return;var q=p.quote_id&&DB.quotes[p.quote_id],f=q?quoteFin(q):null;
- try{var W=420,TE="#0a4b49",TD="#04292c",GO="#b8913a",TX="#1f2d2d",MU="#6b7b7a",LI="#e9f1f0",OK="#1e8e5a",no=p.number?String(p.number).padStart(4,"0"):"";
-  /* texto "referente a": entrada/parcela são femininos, pagamento é masculino */
-  var inst=p.installment?String(p.installment).replace(/^(\d+)\s*\/\s*(\d+)$/,"$1 de $2"):"",
-   ref=p.kind==="parcela"?"à parcela"+(inst?" "+inst:""):p.kind==="entrada"?"à entrada":"ao pagamento",its=[];
-  if(q){try{its=(q.data&&q.data.items||[]).map(function(it){return String(desc(it)||"").split(" — ")[0].split(",")[0].trim()}).filter(Boolean)}catch(e){its=[]}
-   ref+=" do pedido"+(q.number?" nº\u00a0"+q.number:"");
-   if(its.length)ref+=" — "+its.slice(0,2).join(its.length>2?", ":" e ")+(its.length>2?" e mais "+(its.length-2)+(its.length-2===1?" item":" itens"):"");
-   if(q.data&&q.data.fields&&q.data.fields.sloc)ref+=" ("+q.data.fields.sloc+")"}
-  if(p.notes)ref+=". Obs.: "+p.notes;
-  var body=wrap("Recebemos"+(p.client_name?" de "+p.client_name:"")+" a importância de "+brl(p.amount)+" ("+extenso(p.amount)+"), referente "+ref+(/[.!?]$/.test(ref)?"":"."),372,10.5,0);
-  var rows=[["Forma de pagamento",p.method?PM[p.method]:""],["Data do pagamento",fISO(p.paid_date)],["Referente a",payTitle(p).replace(/(\d+)\/(\d+)/,"$1 de $2")],["Pedido",q?(q.number?"nº "+q.number:"sem número"):""],
-   ["Total do pedido",f?brl(f.total):""],["Total já recebido",f?brl(f.paid):""],["Saldo restante",f?(f.rest>0.009?brl(f.rest):"Quitado"):""]].filter(function(x){return x[1]});
-  var yb=196+body.length*15+16,yt=yb+22+rows.length*21,ys=Math.max(yt+40,440),H=Math.max(595,ys+122);
-  var d=Doc(W,H,false);
-  /* topo */
-  d.fill(0,0,W,8,TE,null,0);d.fill(0,8,W,2,GO,null,0);
-  if(jb())d.img(24,22,62,62);var tx=jb()?96:24;
-  d.text("OÁSIS VIDROS",tx,46,17,1,TD);d.text("CNPJ "+EMP.cnpj,tx,61,8.5,0,MU);d.text(EMP.tel+"  ·  "+EMP.ig,tx,73,8.5,0,MU);
-  d.text("RECIBO",396,48,24,1,TE,"r");if(no)d.text("Nº "+no,396,64,11,1,GO,"r");
-  d.ln(24,98,396,98,"#d9e3e2",0.8);
-  /* valor */
-  d.fill(24,112,372,60,LI,null,0,10);d.fill(24,112,5,60,TE,null,0);
-  d.text("VALOR RECEBIDO",42,132,8.5,1,MU);d.text(brl(p.amount),42,158,22,1,TD);
-  d.fill(318,127,64,28,null,OK,1.5,6);d.text("PAGO",350,146,13,1,OK,"c");
-  /* texto */
-  var y=196;body.forEach(function(t){d.text(t,24,y,10.5,0,TX);y+=15});
-  /* detalhes */
-  y=yb;d.text("DETALHES DO PAGAMENTO",24,y,8.5,1,GO);y+=10;
-  rows.forEach(function(x,i){if(i%2===0)d.fill(24,y,372,21,"#f4f8f7",null,0,4);
-   var last=x[0]==="Saldo restante",col=last?(x[1]==="Quitado"?OK:"#b26a00"):TX;
-   d.text(x[0],34,y+14,9.5,0,MU);d.text(x[1],386,y+14,9.5,1,col,"r");y+=21});
-  /* data e assinatura */
-  var dl=p.paid_date?new Date(p.paid_date+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"}):"";
-  if(dl)d.text(dl+".",396,ys,10,0,TX,"r");
-  d.ln(120,ys+50,300,ys+50,"#8a9796",0.8);d.text("Oásis Vidros",210,ys+64,10,1,TD,"c");d.text("CNPJ "+EMP.cnpj,210,ys+76,8,0,MU,"c");
-  /* rodapé */
-  d.fill(0,H-34,W,2,GO,null,0);d.fill(0,H-32,W,32,TE,null,0);
-  d.text("WhatsApp "+EMP.tel+"   ·   Instagram "+EMP.ig,W/2,H-13,9,1,"#ffffff","c");
-  var cl=(p.client_name||"cliente").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  savePdf(d.finish(),"Recibo"+(no?"-"+no:"")+"-"+cl+"-"+fISO(p.paid_date).replace(/\//g,"-")+".pdf");toast("Recibo baixado.")}
+ try{var o=fDoc(),d=o.d,no=p.number?String(p.number).padStart(4,"0"):"";
+  o.foot="Recibo"+(no?" nº "+no:"")+" — Oásis Vidros — CNPJ "+EMP.cnpj;
+  o.head();
+  /* dados do cliente (como no orçamento), só o que existe */
+  var cf=[["Cliente:",p.client_name],["Telefone:",p.phone?(typeof waFmt==="function"?waFmt(p.phone):p.phone):""]].filter(function(x){return x[1]});
+  if(cf.length){o.kv(cf);o.y+=34}else o.y+=8;
+  d.text("RECIBO",o.M,o.y,21,1,o.SL);if(no)d.text("Nº "+no,o.M+tw("RECIBO",21,1)+10,o.y,10,1,"#57bb8a");
+  d.text(brl(p.amount),o.M+o.W,o.y,15,1,o.IK,"r");o.y+=14;
+  var txt=payRef(p,q,true);if(p.notes)txt+=". Obs.: "+p.notes;
+  o.kv([["Recebemos de:",p.client_name||"—"],["A quantia de:",brl(p.amount)+" ("+extenso(p.amount)+")"],["Forma de pagamento:",p.method?PM[p.method]:"—"],["Referente a:",txt],["Data:",fISO(p.paid_date)]]);
+  if(f){o.y+=26;o.boxes([["TOTAL DO PEDIDO",brl(f.total)],["TOTAL JÁ RECEBIDO",brl(f.paid)],[f.rest>0.009?"SALDO RESTANTE":"SITUAÇÃO",f.rest>0.009?brl(f.rest):"QUITADO",f.rest>0.009?"#b26a00":"#1e8e5a"]])}
+  o.y+=30;wrap("Para clareza, firmamos o presente recibo, dando plena quitação do valor acima recebido.",o.W,10,0).forEach(function(s){d.text(s,o.M,o.y,10,0,o.IK);o.y+=14});
+  o.y+=6;d.text(dataLonga(p.paid_date)+".",o.M,o.y,10,0,o.IK);
+  o.y+=70;d.ln(o.M+130,o.y,o.M+o.W-130,o.y,"#8a8a8a",0.7);d.text("Oásis Vidros - CNPJ "+EMP.cnpj,o.M+o.W/2,o.y+12,8,1,o.IK,"c");
+  o.bottom();
+  savePdf(d.finish(),"Recibo"+(no?"-"+no:"")+"-"+(fileSafe(p.client_name)||"cliente")+"-"+fISO(p.paid_date).replace(/\//g,"-")+".pdf");toast("Recibo baixado.")}
  catch(e){toast("Não foi possível gerar o recibo: "+e.message,1)}}
+
+/* ===== Relatório do mês ===== */
+function monthData(m){var P=paymentsArr(),t=todayISO(),rec=P.filter(function(p){return p.status==="pago"&&(p.paid_date||"").slice(0,7)===m}).sort(function(a,b){return a.paid_date<b.paid_date?-1:1}),
+  pend=P.filter(function(p){return p.status==="pendente"&&(p.due_date||"").slice(0,7)<=m}).sort(function(a,b){return a.due_date<b.due_date?-1:1}),
+  apr=quotesArr().filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===m}).sort(function(a,b){return(a.number||0)-(b.number||0)}),by={};
+ rec.forEach(function(p){var k=p.method?PM[p.method]:"Não informado";by[k]=by[k]||{n:0,v:0};by[k].n++;by[k].v+=p.amount});
+ var sum=function(L,f){return R2c(L.reduce(function(a,x){return a+(f?f(x):x.amount)},0))};
+ return{rec:rec,pend:pend,apr:apr,by:by,tRec:sum(rec),tPend:sum(pend),tLate:sum(pend.filter(function(p){return p.due_date<t})),tApr:sum(apr,function(q){return q.total||0}),late:function(p){return p.due_date<t}}}
+function relatorioPdf(m){try{var D=monthData(m),o=fDoc(),d=o.d,mn=monthName(m),cl=function(p){return p.client_name||"—"};
+  o.foot="Relatório de "+mn+" — gerado em "+new Date().toLocaleDateString("pt-BR",{timeZone:TZ})+(ME&&ME.name?" por "+ME.name:"");
+  o.head();o.title("RELATÓRIO MENSAL",mn.charAt(0).toUpperCase()+mn.slice(1));o.y+=6;
+  o.boxes([["RECEBIDO NO MÊS",brl(D.tRec),"#1e8e5a"],["VENDIDO (APROVADOS)",brl(D.tApr)],["A RECEBER NO MÊS",brl(D.tPend)],["EM ATRASO",brl(D.tLate),D.tLate?"#c0392b":null]]);
+  var w=[62,150,161,60,70];
+  o.sec("Recebimentos do mês ("+D.rec.length+")");
+  if(D.rec.length){o.row(w,["DATA","CLIENTE","REFERENTE A","FORMA","VALOR"],["l","l","l","l","r"],{b:1,col:o.SL});
+   D.rec.forEach(function(p){var q=p.quote_id&&DB.quotes[p.quote_id];o.row(w,[fISO(p.paid_date),cl(p),payRef(p,q)+(p.number?" · recibo nº "+String(p.number).padStart(4,"0"):""),p.method?PM[p.method]:"—",brl(p.amount)],["l","l","l","l","r"])});
+   o.row([433,70],["TOTAL RECEBIDO",brl(D.tRec)],["l","r"],{b:1,fill:"#eef7f1"})}
+  else{o.y+=14;d.text("Nenhum recebimento registrado neste mês.",o.M,o.y,9.5,0,"#555555");o.y+=6}
+  var K=Object.keys(D.by);if(K.length){o.sec("Por forma de pagamento");o.row([313,60,130],["FORMA","QTD","VALOR"],["l","c","r"],{b:1,col:o.SL});
+   K.sort(function(a,b){return D.by[b].v-D.by[a].v}).forEach(function(k){o.row([313,60,130],[k,D.by[k].n,brl(D.by[k].v)],["l","c","r"])})}
+  o.sec("Pedidos aprovados no mês ("+D.apr.length+")");
+  if(D.apr.length){var w3=[50,200,93,80,80];o.row(w3,["Nº","CLIENTE","APROVADO EM","VALOR","FALTA RECEBER"],["l","l","l","r","r"],{b:1,col:o.SL});
+   D.apr.forEach(function(q){var f=quoteFin(q);o.row(w3,[q.number?"#"+q.number:"—",q.client_name||"—",fD(approvedAt(q)),brl(q.total||0),f.rest>0.009?brl(f.rest):"Quitado"],["l","l","l","r","r"])})}
+  else{o.y+=14;d.text("Nenhum pedido aprovado neste mês.",o.M,o.y,9.5,0,"#555555");o.y+=6}
+  o.sec("A receber até o fim do mês ("+D.pend.length+")");
+  if(D.pend.length){var w4=[62,150,161,60,70];o.row(w4,["VENCE EM","CLIENTE","REFERENTE A","SITUAÇÃO","VALOR"],["l","l","l","l","r"],{b:1,col:o.SL});
+   D.pend.forEach(function(p){var q=p.quote_id&&DB.quotes[p.quote_id];o.row(w4,[fISO(p.due_date),cl(p),payRef(p,q),D.late(p)?"Atrasado":"A receber",brl(p.amount)],["l","l","l","l","r"],{col:D.late(p)?"#c0392b":null})});
+   o.row([433,70],["TOTAL A RECEBER",brl(D.tPend)],["l","r"],{b:1})}
+  else{o.y+=14;d.text("Nada pendente.",o.M,o.y,9.5,0,"#555555");o.y+=6}
+  o.bottom();savePdf(d.finish(),"Relatorio-"+m+".pdf");toast("Relatório baixado.")}
+ catch(e){toast("Não foi possível gerar o relatório: "+e.message,1)}}
+function relatorioCsv(m){var D=monthData(m),c=function(v){v=String(v==null?"":v);return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},n=function(v){return String(R2c(v).toFixed(2)).replace(".",",")},
+  L=[["Tipo","Data","Cliente","Telefone","Referente a","Forma","Situação","Valor (R$)"]];
+ D.rec.forEach(function(p){L.push(["Recebido",fISO(p.paid_date),p.client_name,p.phone,payRef(p,p.quote_id&&DB.quotes[p.quote_id]),p.method?PM[p.method]:"","Pago",n(p.amount)])});
+ D.pend.forEach(function(p){L.push(["A receber",fISO(p.due_date),p.client_name,p.phone,payRef(p,p.quote_id&&DB.quotes[p.quote_id]),p.method?PM[p.method]:"",D.late(p)?"Atrasado":"A receber",n(p.amount)])});
+ D.apr.forEach(function(q){L.push(["Pedido aprovado",fD(approvedAt(q)),q.client_name,q.phone,q.number?"Pedido nº "+q.number:"Pedido","","Aprovado",n(q.total||0)])});
+ /* proteção contra fórmulas maliciosas ao abrir no Excel (=, +, -, @) */
+ var s="﻿"+L.map(function(r){return r.map(function(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v)&&!/^-?\d+(,\d+)?$/.test(v))v="'"+v;return c(v)}).join(";")}).join("\r\n");
+ var u=URL.createObjectURL(new Blob([s],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download="Relatorio-"+m+".csv";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},4000);toast("Planilha baixada.")}
+function relDlg(){var t=todayISO().slice(0,7);
+ dlg("Relatório do mês",'<p class="note">Resumo do mês: o que entrou, os pedidos aprovados e o que falta receber. Baixe em PDF para guardar ou enviar, ou em planilha para abrir no Excel / Google Planilhas.</p><label>Mês<input id="rl-m" type="month" value="'+t+'" max="'+t+'"></label><div id="rl-prev" class="note" style="margin-top:8px"></div><div class="actions"><button id="rl-pdf">Baixar PDF</button><button class="s" id="rl-csv">Baixar planilha</button></div>',
+ function(b){var mi=b.querySelector("#rl-m"),pv=function(){var m=mi.value||t,D=monthData(m);b.querySelector("#rl-prev").innerHTML="<b>"+esc(monthName(m))+"</b>: recebido "+brl(D.tRec)+" ("+D.rec.length+") · aprovados "+brl(D.tApr)+" ("+D.apr.length+") · a receber "+brl(D.tPend)};
+  mi.oninput=pv;pv();b.querySelector("#rl-pdf").onclick=function(){relatorioPdf(mi.value||t)};b.querySelector("#rl-csv").onclick=function(){relatorioCsv(mi.value||t)}})}
 
 /* eventos da tela */
 document.addEventListener("click",function(e){var t=e.target.closest("[data-ff],[data-pay],[data-fq]");if(!t)return;var d=t.dataset;
  if(d.ff){FFILTER=d.ff;renderFin()}else if(d.pay&&!t.closest("#dlg"))payDlg(d.pay);else if(d.fq)finQuoteDlg(d.fq)});
-$("f-search").addEventListener("input",renderFin);$("f-month").addEventListener("change",renderFin);
+$("f-search").addEventListener("input",renderFin);$("f-rel").addEventListener("click",relDlg);$("f-month").addEventListener("change",renderFin);

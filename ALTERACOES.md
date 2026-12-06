@@ -24,7 +24,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 
 | Telefone de contato (75) 9 8854-8387 | **+55 75 8815-9008** (nos PDFs e no app) |
 | PDFs sem logo | Logo da Oásis nos PDFs |
-| Recibo do pagamento simples, com texto genérico ("referente a parcela") | Recibo redesenhado nas cores da marca, com selo PAGO, texto correto ("à parcela 2 de 3 do pedido nº 5 — Box de banheiro"), tabela de detalhes e rodapé de contato |
+| Recibo do pagamento simples, com texto genérico ("referente a parcela") | Recibo no mesmo estilo dos PDFs de orçamento e pedido, com texto correto ("Parcela 2 de 3 do pedido nº 5 — Box de banheiro"), caixas de total/já recebido/saldo e declaração de quitação |
+| Sem relatório mensal | **Relatório do mês** em PDF e planilha, no Financeiro |
+| Excluir cliente não dizia o que acontecia com os pagamentos | Pergunta: excluir só o cadastro (pagamentos ficam) ou apagar tudo (teste/engano) |
 | PDF só de orçamento | Escolha do tipo: **Orçamento**, **Pedido concluído** ou **Recibo** (com valor por extenso) |
 | PDF formal mostrava todos os campos, mesmo vazios | Só aparecem os campos preenchidos (também as caixas de frete, outros e desconto) |
 | PDF simples tinha linhas vazias na tabela e quadro de pagamento sem marcação | Só aparece o que foi preenchido |
