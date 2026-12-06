@@ -64,3 +64,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Depois de conectado, mensagens de outros números (por exemplo, o número de teste da Meta) são ignoradas.
 - Só esta página carrega o SDK da Meta; o resto do sistema continua sem scripts de fora.
 - Botões para pedir o histórico de novo e para desconectar o número. Tudo fica no histórico de atividades.
+
+## Responder o cliente pelo Oásis Assist (06/12/2026)
+- Na conversa do WhatsApp, caixa "Responder pelo Oásis Assist" com botão Enviar. A mensagem sai pela API do WhatsApp (Cloud API) e fica registrada na conversa.
+- Só dentro da janela de 24 horas depois da última mensagem do cliente (regra do WhatsApp). Fora dela, aparece um aviso e continua valendo o botão "Responder no WhatsApp".
+- Ajustes → WhatsApp → "Ligar com uma chave de acesso (avançado)": Phone Number ID, ID da conta (WABA) e chave de acesso (token de usuário do sistema). Serve para usar antes da coexistência ser liberada, por exemplo com o número de teste da Meta. A chave fica só no servidor.
+- Cada envio aparece no histórico de atividades (sem o texto da mensagem).

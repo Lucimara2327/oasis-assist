@@ -458,14 +458,16 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
 
   // ===== Coexistência: botão "Conectar WhatsApp da loja" (Meta simulada em GRAPH_BASE) =====
   const GL = []; const http = require("http");
-  const gsrv = http.createServer((q, s) => { const u = new URL(q.url, "http://x"); GL.push({ m: q.method, p: u.pathname, q: Object.fromEntries(u.searchParams), auth: q.headers.authorization || "" });
+  const gsrv = http.createServer((q, s) => { let bd = ""; q.on("data", c => bd += c); q.on("end", () => gHandle(q, s, bd)); });
+  const gHandle = (q, s, bd) => { const u = new URL(q.url, "http://x"); GL.push({ m: q.method, p: u.pathname, q: Object.fromEntries(u.searchParams), auth: q.headers.authorization || "", body: bd });
     const J = (o, st) => { s.writeHead(st || 200, { "content-type": "application/json" }); s.end(JSON.stringify(o)); };
     if (u.pathname.endsWith("/oauth/access_token")) return u.searchParams.get("code") === "codigo-bom-123" ? J({ access_token: "EAAteste" + "x".repeat(50), token_type: "bearer" }) : J({ error: { message: "Invalid verification code format." } }, 400);
     if (u.pathname.endsWith("/debug_token")) return J({ data: { granular_scopes: [{ scope: "whatsapp_business_management", target_ids: ["111222333444"] }] } });
     if (u.pathname.endsWith("/111222333444/phone_numbers")) return J({ data: [{ id: "999888777666" }] });
     if (u.pathname.endsWith("/999888777666")) return J({ display_phone_number: "+55 75 8815-9008", verified_name: "Oásis Vidros", id: "999888777666" });
     if (u.pathname.endsWith("/subscribed_apps") || u.pathname.endsWith("/smb_app_data")) return J({ success: true });
-    J({ error: { message: "rota desconhecida" } }, 404); });
+    if (u.pathname.endsWith("/999888777666/messages")) return J({ messaging_product: "whatsapp", messages: [{ id: "wamid.OUT1" }] });
+    J({ error: { message: "rota desconhecida" } }, 404); };
   await new Promise(r => gsrv.listen(8790, "127.0.0.1", r));
   await pa.evaluate(() => go("settings")); await openSets(pa); await pa.waitForSelector("#wa-es-save"); await sleep(800);
   ok(!(await pa.$("#wa-go")), "Botão de conectar só aparece depois de salvar os IDs");
@@ -510,6 +512,37 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok(!(await pa.evaluate(() => api("/api/wa/config"))).es.phone_id, "Desconectar o número limpa a conexão");
   const esAud = await pa.evaluate(() => api("/api/audit").then(r => (Array.isArray(r) ? r : r.rows || []).map(x => x.action).join("|")));
   ok(/conectou/.test(esAud) && /desconectou/.test(esAud), "Conectar e desconectar aparecem no histórico de atividades");
+  // ===== Responder pelo sistema (conexão pela chave de acesso) =====
+  ok(!(await pa.evaluate(() => api("/api/wa/threads"))).can_send, "Sem número ligado, não aparece a opção de enviar pelo sistema");
+  await pa.evaluate(() => { document.querySelector("#wa-man").open = true; });
+  await pa.fill("#wa-mpid", "999888777666"); await pa.fill("#wa-mwaba", "111222333444"); await pa.fill("#wa-mtok", "chave errada!"); await pa.click("#wa-mgo"); await sleep(700);
+  ok(!(await pa.evaluate(() => api("/api/wa/config"))).es.phone_id, "Chave com formato errado é recusada");
+  await pa.evaluate(() => { document.querySelector("#wa-man").open = true; });
+  await pa.fill("#wa-mtok", "EAAmanual" + "y".repeat(60)); await pa.click("#wa-mgo"); await pa.waitForSelector("#wa-unlink");
+  const cfgM = await pa.evaluate(() => api("/api/wa/config"));
+  ok(cfgM.es.phone_id === "999888777666" && cfgM.es.mode === "manual" && !JSON.stringify(cfgM).includes("EAAmanual"), "Número ligado pela chave de acesso (a chave não volta para o navegador)");
+  ok(!(await pa.$("#wa-sync")), "Ligado pela chave: não oferece pedir histórico (só na coexistência)");
+  await pa.evaluate(() => { WA.loaded = 0; return waLoad(true); }); await pa.evaluate(() => go("wa")); await pa.click('[data-waf="all"]');
+  await pa.click('#wa-list [data-wa="5575912345678"]'); await pa.waitForSelector("#wa-text");
+  await pa.fill("#wa-text", "Olá! Recebemos sua mensagem 😊"); await pa.click("#wa-sendb");
+  await pa.waitForFunction(() => /Recebemos sua mensagem/.test((document.querySelector("#wa-chat .wa-b.out:last-child") || {}).textContent || ""));
+  const sent = GL.find(x => x.m === "POST" && x.p.endsWith("/999888777666/messages"));
+  const sb = sent && JSON.parse(sent.body);
+  ok(sb && sb.to === "5575912345678" && sb.type === "text" && sb.text.body === "Olá! Recebemos sua mensagem 😊" && /^Bearer EAAmanual/.test(sent.auth), "Resposta sai pela API do WhatsApp para o número certo");
+  await pa.screenshot({ path: SHOTS + "/wa-responder.png", fullPage: false });
+  await pa.evaluate(() => closeDlg());
+  const th4 = await pa.evaluate(() => api("/api/wa/threads"));
+  const tS = th4.threads.find(x => x.phone === "5575912345678");
+  ok(tS.last_dir === "out" && tS.unread === 0 && !(tS.last_in_ts > Math.max(tS.last_out_ts, tS.done_ts)), "Depois de responder, a conversa sai de 'aguardando'");
+  const old = await pa.evaluate(() => api("/api/wa/threads/5571911112222/send", "POST", { text: "oi" }).then(() => "ok", e => e.message));
+  ok(/24 horas/.test(old), "Conversa com mais de 24 horas: o sistema não envia e explica a regra do WhatsApp");
+  await pa.click('#wa-list [data-wa="5571911112222"]'); await pa.waitForSelector("#wa-send-off");
+  ok(!(await pa.$("#wa-text")), "Na conversa antiga aparece o aviso das 24 horas no lugar da caixa de resposta");
+  await pa.evaluate(() => closeDlg());
+  const pbSend = await pb.request.post(BASE + "/api/wa/threads/5575912345678/send", { headers: { "x-oasis": "1" }, data: { text: "Oi, aqui é da equipe" } });
+  ok(pbSend.status() === 200, "Pessoa da equipe também consegue responder (" + pbSend.status() + ")");
+  const esAud2 = await pa.evaluate(() => api("/api/audit").then(r => (Array.isArray(r) ? r : r.rows || []).map(x => x.action).join("|")));
+  ok(/enviou mensagem no WhatsApp/.test(esAud2), "Envio aparece no histórico de atividades (sem o texto da mensagem)");
   await pw.close(); gsrv.close();
 
   // ===== Pagamento avulso: parcela "2 de 3" e dividir em vezes =====

@@ -414,7 +414,7 @@ function clientsCsv(){var c=function(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/
 
 /* ---------- histórico de atividades ---------- */
 var AUD={last:0,busy:false,t:0};
-var AUD_IC={"conectou":"📱","desconectou":"📴","criou":"➕","alterou":"✏️","excluiu":"🗑️","entrou":"🔑","senha errada":"⚠️","cobrou no WhatsApp":"📲","alterou preços":"💲","baixou a cópia de segurança":"💾","criou convite":"✉️","criou a conta":"👤","desativou":"⛔","reativou":"✅","trocou a senha":"🔒","saiu de todos os aparelhos":"🚪","desconectou os aparelhos":"🚪"};
+var AUD_IC={"enviou mensagem no WhatsApp":"📤","conectou":"📱","desconectou":"📴","criou":"➕","alterou":"✏️","excluiu":"🗑️","entrou":"🔑","senha errada":"⚠️","cobrou no WhatsApp":"📲","alterou preços":"💲","baixou a cópia de segurança":"💾","criou convite":"✉️","criou a conta":"👤","desativou":"⛔","reativou":"✅","trocou a senha":"🔒","saiu de todos os aparelhos":"🚪","desconectou os aparelhos":"🚪"};
 function audRow(x){return'<div class="row aud"><span class="ev-time">'+esc(fD(x.at).slice(0,5))+"<br>"+esc(new Date(x.at).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}))+'</span><div class="main"><div class="t1">'+(AUD_IC[x.action]||"•")+" "+esc(String(x.user_name||"—").split(" ")[0])+" "+esc(x.action)+'</div><div class="t2">'+esc(x.summary||"")+"</div></div></div>"}
 /* compacto: mostra 5; "Ver mais" mostra +10 (busca mais no servidor quando precisa); "Ver menos" volta a 5 */
 var AUD_MIN=5,AUD_STEP=10;

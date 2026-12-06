@@ -467,9 +467,12 @@ async function waHook(req, env, url) {
 }
 // ---------- Coexistência (cadastro incorporado da Meta) ----------
 const GRAPH_V = "v25.0";
-async function graphReq(u, method, token) {
+const WA_WINDOW = 24 * 3600 * 1000; // janela de atendimento do WhatsApp: resposta livre até 24 h depois da última mensagem do cliente
+async function graphReq(u, method, token, payload) {
   let r;
-  try { r = await fetch(u, { method, headers: token ? { Authorization: "Bearer " + token } : {}, signal: AbortSignal.timeout(15000) }); }
+  const headers = token ? { Authorization: "Bearer " + token } : {};
+  if (payload !== undefined) headers["Content-Type"] = "application/json";
+  try { r = await fetch(u, { method, headers, body: payload !== undefined ? JSON.stringify(payload) : undefined, signal: AbortSignal.timeout(15000) }); }
   catch { throw new HttpError(502, "Não foi possível falar com a Meta agora. Tente de novo em instantes."); }
   let j = {}; try { j = await r.json(); } catch {}
   if (!r.ok || j.error) {
@@ -495,7 +498,7 @@ async function waCfgJson(env, url) {
   return { connected: !!c.token, hook_url: c.token ? url.origin + "/api/wa/hook/" + c.token : null, verify_token: c.token || null, has_secret: !!c.app_secret,
     last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, last_error: c.last_error || null, threads: nt.results[0].n, messages: nm.results[0].n,
     es: { app_id: c.es_app_id || null, config_id: c.es_config_id || null, phone_id: c.phone_id || null, phone: c.phone_display || null, name: c.phone_name || null,
-      at: c.es_at ? Number(c.es_at) : null, sync_at: c.sync_at ? Number(c.sync_at) : null, has_token: !!c.es_token, connect_url: url.origin + "/wa-conectar" } };
+      at: c.es_at ? Number(c.es_at) : null, mode: c.es_mode || null, waba_id: c.waba_id || null, sync_at: c.sync_at ? Number(c.sync_at) : null, has_token: !!c.es_token, connect_url: url.origin + "/wa-conectar" } };
 }
 
 function waPhoneParam(v) { const d = digits(v); if (d.length < 8 || d.length > 20) throw new HttpError(400, "Número inválido"); return d; }
@@ -692,7 +695,7 @@ async function api(req, env, url) {
     if (m === "POST") {
       const b = await body(req);
       if (b.action === "create" || b.action === "rotate") await waSet(env, "token", b64u(rand(24)));
-      else if (b.action === "disconnect") { for (const k of ["token", "app_secret", "es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at"]) await waSet(env, k, null); }
+      else if (b.action === "disconnect") { for (const k of ["token", "app_secret", "es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at", "es_mode"]) await waSet(env, k, null); }
       else if (b.app_secret !== undefined) {
         const sec = str(b.app_secret, 200, false, "App Secret");
         if (sec && !/^[A-Za-z0-9]{16,128}$/.test(sec)) throw new HttpError(400, "App Secret inválido: copie só as letras e números do painel da Meta");
@@ -743,17 +746,32 @@ async function api(req, env, url) {
       await waSet(env, "es_token", tok); await waSet(env, "phone_id", phoneId); await waSet(env, "waba_id", wabaId);
       await waSet(env, "phone_display", String(info.display_phone_number || "").slice(0, 40));
       await waSet(env, "phone_name", String(info.verified_name || "").slice(0, 120));
-      await waSet(env, "es_at", Date.now());
+      await waSet(env, "es_at", Date.now()); await waSet(env, "es_mode", "coex");
       // 4) pede os contatos e o histórico do app (a Meta só aceita nas primeiras 24 horas)
       const sync = await waSyncReq(env, G, phoneId, tok);
       await audit(env, user, "conectou", "whatsapp", phoneId, "número da loja no modo coexistência" + (info.display_phone_number ? " (" + info.display_phone_number + ")" : ""));
       const out = await waCfgJson(env, url); out.sync = sync; return json(out);
+    } else if (b.action === "manual") {
+      const idOk = v => /^\d{5,25}$/.test(String(v || "").trim());
+      if (!idOk(b.phone_number_id)) throw new HttpError(400, "Phone Number ID inválido (só números)");
+      if (!idOk(b.waba_id)) throw new HttpError(400, "ID da conta do WhatsApp (WABA) inválido (só números)");
+      const tok = String(b.token || "").trim();
+      if (!/^[A-Za-z0-9]{30,800}$/.test(tok)) throw new HttpError(400, "Chave de acesso inválida: copie só a chave, sem espaços");
+      const phoneId = String(b.phone_number_id).trim(), wabaId = String(b.waba_id).trim();
+      const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+      const info = await graphReq(G + "/" + phoneId + "?fields=display_phone_number,verified_name", "GET", tok);
+      await graphReq(G + "/" + wabaId + "/subscribed_apps", "POST", tok);
+      await waSet(env, "es_token", tok); await waSet(env, "phone_id", phoneId); await waSet(env, "waba_id", wabaId);
+      await waSet(env, "phone_display", String(info.display_phone_number || "").slice(0, 40));
+      await waSet(env, "phone_name", String(info.verified_name || "").slice(0, 120));
+      await waSet(env, "es_at", Date.now()); await waSet(env, "es_mode", "manual"); await waSet(env, "sync_at", null);
+      await audit(env, user, "conectou", "whatsapp", phoneId, "número pela chave de acesso" + (info.display_phone_number ? " (" + info.display_phone_number + ")" : ""));
     } else if (b.action === "sync") {
       if (!c.phone_id || !c.es_token) throw new HttpError(400, "Nenhum número conectado");
       const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
       const out = await waCfgJson(env, url); out.sync = await waSyncReq(env, G, c.phone_id, c.es_token); return json(out);
     } else if (b.action === "unlink") {
-      for (const k of ["es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at"]) await waSet(env, k, null);
+      for (const k of ["es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at", "es_mode"]) await waSet(env, k, null);
       await audit(env, user, "desconectou", "whatsapp", c.phone_id || "", "número da loja (coexistência)");
     } else throw new HttpError(400, "Ação inválida");
     return json(await waCfgJson(env, url));
@@ -763,13 +781,33 @@ async function api(req, env, url) {
     const c = await waCfg(env);
     const r = await env.DB.prepare(`SELECT t.phone,t.name,t.client_id,t.last_ts,t.last_dir,t.last_body,t.last_in_ts,t.last_out_ts,t.done_ts,t.unread,wc.name AS saved_name,cl.name AS client_name
       FROM wa_threads t LEFT JOIN wa_contacts wc ON wc.phone=t.phone LEFT JOIN clients cl ON cl.id=t.client_id AND cl.deleted=0 ORDER BY t.last_ts DESC LIMIT 500`).all();
-    return json({ connected: !!c.token, last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, threads: r.results || [] });
+    return json({ connected: !!c.token, can_send: !!(c.phone_id && c.es_token), last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, threads: r.results || [] });
   }
   if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)$/)) && m === "GET") {
     requireUser(user);
     const ph = waPhoneParam(mm[1]);
     const r = await env.DB.prepare("SELECT id,dir,type,body,ts FROM (SELECT * FROM wa_msgs WHERE phone=? ORDER BY ts DESC LIMIT 300) ORDER BY ts").bind(ph).all();
     return json({ messages: r.results || [] });
+  }
+  if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)\/send$/)) && m === "POST") {
+    requireUser(user);
+    const ph = waPhoneParam(mm[1]);
+    const c = await waCfg(env);
+    if (!c.phone_id || !c.es_token) throw new HttpError(400, "O envio pelo sistema ainda não está ligado (Ajustes → WhatsApp)");
+    const b = await body(req);
+    const text = String(b.text || "").replace(/\r\n/g, "\n").trim();
+    if (!text) throw new HttpError(400, "Escreva a mensagem");
+    if (text.length > 4000) throw new HttpError(400, "Mensagem muito longa (máximo 4000 letras)");
+    const t = await env.DB.prepare("SELECT last_in_ts FROM wa_threads WHERE phone=?").bind(ph).first();
+    if (!t) throw new HttpError(404, "Conversa não encontrada");
+    if (!t.last_in_ts || Date.now() - t.last_in_ts > WA_WINDOW) throw new HttpError(400, "Já passaram 24 horas desde a última mensagem do cliente. Pela regra do WhatsApp, use o botão 'Responder no WhatsApp' (pelo celular).");
+    const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+    const r = await graphReq(G + "/" + c.phone_id + "/messages", "POST", c.es_token, { messaging_product: "whatsapp", recipient_type: "individual", to: ph, type: "text", text: { body: text, preview_url: false } });
+    const id = String((r.messages && r.messages[0] && r.messages[0].id) || "out." + crypto.randomUUID()).slice(0, 200), now = Date.now();
+    await env.DB.prepare("INSERT OR IGNORE INTO wa_msgs(id,phone,dir,type,body,ts,created_at) VALUES(?,?,?,?,?,?,?)").bind(id, ph, "out", "text", text.slice(0, 4000), now, now).run();
+    await env.DB.prepare(`UPDATE wa_threads SET last_ts=?1, last_out_ts=?1, last_body=?2, last_dir='out', unread=0, updated_at=?1 WHERE phone=?3`).bind(now, text.slice(0, 300), ph).run();
+    await audit(env, user, "enviou mensagem no WhatsApp", "whatsapp", ph, "para " + waFmt(ph));
+    return json({ ok: true, id, ts: now });
   }
   if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)\/(done|reopen)$/)) && m === "POST") {
     requireUser(user);

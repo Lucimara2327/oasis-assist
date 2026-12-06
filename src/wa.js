@@ -8,7 +8,7 @@ function waName(t){var c=t.client_id&&DB&&DB.clients[t.client_id];return(c&&!c.d
 function waWhen(ms){if(!ms)return"";var d=new Date(ms),o={timeZone:TZ},hoje=new Date().toLocaleDateString("pt-BR",o);
  return d.toLocaleDateString("pt-BR",o)===hoje?d.toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString("pt-BR",{timeZone:TZ,day:"2-digit",month:"2-digit"})}
 function waLoad(force){if(!ME||!ONLINE||WA.busy)return Promise.resolve();if(!force&&Date.now()-WA.loaded<20000)return Promise.resolve();
- WA.busy=true;return api("/api/wa/threads").then(function(r){WA.threads=r.threads||[];WA.connected=r.connected;WA.last_event=r.last_event;WA.loaded=Date.now();
+ WA.busy=true;return api("/api/wa/threads").then(function(r){WA.threads=r.threads||[];WA.connected=r.connected;WA.can_send=!!r.can_send;WA.last_event=r.last_event;WA.loaded=Date.now();
   if(WA.threads.some(function(t){return t.client_id&&!DB.clients[t.client_id]}))syncNow().catch(function(){});
   waBadges();if(VIEW==="wa")renderWA();if(VIEW==="home")renderHomeWA()},function(){}).then(function(){WA.busy=false})}
 function waTick(){if(VIEW==="wa"||VIEW==="home")waLoad(false)}
@@ -30,6 +30,7 @@ function renderHomeWA(){var c=$("h-wa-card");if(!c)return;c.hidden=!WA.connected
 
 function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phone})[0];if(!t)return;
  dlg(waName(t),(waName(t)!==waFmtPhone(t.phone)?'<p class="note" style="margin-top:0">'+esc(waFmtPhone(t.phone))+"</p>":"")+'<div class="wa-chat" id="wa-chat"><p class="empty">Carregando mensagens…</p></div>'+
+  waSendBox(t)+
   '<a class="btnlike" id="wa-reply" href="'+esc(waLink(t.phone,""))+'" target="_blank" rel="noopener noreferrer">💬 Responder no WhatsApp</a>'+
   '<div class="actions"><button type="button" class="s" id="wa-quote">📋 Fazer orçamento</button>'+(waPend(t)?'<button type="button" class="s" id="wa-done">✅ Marcar como resolvida</button>':'<button type="button" class="s" id="wa-reopen">↩️ Reabrir</button>')+
   (t.client_id&&DB.clients[t.client_id]?'<button type="button" class="s" id="wa-cli">👤 Ver cliente</button>':"")+"</div>",
@@ -37,6 +38,7 @@ function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phon
    api("/api/wa/threads/"+encodeURIComponent(t.phone)).then(function(r){M=r.messages||[];var ch=b.querySelector("#wa-chat");if(!ch)return;
      ch.innerHTML=M.length?M.map(function(m){return'<div class="wa-b '+(m.dir==="out"?"out":"in")+'">'+esc(m.body||"")+"<small>"+new Date(m.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+"</small></div>"}).join(""):'<p class="empty">Sem mensagens.</p>';ch.scrollTop=ch.scrollHeight},
     function(e){var ch=b.querySelector("#wa-chat");if(ch)ch.innerHTML='<p class="err">'+esc(e.message)+"</p>"});
+   waSendBind(b,t,function(m){M.push(m)});
    b.querySelector("#wa-quote").onclick=function(){var lastOut=0;M.forEach(function(m){if(m.dir==="out")lastOut=m.ts});
     var ins=M.filter(function(m){return m.dir==="in"&&m.type==="text"}),rec=ins.filter(function(m){return m.ts>lastOut});if(!rec.length)rec=ins.slice(-3);
     var txt=rec.map(function(m){return m.body}).join("\n");if(!txt){toast("Não há mensagem de texto do cliente para usar.",1);return}
@@ -45,6 +47,19 @@ function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phon
    var dn=b.querySelector("#wa-done");if(dn)dn.onclick=function(){waMark(t,"done")};
    var ro=b.querySelector("#wa-reopen");if(ro)ro.onclick=function(){waMark(t,"reopen")};
    var cl=b.querySelector("#wa-cli");if(cl)cl.onclick=function(){closeDlg();clientDlg(t.client_id)}})}
+/* responder pelo sistema (só dentro da janela de 24 h do WhatsApp) */
+var WA_WIN=24*3600*1000;
+function waSendBox(t){if(!WA.can_send)return"";
+ if(!t.last_in_ts||Date.now()-t.last_in_ts>WA_WIN)return'<p class="note" id="wa-send-off">⏱️ Já passaram 24 horas desde a última mensagem do cliente. Pela regra do WhatsApp, responda pelo celular (botão abaixo).</p>';
+ return'<div class="wa-send" id="wa-send"><label for="wa-text">Responder pelo Oásis Assist</label><textarea id="wa-text" rows="3" maxlength="4000" placeholder="Escreva a resposta…"></textarea>'+
+  '<button type="button" id="wa-sendb">📤 Enviar</button><p class="note">A mensagem sai pelo número de WhatsApp ligado ao sistema (na coexistência, aparece também no celular da loja).</p></div>'}
+function waSendBind(b,t,push){var sb=b.querySelector("#wa-sendb");if(!sb)return;
+ sb.onclick=function(){var ta=b.querySelector("#wa-text"),txt=ta.value.trim();if(!txt){toast("Escreva a mensagem.",1);ta.focus();return}
+  sb.disabled=true;sb.textContent="Enviando…";
+  api("/api/wa/threads/"+encodeURIComponent(t.phone)+"/send","POST",{text:txt}).then(function(r){
+   var ch=b.querySelector("#wa-chat");if(ch){var e=ch.querySelector(".empty");if(e)e.remove();ch.insertAdjacentHTML("beforeend",'<div class="wa-b out">'+esc(txt)+"<small>"+new Date(r.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+"</small></div>");ch.scrollTop=ch.scrollHeight}
+   push({dir:"out",type:"text",body:txt,ts:r.ts});ta.value="";toast("Mensagem enviada.");WA.loaded=0;waLoad(true)},
+   function(e){toast(e.message,1)}).then(function(){sb.disabled=false;sb.textContent="📤 Enviar"})}}
 function waMark(t,a){api("/api/wa/threads/"+encodeURIComponent(t.phone)+"/"+a,"POST",{}).then(function(){closeDlg();toast(a==="done"?"Conversa marcada como resolvida.":"Conversa reaberta.");waLoad(true)},function(e){toast(e.message,1)})}
 
 /* ---------- Ajustes → WhatsApp (só administradores) ---------- */
@@ -72,19 +87,28 @@ function waCfgHtml(c){var el=$("wa-cfg");if(!el)return;
 function waDt(ms){return new Date(ms).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})}
 function waEsHtml(c){var e=c.es||{},h='<div class="wa-es" id="wa-es"><h4>📱 Número da loja (coexistência)</h4>';
  if(e.phone_id)return h+'<p class="note">✅ Conectado: <b>'+esc(e.phone||e.phone_id)+"</b>"+(e.name?" · "+esc(e.name):"")+" desde "+waDt(e.at)+
-  (e.sync_at?"<br>📥 Histórico e contatos pedidos em "+waDt(e.sync_at)+".":"")+'<br>O WhatsApp continua funcionando no celular; o assistente recebe as conversas.</p>'+
-  '<div class="actions"><button type="button" class="s" id="wa-sync">Pedir histórico e contatos de novo</button><button type="button" class="danger" id="wa-unlink">Desconectar número</button></div></div>';
+  (e.mode==="manual"?"<br>🔑 Ligado pela chave de acesso (envio de mensagens pelo sistema).":
+   (e.sync_at?"<br>📥 Histórico e contatos pedidos em "+waDt(e.sync_at)+".":"")+'<br>O WhatsApp continua funcionando no celular; o assistente recebe as conversas.')+"</p>"+
+  '<div class="actions">'+(e.mode==="manual"?"":'<button type="button" class="s" id="wa-sync">Pedir histórico e contatos de novo</button>')+'<button type="button" class="danger" id="wa-unlink">Desconectar número</button></div></div>';
  var ready=e.app_id&&e.config_id&&c.has_secret;
  return h+'<p class="note">Liga o número da loja <b>sem tirar o WhatsApp do celular</b>. Precisa do <b>ID do aplicativo</b> (Meta → Configurações do app → Básico) e do <b>ID da configuração</b> (Meta → Login do Facebook para Empresas → Configurações).</p>'+
   '<div class="f2"><div><label for="wa-app">ID do aplicativo</label><input id="wa-app" inputmode="numeric" autocomplete="off" value="'+esc(e.app_id||"")+'" placeholder="Só números"></div>'+
   '<div><label for="wa-conf">ID da configuração</label><input id="wa-conf" inputmode="numeric" autocomplete="off" value="'+esc(e.config_id||"")+'" placeholder="Só números"></div></div>'+
   '<button type="button" class="s" id="wa-es-save">Salvar IDs</button>'+
   (ready?'<a class="btn wa-go" id="wa-go" href="/wa-conectar">Conectar WhatsApp da loja</a>':
-   '<p class="note">'+(c.has_secret?"Salve os dois IDs para liberar o botão de conectar.":"Salve primeiro a chave secreta do app (acima).")+"</p>")+"</div>"}
-function waEsBind(c){var s=$("wa-es-save");if(s)s.onclick=function(){waEsPost({action:"settings",app_id:$("wa-app").value,config_id:$("wa-conf").value},"IDs salvos.")};
+   '<p class="note">'+(c.has_secret?"Salve os dois IDs para liberar o botão de conectar.":"Salve primeiro a chave secreta do app (acima).")+"</p>")+
+  '<details class="wa-man" id="wa-man"><summary>🔑 Ligar com uma chave de acesso (avançado)</summary>'+
+  '<p class="note">Use enquanto a coexistência não é liberada (por exemplo, com o número de teste da Meta). Os dados ficam no painel da Meta → WhatsApp → Configuração da API. <b>A chave é secreta:</b> cole só aqui, nunca mande por mensagem.</p>'+
+  '<label for="wa-mpid">Phone Number ID</label><input id="wa-mpid" inputmode="numeric" autocomplete="off" placeholder="Só números">'+
+  '<label for="wa-mwaba">ID da conta do WhatsApp (WABA)</label><input id="wa-mwaba" inputmode="numeric" autocomplete="off" placeholder="Só números">'+
+  '<label for="wa-mtok">Chave de acesso (token)</label><input id="wa-mtok" type="password" autocomplete="off" placeholder="Cole a chave aqui">'+
+  '<button type="button" class="s" id="wa-mgo">Ligar com a chave</button></details></div>'}
+function waEsBind(c){var mg=$("wa-mgo");if(mg)mg.onclick=function(){var tk=$("wa-mtok").value.trim();if(!tk){toast("Cole a chave de acesso.",1);return}
+  mg.disabled=true;waEsPost({action:"manual",phone_number_id:$("wa-mpid").value.trim(),waba_id:$("wa-mwaba").value.trim(),token:tk},"Número ligado. Já dá para responder pelo sistema.",function(){WA.loaded=0},function(){mg.disabled=false})};
+ var s=$("wa-es-save");if(s)s.onclick=function(){waEsPost({action:"settings",app_id:$("wa-app").value,config_id:$("wa-conf").value},"IDs salvos.")};
  var y=$("wa-sync");if(y)y.onclick=function(){y.disabled=true;waEsPost({action:"sync"},null,function(r){var sy=r.sync||{};toast(sy.history==="ok"||sy.smb_app_state_sync==="ok"?"Pedido enviado. O histórico chega aos poucos.":"A Meta não aceitou: "+(sy.history||sy.smb_app_state_sync||""),sy.history!=="ok"&&sy.smb_app_state_sync!=="ok")})};
  var u=$("wa-unlink");if(u)u.onclick=function(){if(confirm("Desconectar o número da loja do assistente? O WhatsApp no celular continua funcionando; as conversas já recebidas ficam guardadas."))waEsPost({action:"unlink"},"Número desconectado do assistente.")}}
-function waEsPost(b,msg,cb){api("/api/wa/es","POST",b).then(function(c){waCfgHtml(c);if(msg)toast(msg);if(cb)cb(c)},function(e){toast(e.message,1);var y=$("wa-sync");if(y)y.disabled=false})}
+function waEsPost(b,msg,cb,fail){api("/api/wa/es","POST",b).then(function(c){waCfgHtml(c);if(msg)toast(msg);if(cb)cb(c)},function(e){toast(e.message,1);var y=$("wa-sync");if(y)y.disabled=false;if(fail)fail(e)})}
 function waCfgPost(b,msg){api("/api/wa/config","POST",b).then(function(c){waCfgHtml(c);if(msg)toast(msg);WA.connected=c.connected;WA.loaded=0},function(e){toast(e.message,1)})}
 
 /* ---------- eventos ---------- */
