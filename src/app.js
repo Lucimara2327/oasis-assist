@@ -413,11 +413,21 @@ function clientsCsv(){var c=function(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/
 var AUD={last:0,busy:false,t:0};
 var AUD_IC={"criou":"➕","alterou":"✏️","excluiu":"🗑️","entrou":"🔑","senha errada":"⚠️","cobrou no WhatsApp":"📲","alterou preços":"💲","baixou a cópia de segurança":"💾","criou convite":"✉️","criou a conta":"👤","desativou":"⛔","reativou":"✅","trocou a senha":"🔒","saiu de todos os aparelhos":"🚪","desconectou os aparelhos":"🚪"};
 function audRow(x){return'<div class="row aud"><span class="ev-time">'+esc(fD(x.at).slice(0,5))+"<br>"+esc(new Date(x.at).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}))+'</span><div class="main"><div class="t1">'+(AUD_IC[x.action]||"•")+" "+esc(String(x.user_name||"—").split(" ")[0])+" "+esc(x.action)+'</div><div class="t2">'+esc(x.summary||"")+"</div></div></div>"}
-function audLoad(reset){if(AUD.busy||!$("aud-list"))return;if(reset&&Date.now()-AUD.t<15000&&$("aud-list").children.length)return;AUD.busy=true;if(reset){AUD.last=0;AUD.t=Date.now()}
- var u=$("aud-user").value;api("/api/audit?"+(AUD.last?"before="+AUD.last+"&":"")+(u?"user="+encodeURIComponent(u):"")).then(function(L){
-  var h=L.map(audRow).join("");if(reset)$("aud-list").innerHTML=h||'<p class="empty">Nada registrado ainda.</p>';else $("aud-list").insertAdjacentHTML("beforeend",h);
-  if(L.length)AUD.last=L[L.length-1].id;$("aud-more").hidden=L.length<60}).catch(function(e){$("aud-list").innerHTML='<p class="err">'+esc(e.message)+"</p>"}).then(function(){AUD.busy=false})}
+/* compacto: mostra 5; "Ver mais" mostra +10 (busca mais no servidor quando precisa); "Ver menos" volta a 5 */
+var AUD_MIN=5,AUD_STEP=10;
+function audDraw(){var R=AUD.rows||[],n=Math.min(AUD.show,R.length);
+ $("aud-list").innerHTML=R.length?R.slice(0,n).map(audRow).join(""):'<p class="empty">Nada registrado ainda.</p>';
+ var more=n<R.length||AUD.hasMore;$("aud-more").hidden=!more;$("aud-less").hidden=AUD.show<=AUD_MIN||R.length<=AUD_MIN;
+ $("aud-count").textContent=R.length?"Mostrando "+n+(more?" das mais recentes":" de "+R.length):""}
+function audFetch(){var u=$("aud-user").value;AUD.busy=true;
+ return api("/api/audit?"+(AUD.last?"before="+AUD.last+"&":"")+(u?"user="+encodeURIComponent(u):"")).then(function(L){
+  AUD.rows=(AUD.rows||[]).concat(L);if(L.length)AUD.last=L[L.length-1].id;AUD.hasMore=L.length>=60})
+ .catch(function(e){$("aud-list").innerHTML='<p class="err">'+esc(e.message)+"</p>";throw e}).then(function(){AUD.busy=false},function(){AUD.busy=false})}
+function audLoad(reset){if(AUD.busy||!$("aud-list"))return;if(reset&&Date.now()-AUD.t<15000&&AUD.rows)return audDraw();
+ if(reset){AUD.last=0;AUD.rows=[];AUD.hasMore=false;AUD.show=AUD_MIN;AUD.t=Date.now();return audFetch().then(audDraw)}
+ AUD.show+=AUD_STEP;if(AUD.show>AUD.rows.length&&AUD.hasMore)return audFetch().then(audDraw);audDraw()}
 $("aud-more").onclick=function(){audLoad(false)};
+$("aud-less").onclick=function(){AUD.show=AUD_MIN;audDraw();$("aud-card").scrollIntoView({block:"nearest"})};
 $("aud-user").onchange=function(){AUD.t=0;audLoad(true)};
 function audUsers(L){var sel=$("aud-user"),v=sel.value;sel.innerHTML='<option value="">Todas</option>'+L.map(function(u){return'<option value="'+esc(u.id)+'">'+esc(u.name)+"</option>"}).join("");sel.value=v}
 
