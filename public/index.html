@@ -198,6 +198,14 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 .cx-rm{width:40px;height:40px;flex:none;margin:0;padding:0;background:transparent;color:var(--err);border:1px solid var(--line);font-weight:700}
 .cx-rm:hover{border-color:var(--err)}
 .cx-hid{margin-top:12px}.cx-hid summary{cursor:pointer;color:var(--mute);font-size:.9rem}
+
+/* Equipe: e-mail e botões não se sobrepõem no celular */
+.urow{flex-wrap:wrap;row-gap:8px}
+.urow .main{flex:1 1 200px}
+.urow .t2{overflow-wrap:anywhere}
+.urow .actions{flex:1 1 100%;display:flex;gap:8px}
+.urow .actions button{flex:1;margin:0}
+@media(min-width:700px){.urow .actions{flex:0 0 auto}.urow .actions button{flex:none}}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -1219,7 +1227,7 @@ function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
  $("owner-area").hidden=ME.role!=="owner";if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
 function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
-  return'<div class="row"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
+  return'<div class="row urow"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
 /* ---------- login ---------- */
 function showAuth(which){$("auth").hidden=false;["login","setup","reg","switch"].forEach(function(k){$("f-"+k).hidden=k!==which})}

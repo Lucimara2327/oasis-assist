@@ -158,3 +158,11 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 .cx-rm{width:40px;height:40px;flex:none;margin:0;padding:0;background:transparent;color:var(--err);border:1px solid var(--line);font-weight:700}
 .cx-rm:hover{border-color:var(--err)}
 .cx-hid{margin-top:12px}.cx-hid summary{cursor:pointer;color:var(--mute);font-size:.9rem}
+
+/* Equipe: e-mail e botões não se sobrepõem no celular */
+.urow{flex-wrap:wrap;row-gap:8px}
+.urow .main{flex:1 1 200px}
+.urow .t2{overflow-wrap:anywhere}
+.urow .actions{flex:1 1 100%;display:flex;gap:8px}
+.urow .actions button{flex:1;margin:0}
+@media(min-width:700px){.urow .actions{flex:0 0 auto}.urow .actions button{flex:none}}
