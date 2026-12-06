@@ -464,6 +464,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pa.click("#pf button[type=submit]");
   const dv = await pa.evaluate(() => paymentsArr().filter(p => p.client_name === "Cliente Dividido").sort((a, b) => a.due_date < b.due_date ? -1 : 1).map(p => [p.installment, p.amount, p.status]));
   ok(JSON.stringify(dv) === JSON.stringify([["1/2", 250.01, "pago"], ["2/2", 250, "pendente"]]), "Dividido em 2x: 1ª recebida, 2ª a receber, sem perder centavo " + JSON.stringify(dv));
+  // ===== Pagou de 2 formas (dinheiro + Pix) =====
+  await pa.evaluate(() => go("newpay")); await pa.waitForSelector("#pf-amt");
+  await pa.fill("#pf-cli", "Cliente Misto"); await pa.fill("#pf-amt", "1600"); await pa.click("#pf-mixb");
+  ok(await pa.isVisible("#pf-mix") && await pa.isHidden("#pf-met"), "Botão \"Pagou de 2 formas\" abre as linhas de forma + valor");
+  const mr = await pa.$$("#pf-mixl .mixr");
+  await (await mr[0].$("select")).selectOption("dinheiro"); await (await mr[0].$("input")).fill("1000");
+  await (await mr[1].$("select")).selectOption("pix"); await (await mr[1].$("input")).fill("500");
+  ok(/faltam R\$\s?100,00/.test(await pa.textContent("#pf-mixs")), "Mostra quanto falta para fechar a soma");
+  await pa.click("#pf button[type=submit]");
+  ok(/soma precisa dar/.test(await pa.textContent("#pf-err")), "Não salva se a soma não bate com o valor");
+  await (await mr[1].$("input")).fill("600"); await pa.click("#pf button[type=submit]"); await pa.waitForSelector("#pd-rec");
+  await pa.evaluate(() => syncNow()); await sleep(1500);
+  const mx = await pa.evaluate(() => { const p = paymentsArr().filter(p => p.client_name === "Cliente Misto")[0]; return p && [p.split, p.method, p._p ? "pend" : "ok"]; });
+  ok(mx && mx[0] === "dinheiro:1000.00;pix:600.00" && mx[1] === "dinheiro" && mx[2] === "ok", "Salvo e sincronizado com as duas formas " + JSON.stringify(mx));
+  const [mrd] = await Promise.all([pa.waitForEvent("download"), pa.click("#pd-rec")]);
+  const mrf = require("fs").readFileSync(await mrd.path()).toString("latin1");
+  ok(/R\$.1\.000,00 em dinheiro e R\$.600,00 no Pix/.test(mrf), "Recibo: \"R$ 1.000,00 em dinheiro e R$ 600,00 no Pix\"");
+  if (process.env.SHOTS) require("fs").copyFileSync(await mrd.path(), process.env.SHOTS + "/recibo-misto.pdf");
+  await pa.evaluate(() => closeDlg());
+  const badSplit = await pa.evaluate(async () => (await fetch("/api/payments/" + crypto.randomUUID(), { method: "PUT", headers: { "content-type": "application/json", "x-oasis": "1" }, body: JSON.stringify({ base_version: 0, kind: "pagamento", status: "pago", method: "pix", split: "pix:10.00;dinheiro:5.00", amount: 20, due_date: "2026-12-01", paid_date: "2026-12-01", client_name: "X" }) })).status);
+  ok(badSplit === 400, "Servidor recusa formas cuja soma não bate (" + badSplit + ")");
   // cliente no topo do orçamento
   await pa.evaluate(() => go("calc"));
   ok(await pa.isVisible("#cli-card #cli") && await pa.isVisible("#cli-card #fone"), "Cliente e telefone aparecem no topo do orçamento");

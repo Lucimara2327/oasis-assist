@@ -212,6 +212,17 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 /* cliente no topo do orçamento */
 #cli-card .g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 10px}
 #cli-card label{margin-top:0}
+/* várias formas de pagamento */
+button.linklike{background:none!important;border:0!important;color:var(--acc);padding:6px 0!important;margin:4px 0 0!important;width:auto!important;font-weight:600;font-size:.9em;text-decoration:underline;cursor:pointer;box-shadow:none!important}
+.mix{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 12px;margin-top:10px}
+.mixr{display:grid;grid-template-columns:minmax(0,1fr) 7.5em auto;gap:8px;align-items:center;margin-top:8px}
+.mixr select,.mixr input{margin:0!important}
+.mixr button.linklike{text-decoration:none;font-size:1.05em;padding:6px 8px!important;margin:0!important}
+.mixf{display:flex;gap:16px;flex-wrap:wrap}
+/* formulários em 2 colunas: nada passa da borda no celular */
+.f2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.f2>div{min-width:0}
+.f2 input,.f2 select{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -1311,6 +1322,12 @@ function R2c(n){return Math.round((+n||0)*100)/100}
 function fISO(iso){return iso?iso.split("-").reverse().join("/"):""}
 function paymentsArr(){return Object.keys(DB.payments||{}).map(function(k){return DB.payments[k]}).filter(function(p){return!p.deleted})}
 function payState(p){if(p.status==="pago"||p.status==="cancelado")return p.status;return p.due_date<todayISO()?"atrasado":"pendente"}
+/* várias formas no mesmo pagamento ("dinheiro:1000.00;pix:600.00") */
+var PMP={pix:"no Pix",dinheiro:"em dinheiro",cartao_credito:"no cartão de crédito",cartao_debito:"no cartão de débito",transferencia:"por transferência",boleto:"no boleto",cheque:"em cheque",outro:"de outra forma"};
+function paySplit(p){if(!p||!p.split)return[];return String(p.split).split(";").map(function(x){var a=x.split(":");return{m:a[0],v:R2c(+a[1])}}).filter(function(x){return PM[x.m]&&x.v>0})}
+function payMethodTxt(p,long){var L=paySplit(p);if(L.length<2)return p.method?PM[p.method]:"";
+ if(!long)return L.map(function(x){return PM[x.m]}).join(" + ");
+ var t=L.map(function(x){return brl(x.v)+" "+(PMP[x.m]||PM[x.m])});return t.slice(0,-1).join(", ")+" e "+t[t.length-1]}
 function payTitle(p){return(PK[p.kind]||"Pagamento")+(p.installment?" "+p.installment:"")}
 function quoteNo(q){return q?(q.number?"#"+q.number:"(sem número)"):""}
 /* resumo financeiro de um orçamento */
@@ -1326,7 +1343,7 @@ function finTotals(month){var t=todayISO(),m=month||t.slice(0,7),rec=0,pend=0,la
  return{rec:R2c(rec),pend:R2c(pend),late:R2c(late),nlate:nl,free:R2c(free)}}
 
 function pRow(p){var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],d=st==="pago"?p.paid_date:p.due_date;
- return'<div class="row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><span class="ev-time">'+esc(fISO(d).slice(0,5))+'</span><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),q?"Orçamento "+quoteNo(q):"",p.method?PM[p.method]:"",st==="pago"?"pago em "+fISO(p.paid_date):"vence "+fISO(p.due_date)].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div style="text-align:right"><div class="val">'+brl(p.amount)+'</div><span class="badge b-'+st+'">'+PS[st]+"</span></div></div>"}
+ return'<div class="row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><span class="ev-time">'+esc(fISO(d).slice(0,5))+'</span><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),q?"Orçamento "+quoteNo(q):"",payMethodTxt(p),st==="pago"?"pago em "+fISO(p.paid_date):"vence "+fISO(p.due_date)].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div style="text-align:right"><div class="val">'+brl(p.amount)+'</div><span class="badge b-'+st+'">'+PS[st]+"</span></div></div>"}
 function oRow(x){var q=x.q,f=x.f;
  return'<div class="row" data-fq="'+esc(q.id)+'"><div class="main"><div class="t1">'+esc(quoteNo(q)+" · "+(q.client_name||"Sem nome"))+'</div><div class="t2">Recebido '+brl(f.paid)+" de "+brl(f.total)+(f.late?' · <span style="color:var(--err)">atrasado '+brl(f.late)+"</span>":"")+(f.free>0.009?" · sem parcela definida: "+brl(f.free):"")+'</div></div><div style="text-align:right"><div class="val">'+brl(f.rest)+'</div><span class="t2">falta</span></div></div>'}
 
@@ -1347,7 +1364,7 @@ function renderFin(){if(!$("v-fin"))return;var t=todayISO(),mi=$("f-month");if(!
  $("f-list").innerHTML=banners()+h}
 function monthName(m){var d=new Date(m+"-15T12:00:00Z");return d.toLocaleDateString("pt-BR",{timeZone:"UTC",month:"long",year:"numeric"})}
 
-function payPayload(p){var o={};["kind","status","method","amount","installment","due_date","paid_date","quote_id","client_id","client_name","phone","notes"].forEach(function(k){o[k]=p[k]===undefined||p[k]===null?(k==="quote_id"||k==="client_id"||k==="paid_date"?null:k==="amount"?0:""):p[k]});return o}
+function payPayload(p){var o={};["kind","status","method","split","amount","installment","due_date","paid_date","quote_id","client_id","client_name","phone","notes"].forEach(function(k){o[k]=p[k]===undefined||p[k]===null?(k==="quote_id"||k==="client_id"||k==="paid_date"?null:k==="amount"?0:""):p[k]});return o}
 function payFromQuote(q){var c=q.client_id&&DB.clients[q.client_id];return{quote_id:q.id,client_id:q.client_id||null,client_name:q.client_name||(c&&c.name)||"",phone:q.phone||(c&&(c.whatsapp||c.phone))||""}}
 function parseMoney(v){v=String(v||"").trim().replace(/[R$\s]/g,"");if(v.indexOf(",")>-1)v=v.replace(/\./g,"").replace(",",".");var n=parseFloat(v);return isFinite(n)?R2c(n):NaN}
 function mfmt(n){return(+n||0).toFixed(2).replace(".",",")}
@@ -1361,10 +1378,11 @@ function payForm(id,pre){var p=id?DB.payments[id]:Object.assign({kind:"pagamento
   '<label for="pf-cli">Cliente</label><input id="pf-cli" list="dl-cli" autocomplete="off" maxlength="200" value="'+esc(p.client_name||"")+'">'+
   '<div class="f2"><div><label for="pf-kind">Tipo</label><select id="pf-kind">'+opts(PK,p.kind)+'</select></div><div id="pf-instw"><label for="pf-in">Parcela (opcional)</label><div class="inst"><input id="pf-in" inputmode="numeric" maxlength="2" placeholder="nº" aria-label="Número da parcela" value="'+esc((p.installment||"").split("/")[0]||"")+'"><span>de</span><input id="pf-of" inputmode="numeric" maxlength="2" placeholder="total" aria-label="Total de parcelas" value="'+esc((p.installment||"").split("/")[1]||"")+'"></div></div>'+
   (id?"":'<div><label for="pf-n">Dividir em</label><select id="pf-n">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(n){return'<option value="'+n+'">'+(n===1?"1x (não dividir)":n+"x")+"</option>"}).join("")+'</select></div><div id="pf-ivw" hidden><label for="pf-iv">Intervalo</label><select id="pf-iv"><option value="m">Mensal</option><option value="15">A cada 15 dias</option><option value="7">Semanal</option></select></div>')+
-  '<div><label for="pf-amt">Valor (R$) *</label><input id="pf-amt" inputmode="decimal" required value="'+(p.amount?mfmt(p.amount):"")+'"></div><div><label for="pf-met">Forma de pagamento</label><select id="pf-met">'+opts(PM,p.method,"— não informada —")+"</select></div>"+
+  '<div><label for="pf-amt">Valor (R$) *</label><input id="pf-amt" inputmode="decimal" required value="'+(p.amount?mfmt(p.amount):"")+'"></div><div><label for="pf-met" id="pf-metl">Forma de pagamento</label><select id="pf-met">'+opts(PM,p.method,"— não informada —")+'</select><button type="button" class="linklike" id="pf-mixb">+ Pagou de 2 formas (ex.: dinheiro + Pix)</button></div>'+
   '<div><label for="pf-st">Situação</label><select id="pf-st"><option value="pago"'+(p.status==="pago"?" selected":"")+'>Já recebido</option><option value="pendente"'+(p.status==="pendente"?" selected":"")+'>A receber</option><option value="cancelado"'+(p.status==="cancelado"?" selected":"")+'>Cancelado</option></select></div>'+
   '<div id="pf-pdw"><label for="pf-pd">Recebido em</label><input id="pf-pd" type="date" value="'+esc(p.paid_date||todayISO())+'"></div>'+
   '<div><label for="pf-due">Vencimento</label><input id="pf-due" type="date" required value="'+esc(p.due_date||todayISO())+'"></div></div>'+
+  '<div id="pf-mix" class="mix" hidden><div class="t2">Como foi pago (a soma precisa dar o valor total)</div><div id="pf-mixl"></div><div class="mixf"><button type="button" class="linklike" id="pf-mixadd">+ outra forma</button><button type="button" class="linklike" id="pf-mixoff">usar só uma forma</button></div><p class="note" id="pf-mixs"></p></div>'+
   '<label for="pf-notes">Observações</label><textarea id="pf-notes" maxlength="2000" style="min-height:60px">'+esc(p.notes||"")+"</textarea>"+
   '<p class="note" id="pf-info"></p><div id="pf-prev" class="list"></div><button type="submit">Salvar</button><p class="err" id="pf-err"></p></form>',
   function(b){var g=function(k){return b.querySelector("#pf-"+k)},cid=p.client_id||null,phone=p.phone||"";
@@ -1377,6 +1395,17 @@ function payForm(id,pre){var p=id?DB.payments[id]:Object.assign({kind:"pagamento
     return splitAmount(amt,n).map(function(v,i){var paid=i===0&&g("st").value==="pago";return{kind:"parcela",installment:(i+1)+"/"+n,amount:v,status:i===0?g("st").value:"pendente",paid_date:paid?g("pd").value:null,due_date:i===0?d0:iv==="m"?addMonths(d0,i):addDays(d0,i*(+iv))}})}
    function prev(){var n=nsplit();g("instw").hidden=n>1;if(g("ivw"))g("ivw").hidden=n<2;var L=plan();
     g("prev").innerHTML=L.length?'<p class="note" style="margin:8px 0 0">Valor total dividido em '+n+"x:</p>"+L.map(function(x){return'<div class="row"><div class="main"><div class="t1">Parcela '+x.installment+'</div><div class="t2">'+(x.status==="pago"?"recebida em "+fISO(x.paid_date):"vence "+fISO(x.due_date))+'</div></div><div class="val">'+brl(x.amount)+"</div></div>"}).join(""):""}
+   /* várias formas de pagamento */
+   var mixOn=false;
+   function mixRow(m,v){var d=document.createElement("div");d.className="mixr";d.innerHTML='<select aria-label="Forma">'+opts(PM,m||"","— forma —")+'</select><input inputmode="decimal" aria-label="Valor desta forma" placeholder="0,00" value="'+(v?mfmt(v):"")+'"><button type="button" class="linklike" aria-label="Remover esta forma">✕</button>';
+    d.querySelector("button").onclick=function(){if(g("mixl").children.length>2){d.remove();mixSum()}};d.querySelector("input").addEventListener("input",mixSum);d.querySelector("select").addEventListener("change",mixSum);g("mixl").appendChild(d)}
+   function mixParts(){return[].map.call(g("mixl").children,function(r){return{m:r.querySelector("select").value,v:parseMoney(r.querySelector("input").value)}})}
+   function mixSum(){var L=mixParts(),t=R2c(L.reduce(function(a,x){return a+(x.v>0?x.v:0)},0)),amt=parseMoney(g("amt").value),ok=amt>0&&Math.abs(t-amt)<0.005;
+    g("mixs").innerHTML="Soma: <b>"+brl(t)+"</b>"+(amt>0?" de "+brl(amt)+(ok?" ✅":Math.abs(t-amt)>=0.005?" · "+(t<amt?"faltam "+brl(R2c(amt-t)):"passou "+brl(R2c(t-amt))):""):"");g("mixadd").hidden=L.length>=4}
+   function mixShow(on){mixOn=on;g("mix").hidden=!on;g("met").hidden=on;g("metl").textContent=on?"Forma de pagamento: várias (abaixo)":"Forma de pagamento";g("mixb").hidden=on||nsplit()>1;if(on&&!g("mixl").children.length){var L=paySplit(p);if(L.length<2){var m0=g("met").value||"dinheiro";L=[{m:m0,v:0},{m:m0==="pix"?"dinheiro":"pix",v:0}]}L.forEach(function(x){mixRow(x.m,x.v)})}if(on)mixSum()}
+   g("mixb").onclick=function(){mixShow(true)};g("mixoff").onclick=function(){mixShow(false)};g("mixadd").onclick=function(){mixRow("",0);mixSum()};g("amt").addEventListener("input",function(){if(mixOn)mixSum()});
+   if(paySplit(p).length>1)mixShow(true);
+   if(g("n"))g("n").addEventListener("change",function(){if(nsplit()>1&&mixOn)mixShow(false);g("mixb").hidden=mixOn||nsplit()>1});
    if(g("n")){g("n").onchange=prev;g("iv").onchange=prev;g("amt").addEventListener("input",prev);g("due").addEventListener("change",prev);g("pd").addEventListener("change",prev)}
    g("st").onchange=function(){stc();prev()};stc();info();prev();
    g("q").onchange=function(){var q=DB.quotes[this.value];if(q){var o=payFromQuote(q);g("cli").value=o.client_name;cid=o.client_id;phone=o.phone;if(!parseMoney(g("amt").value)){var f=quoteFin(q);if(f.free>0)g("amt").value=mfmt(f.free)}}info()};
@@ -1394,7 +1423,13 @@ function payForm(id,pre){var p=id?DB.payments[id]:Object.assign({kind:"pagamento
     var q=DB.quotes[g("q").value];
     if(q&&st!=="cancelado"){var f=quoteFin(q),own=id&&p.status!=="cancelado"&&p.quote_id===q.id?p.amount:0;if(R2c(f.paid+f.pend-own+amt)>f.total+0.009&&!confirm("Com este valor, o total combinado ("+brl(R2c(f.paid+f.pend-own+amt))+") passa do valor do pedido ("+brl(f.total)+"). Salvar mesmo assim?"))return}
     var cn=g("cli").value.trim();if(cid&&DB.clients[cid]&&normS(DB.clients[cid].name)!==normS(cn))cid=null;
-    var o={kind:g("kind").value,installment:inst,amount:amt,method:g("met").value,status:st,paid_date:st==="pago"?g("pd").value:null,due_date:g("due").value,quote_id:g("q").value||null,client_id:cid,client_name:cn,phone:phone,notes:g("notes").value.trim()};
+    var met=g("met").value,split="";
+    if(mixOn&&nsplit()<2){var ML=mixParts().filter(function(x){return x.m||x.v});
+     if(ML.length<2)return err("Formas de pagamento: preencha pelo menos 2 (ou toque em \"usar só uma forma\").");
+     if(ML.some(function(x){return!x.m||!(x.v>0)}))return err("Formas de pagamento: escolha a forma e o valor de cada linha.");
+     if(Math.abs(R2c(ML.reduce(function(a,x){return a+x.v},0))-amt)>=0.005)return err("Formas de pagamento: a soma precisa dar "+brl(amt)+".");
+     split=ML.map(function(x){return x.m+":"+x.v.toFixed(2)}).join(";");met=ML.slice().sort(function(a,b){return b.v-a.v})[0].m}
+    var o={kind:g("kind").value,installment:inst,amount:amt,method:met,split:split,status:st,paid_date:st==="pago"?g("pd").value:null,due_date:g("due").value,quote_id:g("q").value||null,client_id:cid,client_name:cn,phone:phone,notes:g("notes").value.trim()};
     if(!id&&nsplit()>1){var L=plan();L.forEach(function(x){queue("payments",uid(),payPayload(Object.assign({},o,x)))});closeDlg();toast(L.length+" parcelas salvas ("+brl(amt)+" no total).");return}
     var nid=id||uid();queue("payments",nid,payPayload(o));closeDlg();toast(st==="pago"?"Recebimento de "+brl(amt)+" registrado.":"Parcela de "+brl(amt)+" salva.");
     if(!id&&st==="pago")setTimeout(function(){payDlg(nid)},60)}})}
@@ -1441,7 +1476,7 @@ function setPayStatus(id,st){var p=DB.payments[id];if(!p)return;var o=payPayload
 
 function payDlg(id){var p=DB.payments[id];if(!p)return;var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],own=ME.role==="owner";
  dlg(payTitle(p)+" · "+brl(p.amount),'<dl class="kv" style="margin-top:10px"><dt>Situação</dt><dd><span class="badge b-'+st+'">'+PS[st]+"</span></dd>"+
-  [["Cliente",p.client_name],["Telefone",p.phone],["Forma",p.method?PM[p.method]:""],["Vencimento",fISO(p.due_date)],["Recebido em",p.status==="pago"?fISO(p.paid_date):""],["Recibo nº",p.number&&p.status==="pago"?String(p.number).padStart(4,"0"):""],["Observações",p.notes],["Lançado por",p.created_by&&DB.users[p.created_by]]].filter(function(x){return x[1]}).map(function(x){return"<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>"}).join("")+
+  [["Cliente",p.client_name],["Telefone",p.phone],["Forma",payMethodTxt(p,1)],["Vencimento",fISO(p.due_date)],["Recebido em",p.status==="pago"?fISO(p.paid_date):""],["Recibo nº",p.number&&p.status==="pago"?String(p.number).padStart(4,"0"):""],["Observações",p.notes],["Lançado por",p.created_by&&DB.users[p.created_by]]].filter(function(x){return x[1]}).map(function(x){return"<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>"}).join("")+
   (q?'<dt>Pedido</dt><dd><button class="link" id="pd-q">'+esc(quoteNo(q))+" · "+brl(q.total||0)+"</button></dd>":"")+"</dl>"+
   '<div class="actions">'+(p.status==="pendente"?'<button id="pd-paid">Marcar como pago hoje</button>':"")+(p.status==="pago"?'<button id="pd-rec">Recibo (PDF)</button>':"")+(p.status==="pago"&&p.phone?'<button class="s" id="pd-thx">Enviar no WhatsApp</button>':"")+(p.status==="pendente"&&p.phone?'<button class="s" id="pd-wa">Cobrar no WhatsApp</button>':"")+'<button class="s" id="pd-edit">Editar</button>'+(p.status!=="cancelado"?'<button class="s" id="pd-cancel">Cancelar lançamento</button>':"")+(own?'<button class="danger" id="pd-del">Excluir</button>':"")+"</div>"+
   (p.status==="pago"&&!p.number?'<p class="note">O número do recibo aparece quando o lançamento for enviado (precisa de internet).</p>':""),
@@ -1498,7 +1533,7 @@ function reciboPdf(id){var p=DB.payments[id];if(!p||p.status!=="pago")return;var
   d.text("RECIBO",o.M,o.y,21,1,o.SL);if(no)d.text("Nº "+no,o.M+tw("RECIBO",21,1)+10,o.y,10,1,"#57bb8a");
   d.text(brl(p.amount),o.M+o.W,o.y,15,1,o.IK,"r");o.y+=14;
   var txt=payRef(p,q,true);if(p.notes)txt+=". Obs.: "+p.notes;
-  o.kv([["Recebemos de:",p.client_name||"—"],["A quantia de:",brl(p.amount)+" ("+extenso(p.amount)+")"],["Forma de pagamento:",p.method?PM[p.method]:"—"],["Referente a:",txt],["Data:",fISO(p.paid_date)]]);
+  o.kv([["Recebemos de:",p.client_name||"—"],["A quantia de:",brl(p.amount)+" ("+extenso(p.amount)+")"],["Forma de pagamento:",payMethodTxt(p,1)||"—"],["Referente a:",txt],["Data:",fISO(p.paid_date)]]);
   if(f){o.y+=26;o.boxes([["TOTAL DO PEDIDO",brl(f.total)],["TOTAL JÁ RECEBIDO",brl(f.paid)],[f.rest>0.009?"SALDO RESTANTE":"SITUAÇÃO",f.rest>0.009?brl(f.rest):"QUITADO",f.rest>0.009?"#b26a00":"#1e8e5a"]])}
   o.y+=30;wrap("Para clareza, firmamos o presente recibo, dando plena quitação do valor acima recebido.",o.W,10,0).forEach(function(s){d.text(s,o.M,o.y,10,0,o.IK);o.y+=14});
   o.y+=6;d.text(dataLonga(p.paid_date)+".",o.M,o.y,10,0,o.IK);
@@ -1511,7 +1546,7 @@ function reciboPdf(id){var p=DB.payments[id];if(!p||p.status!=="pago")return;var
 function monthData(m){var P=paymentsArr(),t=todayISO(),rec=P.filter(function(p){return p.status==="pago"&&(p.paid_date||"").slice(0,7)===m}).sort(function(a,b){return a.paid_date<b.paid_date?-1:1}),
   pend=P.filter(function(p){return p.status==="pendente"&&(p.due_date||"").slice(0,7)<=m}).sort(function(a,b){return a.due_date<b.due_date?-1:1}),
   apr=quotesArr().filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===m}).sort(function(a,b){return(a.number||0)-(b.number||0)}),by={};
- rec.forEach(function(p){var k=p.method?PM[p.method]:"Não informado";by[k]=by[k]||{n:0,v:0};by[k].n++;by[k].v+=p.amount});
+ rec.forEach(function(p){var L=paySplit(p);if(L.length<2)L=[{m:p.method,v:p.amount}];L.forEach(function(x){var k=x.m&&PM[x.m]?PM[x.m]:"Não informado";by[k]=by[k]||{n:0,v:0};by[k].n++;by[k].v=R2c(by[k].v+x.v)})});
  var sum=function(L,f){return R2c(L.reduce(function(a,x){return a+(f?f(x):x.amount)},0))};
  return{rec:rec,pend:pend,apr:apr,by:by,tRec:sum(rec),tPend:sum(pend),tLate:sum(pend.filter(function(p){return p.due_date<t})),tApr:sum(apr,function(q){return q.total||0}),late:function(p){return p.due_date<t}}}
 function relatorioPdf(m){try{var D=monthData(m),o=fDoc(),d=o.d,mn=monthName(m),cl=function(p){return p.client_name||"—"};
@@ -1521,7 +1556,7 @@ function relatorioPdf(m){try{var D=monthData(m),o=fDoc(),d=o.d,mn=monthName(m),c
   var w=[62,150,161,60,70];
   o.sec("Recebimentos do mês ("+D.rec.length+")");
   if(D.rec.length){o.row(w,["DATA","CLIENTE","REFERENTE A","FORMA","VALOR"],["l","l","l","l","r"],{b:1,col:o.SL});
-   D.rec.forEach(function(p){var q=p.quote_id&&DB.quotes[p.quote_id];o.row(w,[fISO(p.paid_date),cl(p),payRef(p,q)+(p.number?" · recibo nº "+String(p.number).padStart(4,"0"):""),p.method?PM[p.method]:"—",brl(p.amount)],["l","l","l","l","r"])});
+   D.rec.forEach(function(p){var q=p.quote_id&&DB.quotes[p.quote_id];o.row(w,[fISO(p.paid_date),cl(p),payRef(p,q)+(p.number?" · recibo nº "+String(p.number).padStart(4,"0"):""),payMethodTxt(p)||"—",brl(p.amount)],["l","l","l","l","r"])});
    o.row([433,70],["TOTAL RECEBIDO",brl(D.tRec)],["l","r"],{b:1,fill:"#eef7f1"})}
   else{o.y+=14;d.text("Nenhum recebimento registrado neste mês.",o.M,o.y,9.5,0,"#555555");o.y+=6}
   var K=Object.keys(D.by);if(K.length){o.sec("Por forma de pagamento");o.row([313,60,130],["FORMA","QTD","VALOR"],["l","c","r"],{b:1,col:o.SL});
@@ -1539,8 +1574,8 @@ function relatorioPdf(m){try{var D=monthData(m),o=fDoc(),d=o.d,mn=monthName(m),c
  catch(e){toast("Não foi possível gerar o relatório: "+e.message,1)}}
 function relatorioCsv(m){var D=monthData(m),c=function(v){v=String(v==null?"":v);return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},n=function(v){return String(R2c(v).toFixed(2)).replace(".",",")},
   L=[["Tipo","Data","Cliente","Telefone","Referente a","Forma","Situação","Valor (R$)"]];
- D.rec.forEach(function(p){L.push(["Recebido",fISO(p.paid_date),p.client_name,p.phone,payRef(p,p.quote_id&&DB.quotes[p.quote_id]),p.method?PM[p.method]:"","Pago",n(p.amount)])});
- D.pend.forEach(function(p){L.push(["A receber",fISO(p.due_date),p.client_name,p.phone,payRef(p,p.quote_id&&DB.quotes[p.quote_id]),p.method?PM[p.method]:"",D.late(p)?"Atrasado":"A receber",n(p.amount)])});
+ D.rec.forEach(function(p){L.push(["Recebido",fISO(p.paid_date),p.client_name,p.phone,payRef(p,p.quote_id&&DB.quotes[p.quote_id]),payMethodTxt(p,1),"Pago",n(p.amount)])});
+ D.pend.forEach(function(p){L.push(["A receber",fISO(p.due_date),p.client_name,p.phone,payRef(p,p.quote_id&&DB.quotes[p.quote_id]),payMethodTxt(p,1),D.late(p)?"Atrasado":"A receber",n(p.amount)])});
  D.apr.forEach(function(q){L.push(["Pedido aprovado",fD(approvedAt(q)),q.client_name,q.phone,q.number?"Pedido nº "+q.number:"Pedido","","Aprovado",n(q.total||0)])});
  /* proteção contra fórmulas maliciosas ao abrir no Excel (=, +, -, @) */
  var s="﻿"+L.map(function(r){return r.map(function(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v)&&!/^-?\d+(,\d+)?$/.test(v))v="'"+v;return c(v)}).join(";")}).join("\r\n");

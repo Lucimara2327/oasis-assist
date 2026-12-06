@@ -172,3 +172,14 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 /* cliente no topo do orçamento */
 #cli-card .g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 10px}
 #cli-card label{margin-top:0}
+/* várias formas de pagamento */
+button.linklike{background:none!important;border:0!important;color:var(--acc);padding:6px 0!important;margin:4px 0 0!important;width:auto!important;font-weight:600;font-size:.9em;text-decoration:underline;cursor:pointer;box-shadow:none!important}
+.mix{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 12px;margin-top:10px}
+.mixr{display:grid;grid-template-columns:minmax(0,1fr) 7.5em auto;gap:8px;align-items:center;margin-top:8px}
+.mixr select,.mixr input{margin:0!important}
+.mixr button.linklike{text-decoration:none;font-size:1.05em;padding:6px 8px!important;margin:0!important}
+.mixf{display:flex;gap:16px;flex-wrap:wrap}
+/* formulários em 2 colunas: nada passa da borda no celular */
+.f2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.f2>div{min-width:0}
+.f2 input,.f2 select{min-width:0;max-width:100%;width:100%;box-sizing:border-box}

@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS payments (
   installment TEXT,              -- ex.: 2/3
   amount REAL NOT NULL CHECK (amount > 0),
   method TEXT,                   -- pix, dinheiro, cartao_credito...
+  split TEXT,                    -- várias formas: "dinheiro:1000.00;pix:600.00"
   due_date TEXT NOT NULL,        -- vencimento AAAA-MM-DD
   paid_date TEXT,                -- data em que foi pago (vazio = não pago)
   status TEXT NOT NULL DEFAULT 'pendente'

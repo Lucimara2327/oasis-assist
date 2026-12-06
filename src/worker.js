@@ -215,12 +215,25 @@ function cleanPayment(b) {
   if (!(amount > 0)) throw new HttpError(400, "Informe um valor maior que zero");
   const installment = str(b.installment, 7, false, "parcela");
   if (installment && !/^\d{1,2}\/\d{1,2}$/.test(installment)) throw new HttpError(400, "Parcela inválida");
+  /* várias formas no mesmo pagamento: "dinheiro:1000.00;pix:600.00" (2 a 4 partes, soma = valor) */
+  let split = str(b.split, 200, false, "formas de pagamento");
+  if (split) {
+    const parts = split.split(";");
+    if (parts.length < 2 || parts.length > 4) throw new HttpError(400, "Use de 2 a 4 formas de pagamento");
+    let sum = 0;
+    for (const x of parts) {
+      const m = /^([a-z_]{2,20}):(\d{1,9}(?:\.\d{1,2})?)$/.exec(x);
+      if (!m || !m[1] || !PAY_METHODS.includes(m[1]) || !(+m[2] > 0)) throw new HttpError(400, "Formas de pagamento inválidas");
+      sum += Math.round(+m[2] * 100);
+    }
+    if (Math.abs(sum - Math.round(amount * 100)) > 1) throw new HttpError(400, "A soma das formas de pagamento precisa dar o valor total");
+  }
   const due_date = isoDate(b.due_date, "Data de vencimento", true);
   let paid_date = isoDate(b.paid_date, "Data do pagamento", false);
   if (status === "pago" && !paid_date) throw new HttpError(400, "Informe a data do pagamento");
   if (status !== "pago") paid_date = null;
   return {
-    kind, status, method, amount, installment, due_date, paid_date,
+    kind, status, method, split: split || null, amount, installment, due_date, paid_date,
     quote_id: b.quote_id ? uuid(b.quote_id) : null,
     client_id: b.client_id ? uuid(b.client_id) : null,
     client_name: str(b.client_name, 200, false, "cliente"),
