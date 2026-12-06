@@ -278,6 +278,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const [dr] = await Promise.all([pa.waitForEvent("download"), pa.click("#pd-rec")]);
   const rf = require("fs").readFileSync(await dr.path()).toString("latin1");
   ok(/^Recibo-\d{4}-Maria-Souza/.test(dr.suggestedFilename()) && rf.includes("RECIBO") && rf.includes("Recebemos") && rf.includes("Saldo restante"), "Recibo do pagamento em PDF: " + dr.suggestedFilename());
+  ok(rf.includes("PAGO") && rf.includes("parcela 1 de 3") && rf.includes("DETALHES DO PAGAMENTO") && !/referente a parcela/.test(rf), "Recibo novo: selo PAGO, \"à parcela 1 de 3\" e detalhes");
+  if (process.env.SHOTS) require("fs").copyFileSync(await dr.path(), process.env.SHOTS + "/recibo.pdf");
   await pa.evaluate(() => closeDlg());
   await pa.click('[data-ff="mes"]');
   ok((await pa.textContent("#f-kpis")).includes("Recebido em"), "Recebidos no mês");

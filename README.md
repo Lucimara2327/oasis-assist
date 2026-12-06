@@ -45,7 +45,7 @@ No topo do **Novo orçamento** tem o card **Cliente**, com nome e telefone/Whats
 | Lançamentos | Registrar pagamento (de pedido ou avulso), marcar parcela como paga, editar e cancelar. A parcela é preenchida em duas caixinhas ("2 de 3"). No pagamento avulso, **Dividir em** 2x a 12x (mensal, quinzenal ou semanal). |
 | Filtros | A receber, Atrasados, Recebidos no mês (com escolha do mês), **Por pedido** (quanto falta de cada um) e Todos. |
 | Cobrança | Botão **Cobrar no WhatsApp** com mensagem pronta (valor e vencimento). Após receber, botão para confirmar o recebimento ao cliente. |
-| Recibo | **Recibo em PDF** de cada pagamento, com número sequencial, logo, valor por extenso e saldo restante. |
+| Recibo | **Recibo em PDF** de cada pagamento, nas cores da marca: logo, número sequencial, valor em destaque com selo **PAGO**, texto "Recebemos de … referente à parcela 2 de 3 do pedido nº …" (com os itens do pedido), tabela de detalhes (forma, data, total, já recebido, saldo/Quitado), data por extenso, assinatura e rodapé com WhatsApp e Instagram. |
 | Onde aparece | Menu **Financeiro** (no celular: **Mais → Financeiro**), card **A receber** no Início, botão **Financeiro** no orçamento e "falta receber" no cliente. |
 | Permissões | Todos registram pagamentos. Só administradores **excluem**; os outros podem **cancelar** o lançamento. |
 
