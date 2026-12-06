@@ -56,3 +56,11 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Nova página pública `/privacidade` (LGPD), exigida pela Meta para colocar o app do WhatsApp no modo "Ao vivo".
 - Seção "Como pedir a exclusão dos seus dados" em `/privacidade#exclusao` (o endereço `/exclusao-de-dados` leva até ela).
 - A página não roda nenhum script e funciona sem login.
+
+## Coexistência do WhatsApp — botão "Conectar WhatsApp da loja" (06/12/2026)
+- Ajustes → WhatsApp → "Número da loja (coexistência)": campos ID do aplicativo e ID da configuração (Login do Facebook para Empresas) e botão "Conectar WhatsApp da loja".
+- Nova página `/wa-conectar`: abre o cadastro incorporado da Meta no modo coexistência (`featureType: whatsapp_business_app_onboarding`). O WhatsApp continua no celular.
+- O servidor troca o código pelo acesso usando a chave secreta (que nunca vai para o navegador), liga a conta ao webhook (`subscribed_apps`) e pede os contatos e o histórico do celular (`smb_app_data`). O acesso fica guardado só no servidor.
+- Depois de conectado, mensagens de outros números (por exemplo, o número de teste da Meta) são ignoradas.
+- Só esta página carrega o SDK da Meta; o resto do sistema continua sem scripts de fora.
+- Botões para pedir o histórico de novo e para desconectar o número. Tudo fica no histórico de atividades.

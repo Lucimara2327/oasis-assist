@@ -60,12 +60,31 @@ function waCfgHtml(c){var el=$("wa-cfg");if(!el)return;
   '<p class="note">'+(c.has_secret?"🔒 Assinatura da Meta conferida em cada mensagem.":"Sem a chave, o endereço secreto acima protege a conexão. Com a chave, cada mensagem também tem a assinatura conferida.")+"</p>"+
   '<p class="note">'+(c.last_event?"✅ Última mensagem recebida: "+new Date(c.last_event).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+" · "+c.threads+" conversas, "+c.messages+" mensagens":"⏳ Ainda não chegou nenhuma mensagem.")+
   (c.last_error&&Number(c.last_error.split("|")[0])>(c.last_event||0)?'<br><span class="warn">Último problema: '+esc(c.last_error.split("|")[1]||"")+" em "+new Date(Number(c.last_error.split("|")[0])).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+"</span>":"")+"</p>"+
+  waEsHtml(c)+
   '<div class="actions"><button type="button" class="s" id="wa-rot">Trocar endereço</button><button type="button" class="danger" id="wa-dis">Desligar</button></div>';
  $("wa-cu").onclick=function(){cpy(c.hook_url,$("wa-cu"),"Copiar URL",$("wa-url"))};
  $("wa-cv").onclick=function(){cpy(c.verify_token,$("wa-cv"),"Copiar token",$("wa-vt"))};
  $("wa-ss").onclick=function(){var v=$("wa-sec").value.trim();if(!v){toast("Cole a chave secreta (App Secret).",1);return}waCfgPost({app_secret:v},"Chave salva.")};
  $("wa-rot").onclick=function(){if(confirm("Gerar um endereço novo? O antigo para de funcionar e será preciso colar o novo no painel da Meta."))waCfgPost({action:"rotate"},"Endereço novo gerado. Cole no painel da Meta.")};
+ waEsBind(c);
  $("wa-dis").onclick=function(){if(confirm("Desligar o WhatsApp? O assistente para de receber mensagens (as que já chegaram continuam)."))waCfgPost({action:"disconnect"},"WhatsApp desligado.")}}
+/* Coexistência: número da loja conectado pelo cadastro incorporado da Meta */
+function waDt(ms){return new Date(ms).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})}
+function waEsHtml(c){var e=c.es||{},h='<div class="wa-es" id="wa-es"><h4>📱 Número da loja (coexistência)</h4>';
+ if(e.phone_id)return h+'<p class="note">✅ Conectado: <b>'+esc(e.phone||e.phone_id)+"</b>"+(e.name?" · "+esc(e.name):"")+" desde "+waDt(e.at)+
+  (e.sync_at?"<br>📥 Histórico e contatos pedidos em "+waDt(e.sync_at)+".":"")+'<br>O WhatsApp continua funcionando no celular; o assistente recebe as conversas.</p>'+
+  '<div class="actions"><button type="button" class="s" id="wa-sync">Pedir histórico e contatos de novo</button><button type="button" class="danger" id="wa-unlink">Desconectar número</button></div></div>';
+ var ready=e.app_id&&e.config_id&&c.has_secret;
+ return h+'<p class="note">Liga o número da loja <b>sem tirar o WhatsApp do celular</b>. Precisa do <b>ID do aplicativo</b> (Meta → Configurações do app → Básico) e do <b>ID da configuração</b> (Meta → Login do Facebook para Empresas → Configurações).</p>'+
+  '<div class="f2"><div><label for="wa-app">ID do aplicativo</label><input id="wa-app" inputmode="numeric" autocomplete="off" value="'+esc(e.app_id||"")+'" placeholder="Só números"></div>'+
+  '<div><label for="wa-conf">ID da configuração</label><input id="wa-conf" inputmode="numeric" autocomplete="off" value="'+esc(e.config_id||"")+'" placeholder="Só números"></div></div>'+
+  '<button type="button" class="s" id="wa-es-save">Salvar IDs</button>'+
+  (ready?'<a class="btn wa-go" id="wa-go" href="/wa-conectar">Conectar WhatsApp da loja</a>':
+   '<p class="note">'+(c.has_secret?"Salve os dois IDs para liberar o botão de conectar.":"Salve primeiro a chave secreta do app (acima).")+"</p>")+"</div>"}
+function waEsBind(c){var s=$("wa-es-save");if(s)s.onclick=function(){waEsPost({action:"settings",app_id:$("wa-app").value,config_id:$("wa-conf").value},"IDs salvos.")};
+ var y=$("wa-sync");if(y)y.onclick=function(){y.disabled=true;waEsPost({action:"sync"},null,function(r){var sy=r.sync||{};toast(sy.history==="ok"||sy.smb_app_state_sync==="ok"?"Pedido enviado. O histórico chega aos poucos.":"A Meta não aceitou: "+(sy.history||sy.smb_app_state_sync||""),sy.history!=="ok"&&sy.smb_app_state_sync!=="ok")})};
+ var u=$("wa-unlink");if(u)u.onclick=function(){if(confirm("Desconectar o número da loja do assistente? O WhatsApp no celular continua funcionando; as conversas já recebidas ficam guardadas."))waEsPost({action:"unlink"},"Número desconectado do assistente.")}}
+function waEsPost(b,msg,cb){api("/api/wa/es","POST",b).then(function(c){waCfgHtml(c);if(msg)toast(msg);if(cb)cb(c)},function(e){toast(e.message,1);var y=$("wa-sync");if(y)y.disabled=false})}
 function waCfgPost(b,msg){api("/api/wa/config","POST",b).then(function(c){waCfgHtml(c);if(msg)toast(msg);WA.connected=c.connected;WA.loaded=0},function(e){toast(e.message,1)})}
 
 /* ---------- eventos ---------- */

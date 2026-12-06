@@ -206,3 +206,9 @@ details.set[open]>summary{border-bottom:1px solid var(--line)}
 details.set>summary::after{content:none!important;display:none}
 details.set>summary .set-tx small{font-weight:400}
 details.set>summary{color:var(--ink,inherit)}
+
+/* coexistência (Ajustes → WhatsApp) */
+.wa-es{border-top:1px solid var(--line,#d6e4e2);margin-top:14px;padding-top:12px}
+.wa-es h4{margin:0 0 6px;font-size:1rem}
+.wa-es .btn.wa-go{display:block;text-align:center;text-decoration:none;margin-top:10px;padding:12px;border-radius:12px;background:#1877f2;color:#fff;font-weight:600}
+.wa-es .f2{grid-template-columns:minmax(0,1fr)}

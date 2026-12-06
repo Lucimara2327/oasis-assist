@@ -456,6 +456,62 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   const rmc = await pb.request.get(BASE + "/api/wa/config"), rmt2 = await pb.request.get(BASE + "/api/wa/threads");
   ok(rmc.status() === 403 && rmt2.status() === 200, "Membro vê as conversas mas não vê o endereço secreto (" + rmc.status() + "/" + rmt2.status() + ")");
 
+  // ===== Coexistência: botão "Conectar WhatsApp da loja" (Meta simulada em GRAPH_BASE) =====
+  const GL = []; const http = require("http");
+  const gsrv = http.createServer((q, s) => { const u = new URL(q.url, "http://x"); GL.push({ m: q.method, p: u.pathname, q: Object.fromEntries(u.searchParams), auth: q.headers.authorization || "" });
+    const J = (o, st) => { s.writeHead(st || 200, { "content-type": "application/json" }); s.end(JSON.stringify(o)); };
+    if (u.pathname.endsWith("/oauth/access_token")) return u.searchParams.get("code") === "codigo-bom-123" ? J({ access_token: "EAAteste" + "x".repeat(50), token_type: "bearer" }) : J({ error: { message: "Invalid verification code format." } }, 400);
+    if (u.pathname.endsWith("/debug_token")) return J({ data: { granular_scopes: [{ scope: "whatsapp_business_management", target_ids: ["111222333444"] }] } });
+    if (u.pathname.endsWith("/111222333444/phone_numbers")) return J({ data: [{ id: "999888777666" }] });
+    if (u.pathname.endsWith("/999888777666")) return J({ display_phone_number: "+55 75 8815-9008", verified_name: "Oásis Vidros", id: "999888777666" });
+    if (u.pathname.endsWith("/subscribed_apps") || u.pathname.endsWith("/smb_app_data")) return J({ success: true });
+    J({ error: { message: "rota desconhecida" } }, 404); });
+  await new Promise(r => gsrv.listen(8790, "127.0.0.1", r));
+  await pa.evaluate(() => go("settings")); await openSets(pa); await pa.waitForSelector("#wa-es-save"); await sleep(800);
+  ok(!(await pa.$("#wa-go")), "Botão de conectar só aparece depois de salvar os IDs");
+  await pa.fill("#wa-app", "abc"); await pa.click("#wa-es-save"); await sleep(600);
+  ok(!(await pa.$("#wa-go")), "ID inválido é recusado");
+  await pa.fill("#wa-app", "998975696230640"); await pa.fill("#wa-conf", "1234567890123"); await pa.click("#wa-es-save"); await pa.waitForSelector("#wa-go");
+  ok((await pa.getAttribute("#wa-go", "href")) === "/wa-conectar", "IDs salvos liberam o botão 'Conectar WhatsApp da loja'");
+  await pa.screenshot({ path: SHOTS + "/wa-coex-ajustes.png", fullPage: false });
+  const wc = await pa.request.get(BASE + "/wa-conectar"); const wch = wc.headers(); const wcsp = wch["content-security-policy"] || "";
+  ok(wc.status() === 200 && /connect\.facebook\.net/.test(wcsp) && !/unsafe-inline'[^;]*;?\s*$/.test(wcsp.split("script-src")[1].split(";")[0]) && wch["cross-origin-opener-policy"] === "same-origin-allow-popups", "Página de conexão: SDK só da Meta, sem script embutido, janela da Meta pode responder");
+  const mainCsp = (await pa.request.get(BASE + "/")).headers()["content-security-policy"] || "";
+  ok(!/facebook/.test(mainCsp), "O resto do sistema continua sem nenhum script de fora");
+  const pw = await pa.context().newPage(); await pw.route("https://connect.facebook.net/**", r => r.fulfill({ contentType: "text/javascript", body: "window.FB={init:function(){},login:function(cb,o){window.__fbopts=o;cb({authResponse:{code:'codigo-bom-123'}})}};setTimeout(function(){fbAsyncInit()},10)" }));
+  await pw.goto(BASE + "/wa-conectar"); await pw.waitForSelector("#go:not([disabled])");
+  await pw.screenshot({ path: SHOTS + "/wa-conectar.png", fullPage: true });
+  await pw.click("#go"); await pw.waitForSelector(".ok", { timeout: 20000 });
+  const opts = await pw.evaluate(() => window.__fbopts);
+  ok(opts && opts.config_id === "1234567890123" && opts.extras.featureType === "whatsapp_business_app_onboarding", "Abre a janela da Meta no modo coexistência (WhatsApp Business app)");
+  ok(/8815-9008/.test(await pw.textContent("#st")), "Número da loja conectado e mostrado na tela");
+  const tkr = GL.find(x => x.p.endsWith("/oauth/access_token"));
+  ok(tkr && tkr.q.client_secret === SECRET && tkr.q.client_id === "998975696230640", "Código trocado no servidor com a chave secreta (ela nunca vai para o navegador)");
+  ok(GL.some(x => x.m === "POST" && x.p.endsWith("/111222333444/subscribed_apps") && /^Bearer EAAteste/.test(x.auth)), "Conta do WhatsApp ligada ao webhook do app");
+  ok(GL.filter(x => x.m === "POST" && x.p.endsWith("/999888777666/smb_app_data")).map(x => x.q.sync_type).sort().join() === "history,smb_app_state_sync", "Pede à Meta os contatos e o histórico do celular");
+  const cfgN = await pa.evaluate(() => api("/api/wa/config"));
+  ok(cfgN.es.phone_id === "999888777666" && !JSON.stringify(cfgN).includes("EAAteste"), "O acesso da Meta fica guardado só no servidor (não aparece para o navegador)");
+  // depois de conectar: eventos de outro número (ex.: número de teste) são ignorados
+  const other = JSON.stringify(env("messages", { messages: [{ from: "5575912345678", id: "wamid.X9", timestamp: String(T0), type: "text", text: { body: "teste de outro número" } }] }));
+  const mine = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: "999888777666" }, messages: [{ from: "5575912345678", id: "wamid.X10", timestamp: String(T0), type: "text", text: { body: "Oi, da loja!" } }] } }] }] });
+  const sg = d => "sha256=" + require("crypto").createHmac("sha256", SECRET).update(d).digest("hex");
+  await pa.request.post(hp, { headers: { "content-type": "application/json", "x-hub-signature-256": sg(other) }, data: other });
+  let th3 = await pa.evaluate(() => api("/api/wa/threads"));
+  ok(!th3.threads.some(x => x.phone === "5575912345678"), "Mensagem de outro número (teste da Meta) é ignorada depois de conectar a loja");
+  await pa.request.post(hp, { headers: { "content-type": "application/json", "x-hub-signature-256": sg(mine) }, data: mine });
+  th3 = await pa.evaluate(() => api("/api/wa/threads"));
+  ok(th3.threads.some(x => x.phone === "5575912345678" && /da loja/.test(x.last_body)), "Mensagem do número da loja chega normalmente");
+  const esBad = await pa.evaluate(() => api("/api/wa/es", "POST", { action: "finish", code: "codigo-ruim-999" }).then(() => "ok", e => e.message));
+  ok(/Meta recusou/.test(esBad), "Código inválido mostra erro claro (" + esBad + ")");
+  const pbEs = await pb.request.post(BASE + "/api/wa/es", { headers: { "x-oasis": "1" }, data: { action: "unlink" } });
+  ok(pbEs.status() === 403, "Membro não consegue mexer na conexão do número (" + pbEs.status() + ")");
+  await pa.evaluate(() => go("settings")); await openSets(pa); await pa.waitForSelector("#wa-unlink");
+  await pa.click("#wa-unlink"); await pa.waitForSelector("#wa-es-save");
+  ok(!(await pa.evaluate(() => api("/api/wa/config"))).es.phone_id, "Desconectar o número limpa a conexão");
+  const esAud = await pa.evaluate(() => api("/api/audit").then(r => (Array.isArray(r) ? r : r.rows || []).map(x => x.action).join("|")));
+  ok(/conectou/.test(esAud) && /desconectou/.test(esAud), "Conectar e desconectar aparecem no histórico de atividades");
+  await pw.close(); gsrv.close();
+
   // ===== Pagamento avulso: parcela "2 de 3" e dividir em vezes =====
   await pa.evaluate(() => go("newpay")); await pa.waitForSelector("#pf-amt");
   await pa.fill("#pf-cli", "Cliente Parcelas"); await pa.fill("#pf-amt", "500"); await pa.fill("#pf-in", "2");

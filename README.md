@@ -241,3 +241,11 @@ No painel da Cloudflare: **Workers & Pages → oasis-assist → Settings → Bui
 - Endereço público: `/privacidade` (sem login). Exclusão de dados: `/privacidade#exclusao` ou `/exclusao-de-dados`.
 - Na Meta: Configurações do app → Básico → "URL da Política de Privacidade" e "URL de instruções de exclusão de dados".
 - Para mudar o texto: `PRIVACY_HTML` no fim de `src/worker.js` (atualize também `PRIVACY_UPDATED`).
+
+## WhatsApp — coexistência (número da loja no celular + no sistema)
+1. Meta → Login do Facebook para Empresas → Configurações: criar uma configuração a partir do modelo do **Cadastro incorporado do WhatsApp** e copiar o **ID da configuração**.
+2. Meta → Login do Facebook para Empresas → Configurações do produto: ligar "Login com o SDK do JavaScript" e colocar `https://oasis-assist.maralucy690.workers.dev/` em "Domínios permitidos para o SDK do JavaScript".
+3. Oásis Assist → Ajustes → WhatsApp: colar o ID do aplicativo e o ID da configuração → Salvar IDs → **Conectar WhatsApp da loja**.
+4. No webhook da Meta, assinar: `messages`, `smb_message_echoes`, `history`, `smb_app_state_sync`.
+- O histórico do celular só pode ser pedido nas primeiras 24 horas depois de conectar.
+- Testes locais: `wrangler dev ... --var GRAPH_BASE:http://127.0.0.1:8790` (o e2e sobe uma Meta simulada nessa porta).

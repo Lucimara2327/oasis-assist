@@ -371,11 +371,14 @@ async function waFindClient(env, phone) {
   return null;
 }
 
-async function waProcess(env, payload) {
+async function waProcess(env, payload, cfg) {
   const now = Date.now(), msgs = [], contacts = [], names = {};
-  let events = 0;
+  const onlyPhone = cfg && cfg.phone_id;
+  let events = 0, skipped = 0;
   for (const entry of (payload && payload.entry) || []) for (const ch of entry.changes || []) {
     const v = ch.value || {}, f = ch.field;
+    // depois que o número da loja foi conectado, ignora eventos de outros números (ex.: número de teste da Meta)
+    if (onlyPhone && v.metadata && v.metadata.phone_number_id && String(v.metadata.phone_number_id) !== onlyPhone) { skipped++; continue; }
     if (f === "messages") {
       for (const c of v.contacts || []) if (c && c.wa_id && c.profile && c.profile.name) names[waPhone(c.wa_id)] = String(c.profile.name).slice(0, 120);
       for (const m of v.messages || []) if (m && m.id && m.from) msgs.push({ id: String(m.id).slice(0, 200), phone: waPhone(m.from), dir: "in", type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: false });
@@ -432,7 +435,7 @@ async function waProcess(env, payload) {
   for (const c of contacts) if (c.phone && c.name) {
     await env.DB.prepare("UPDATE clients SET name=?,version=version+1,updated_at=?,updated_by='whatsapp' WHERE id=(SELECT client_id FROM wa_threads WHERE phone=?) AND created_by='whatsapp' AND deleted=0 AND name<>?").bind(c.name, now, c.phone, c.name).run();
   }
-  return { events, msgs: msgs.length, contacts: contacts.length };
+  return { events, skipped, msgs: msgs.length, contacts: contacts.length };
 }
 
 async function waHook(req, env, url) {
@@ -457,11 +460,44 @@ async function waHook(req, env, url) {
   }
   let payload; try { payload = JSON.parse(raw); } catch { return new Response("Bad JSON", { status: 400, headers: SEC_HEADERS }); }
   try {
-    const r = await waProcess(env, payload);
+    const r = await waProcess(env, payload, cfg);
     await waSet(env, "last_event", Date.now() + "|" + r.msgs + "|" + r.contacts);
   } catch (e) { console.error("wa", e); await waSet(env, "last_error", Date.now() + "|erro ao processar"); return new Response("Error", { status: 500, headers: SEC_HEADERS }); }
   return new Response("ok", { headers: { "Content-Type": "text/plain", ...SEC_HEADERS } });
 }
+// ---------- Coexistência (cadastro incorporado da Meta) ----------
+const GRAPH_V = "v25.0";
+async function graphReq(u, method, token) {
+  let r;
+  try { r = await fetch(u, { method, headers: token ? { Authorization: "Bearer " + token } : {}, signal: AbortSignal.timeout(15000) }); }
+  catch { throw new HttpError(502, "Não foi possível falar com a Meta agora. Tente de novo em instantes."); }
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok || j.error) {
+    const msg = (j.error && (j.error.error_user_msg || j.error.message)) || "HTTP " + r.status;
+    throw new HttpError(502, "A Meta recusou: " + String(msg).replace(/[A-Za-z0-9]{40,}/g, "…").slice(0, 200));
+  }
+  return j;
+}
+async function waSyncReq(env, G, phoneId, tok) {
+  const res = {};
+  for (const t of ["smb_app_state_sync", "history"]) {
+    try {
+      await graphReq(G + "/" + phoneId + "/smb_app_data?" + new URLSearchParams({ messaging_product: "whatsapp", sync_type: t }), "POST", tok);
+      res[t] = "ok";
+    } catch (e) { res[t] = e.message; }
+  }
+  if (res.history === "ok" || res.smb_app_state_sync === "ok") await waSet(env, "sync_at", Date.now());
+  return res;
+}
+async function waCfgJson(env, url) {
+  const c = await waCfg(env);
+  const [nt, nm] = await env.DB.batch([env.DB.prepare("SELECT COUNT(*) AS n FROM wa_threads"), env.DB.prepare("SELECT COUNT(*) AS n FROM wa_msgs")]);
+  return { connected: !!c.token, hook_url: c.token ? url.origin + "/api/wa/hook/" + c.token : null, verify_token: c.token || null, has_secret: !!c.app_secret,
+    last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, last_error: c.last_error || null, threads: nt.results[0].n, messages: nm.results[0].n,
+    es: { app_id: c.es_app_id || null, config_id: c.es_config_id || null, phone_id: c.phone_id || null, phone: c.phone_display || null, name: c.phone_name || null,
+      at: c.es_at ? Number(c.es_at) : null, sync_at: c.sync_at ? Number(c.sync_at) : null, has_token: !!c.es_token, connect_url: url.origin + "/wa-conectar" } };
+}
+
 function waPhoneParam(v) { const d = digits(v); if (d.length < 8 || d.length > 20) throw new HttpError(400, "Número inválido"); return d; }
 
 // ---------- rotas ----------
@@ -656,17 +692,71 @@ async function api(req, env, url) {
     if (m === "POST") {
       const b = await body(req);
       if (b.action === "create" || b.action === "rotate") await waSet(env, "token", b64u(rand(24)));
-      else if (b.action === "disconnect") { await waSet(env, "token", null); await waSet(env, "app_secret", null); }
+      else if (b.action === "disconnect") { for (const k of ["token", "app_secret", "es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at"]) await waSet(env, k, null); }
       else if (b.app_secret !== undefined) {
         const sec = str(b.app_secret, 200, false, "App Secret");
         if (sec && !/^[A-Za-z0-9]{16,128}$/.test(sec)) throw new HttpError(400, "App Secret inválido: copie só as letras e números do painel da Meta");
         await waSet(env, "app_secret", sec || null);
       } else throw new HttpError(400, "Ação inválida");
     }
-    const c = await waCfg(env);
-    const [nt, nm] = await env.DB.batch([env.DB.prepare("SELECT COUNT(*) AS n FROM wa_threads"), env.DB.prepare("SELECT COUNT(*) AS n FROM wa_msgs")]);
-    return json({ connected: !!c.token, hook_url: c.token ? url.origin + "/api/wa/hook/" + c.token : null, verify_token: c.token || null, has_secret: !!c.app_secret,
-      last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, last_error: c.last_error || null, threads: nt.results[0].n, messages: nm.results[0].n });
+    return json(await waCfgJson(env, url));
+  }
+  if (p === "/api/wa/es") {
+    requireOwner(user);
+    if (m !== "POST") throw new HttpError(405, "Método não permitido");
+    const b = await body(req), c = await waCfg(env);
+    if (b.action === "settings") {
+      const app = digits(String(b.app_id || "")), conf = digits(String(b.config_id || ""));
+      if (app.length < 8 || app.length > 25) throw new HttpError(400, "ID do aplicativo inválido (só números)");
+      if (conf.length < 8 || conf.length > 25) throw new HttpError(400, "ID da configuração inválido (só números)");
+      await waSet(env, "es_app_id", app); await waSet(env, "es_config_id", conf);
+      await audit(env, user, "alterou", "whatsapp", "es", "configuração da coexistência");
+    } else if (b.action === "finish") {
+      if (!c.token) throw new HttpError(400, "Gere primeiro o endereço do webhook");
+      if (!c.app_secret) throw new HttpError(400, "Salve primeiro a chave secreta do app (App Secret)");
+      if (!c.es_app_id) throw new HttpError(400, "Salve primeiro o ID do aplicativo e o ID da configuração");
+      const code = String(b.code || "");
+      if (!/^[A-Za-z0-9_\-.#]{10,2000}$/.test(code)) throw new HttpError(400, "Código da Meta inválido. Tente conectar de novo.");
+      const idOk = v => /^\d{5,25}$/.test(String(v || ""));
+      let phoneId = idOk(b.phone_number_id) ? String(b.phone_number_id) : "", wabaId = idOk(b.waba_id) ? String(b.waba_id) : "";
+      const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+      // 1) troca o código por um token (o App Secret nunca sai do servidor)
+      const tk = await graphReq(G + "/oauth/access_token?" + new URLSearchParams({ client_id: c.es_app_id, client_secret: c.app_secret, code }), "GET");
+      if (!tk.access_token) throw new HttpError(502, "A Meta não devolveu o acesso. Tente conectar de novo.");
+      const tok = String(tk.access_token);
+      // 2) se a janela da Meta não informou a conta, descobre pelo próprio token
+      if (!wabaId) {
+        const dbg = await graphReq(G + "/debug_token?" + new URLSearchParams({ input_token: tok }), "GET", c.es_app_id + "|" + c.app_secret);
+        const gs = (dbg.data && dbg.data.granular_scopes) || [];
+        const sc = gs.find(x => x.scope === "whatsapp_business_management") || gs.find(x => x.scope === "whatsapp_business_messaging");
+        if (sc && sc.target_ids && idOk(sc.target_ids[0])) wabaId = String(sc.target_ids[0]);
+      }
+      if (!wabaId) throw new HttpError(502, "Não foi possível identificar a conta do WhatsApp. Tente conectar de novo.");
+      if (!phoneId) {
+        const pn = await graphReq(G + "/" + wabaId + "/phone_numbers?fields=id,display_phone_number,verified_name", "GET", tok);
+        const first = (pn.data || [])[0]; if (first && idOk(first.id)) phoneId = String(first.id);
+      }
+      if (!phoneId) throw new HttpError(502, "Não foi possível identificar o número. Tente conectar de novo.");
+      const info = await graphReq(G + "/" + phoneId + "?fields=display_phone_number,verified_name", "GET", tok).catch(() => ({}));
+      // 3) liga os avisos (webhook) desta conta ao nosso app
+      await graphReq(G + "/" + wabaId + "/subscribed_apps", "POST", tok);
+      await waSet(env, "es_token", tok); await waSet(env, "phone_id", phoneId); await waSet(env, "waba_id", wabaId);
+      await waSet(env, "phone_display", String(info.display_phone_number || "").slice(0, 40));
+      await waSet(env, "phone_name", String(info.verified_name || "").slice(0, 120));
+      await waSet(env, "es_at", Date.now());
+      // 4) pede os contatos e o histórico do app (a Meta só aceita nas primeiras 24 horas)
+      const sync = await waSyncReq(env, G, phoneId, tok);
+      await audit(env, user, "conectou", "whatsapp", phoneId, "número da loja no modo coexistência" + (info.display_phone_number ? " (" + info.display_phone_number + ")" : ""));
+      const out = await waCfgJson(env, url); out.sync = sync; return json(out);
+    } else if (b.action === "sync") {
+      if (!c.phone_id || !c.es_token) throw new HttpError(400, "Nenhum número conectado");
+      const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+      const out = await waCfgJson(env, url); out.sync = await waSyncReq(env, G, c.phone_id, c.es_token); return json(out);
+    } else if (b.action === "unlink") {
+      for (const k of ["es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at"]) await waSet(env, k, null);
+      await audit(env, user, "desconectou", "whatsapp", c.phone_id || "", "número da loja (coexistência)");
+    } else throw new HttpError(400, "Ação inválida");
+    return json(await waCfgJson(env, url));
   }
   if (p === "/api/wa/threads" && m === "GET") {
     requireUser(user);
@@ -843,6 +933,12 @@ export default {
     if (url.pathname === "/privacidade" || url.pathname === "/privacidade/") {
       return new Response(PRIVACY_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", ...SEC_HEADERS } });
     }
+    if (url.pathname === "/wa-conectar" || url.pathname === "/wa-conectar/") {
+      return new Response(WA_CONNECT_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...SEC_HEADERS, ...WA_CONNECT_HEADERS } });
+    }
+    if (url.pathname === "/wa-conectar.js") {
+      return new Response(WA_CONNECT_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", ...SEC_HEADERS } });
+    }
     if (url.pathname === "/exclusao-de-dados" || url.pathname === "/exclusao-de-dados/") {
       return new Response(null, { status: 302, headers: { Location: "/privacidade#exclusao", ...SEC_HEADERS } });
     }
@@ -943,3 +1039,77 @@ footer{color:var(--mute);font-size:.85rem;text-align:center;margin-top:24px}
 
 <footer>Oásis Vidros · CNPJ 53.207.252/0001-52</footer>
 </main></body></html>`;
+
+// ---------- Página "Conectar WhatsApp da loja" (coexistência) ----------
+// Só esta página carrega o SDK da Meta; o resto do sistema continua sem scripts de fora.
+const WA_CONNECT_HEADERS = {
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.facebook.com https://*.fbcdn.net; connect-src 'self' https://*.facebook.com; frame-src https://*.facebook.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+const WA_CONNECT_HTML = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conectar WhatsApp da loja · Oásis Assist</title><meta name="robots" content="noindex">
+<style>
+:root{--bg:#f4f8f7;--card:#fff;--ink:#14302e;--mute:#557371;--acc:#0a6b66;--line:#d6e4e2;--ok:#1e7d4f;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#04292c;--card:#08383a;--ink:#e6f4f2;--mute:#9cc0bc;--acc:#34d9c3;--line:#145150;--ok:#5fd39a;--err:#ff8a80}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:620px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px}.logo{width:44px;height:44px;border-radius:12px;flex:none}
+h1{font-size:clamp(1.3rem,5vw,1.7rem);line-height:1.2;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 14px}
+ol{padding-left:1.2em;margin:8px 0}li{margin:6px 0}
+button,.btn{display:block;width:100%;min-height:52px;border:0;border-radius:12px;background:#1877f2;color:#fff;font:600 1.05rem system-ui,sans-serif;cursor:pointer;text-align:center;text-decoration:none;line-height:52px;padding:0 14px}
+button:disabled{opacity:.55;cursor:wait}.btn.s{background:transparent;color:var(--acc);border:1px solid var(--acc);margin-top:10px}
+.note{color:var(--mute);font-size:.92rem}.ok{color:var(--ok);font-weight:600}.err{color:var(--err);font-weight:600}
+</style></head><body><main>
+<header><img class="logo" src="/icon.svg" alt=""><h1>Conectar WhatsApp da loja</h1></header>
+<div class="card" id="st"><p class="note">Carregando…</p></div>
+<div class="card"><b>Como funciona (coexistência)</b>
+<ol><li>Clique no botão azul. Abre uma janela <b>da própria Meta</b> (Facebook).</li>
+<li>Entre com o Facebook da administradora do portfólio <b>Oásis Vidros</b>.</li>
+<li>Escolha <b>"Conectar seu app WhatsApp Business"</b> e informe o número da loja.</li>
+<li>No celular da loja, o WhatsApp Business mostra um <b>QR code / confirmação</b>: siga as instruções do celular.</li>
+<li>Aceite compartilhar o <b>histórico de conversas</b> (opcional, mas recomendado).</li></ol>
+<p class="note">🔒 O WhatsApp continua funcionando normalmente no celular. Senhas e códigos são digitados só nas telas da Meta e do WhatsApp — o Oásis Assist nunca vê.</p></div>
+<a class="btn s" href="/">Voltar para o Oásis Assist</a>
+</main><script src="/wa-conectar.js"></script></body></html>`;
+const WA_CONNECT_JS = `(function(){"use strict";
+var st=document.getElementById("st"),CFG=null,ES={code:null,data:null,sent:false,t:null};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function show(h){st.innerHTML=h}
+function api(path,data){return fetch(path,{method:data?"POST":"GET",credentials:"same-origin",headers:data?{"Content-Type":"application/json","X-Oasis":"1"}:{},body:data?JSON.stringify(data):undefined})
+ .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok){var e=new Error(j.error||("Erro "+r.status));e.status=r.status;throw e}return j})})}
+function dt(ms){return new Date(ms).toLocaleString("pt-BR",{timeZone:"America/Bahia",dateStyle:"short",timeStyle:"short"})}
+function render(){var e=CFG.es||{};
+ if(!CFG.connected||!CFG.has_secret||!e.app_id||!e.config_id){show('<p class="err">Falta configurar.</p><p>No Oásis Assist, em <b>Ajustes → WhatsApp</b>, preencha: endereço do webhook, chave secreta do app, <b>ID do aplicativo</b> e <b>ID da configuração</b>. Depois volte aqui.</p>');return}
+ var h=e.phone_id?'<p class="ok">✅ Conectado: '+esc(e.phone||e.phone_id)+(e.name?" · "+esc(e.name):"")+'</p><p class="note">Desde '+dt(e.at)+'. Para trocar de número, desconecte em Ajustes → WhatsApp e conecte de novo.</p>':
+  '<p>Tudo pronto para conectar o número da loja <b>sem tirar o WhatsApp do celular</b>.</p><button id="go" disabled>Carregando a Meta…</button><p class="note" id="msg"></p>';
+ show(h);if(!e.phone_id)loadSdk(e.app_id)}
+function loadSdk(appId){
+ window.fbAsyncInit=function(){FB.init({appId:appId,autoLogAppEvents:true,xfbml:false,version:"${GRAPH_V}"});var b=document.getElementById("go");if(b){b.disabled=false;b.textContent="Conectar WhatsApp da loja";b.onclick=start}};
+ var s=document.createElement("script");s.src="https://connect.facebook.net/pt_BR/sdk.js";s.async=true;s.crossOrigin="anonymous";
+ s.onerror=function(){var m=document.getElementById("msg");if(m)m.innerHTML='<span class="err">Não foi possível carregar a Meta. Verifique a internet ou desative bloqueadores de anúncio nesta página.</span>'};
+ document.head.appendChild(s)}
+function msg(h){var m=document.getElementById("msg");if(m)m.innerHTML=h}
+window.addEventListener("message",function(ev){var host="";try{host=new URL(ev.origin).hostname}catch(x){return}
+ if(!/(^|\\.)facebook\\.com$/.test(host))return;var d;try{d=typeof ev.data==="string"?JSON.parse(ev.data):ev.data}catch(x){return}
+ if(!d||d.type!=="WA_EMBEDDED_SIGNUP")return;
+ if(/^FINISH/.test(d.event||"")){ES.data=d.data||{};tryFinish()}
+ else if(d.event==="CANCEL"){msg('Conexão cancelada'+(d.data&&d.data.current_step?" (etapa: "+esc(d.data.current_step)+")":"")+'. Pode tentar de novo.');reset()}
+ else if(d.event==="ERROR"){msg('<span class="err">A Meta informou um erro: '+esc(d.data&&d.data.error_message||"desconhecido")+'</span>');reset()}});
+function reset(){var b=document.getElementById("go");if(b){b.disabled=false;b.textContent="Conectar WhatsApp da loja"}}
+function start(){var b=document.getElementById("go");b.disabled=true;b.textContent="Aguardando a janela da Meta…";ES={code:null,data:null,sent:false,t:null};msg("");
+ FB.login(function(r){if(r&&r.authResponse&&r.authResponse.code){ES.code=r.authResponse.code;tryFinish();ES.t=setTimeout(function(){tryFinish(true)},8000)}
+  else{msg("A janela foi fechada antes de terminar. Pode tentar de novo.");reset()}},
+  {config_id:CFG.es.config_id,response_type:"code",override_default_response_type:true,extras:{setup:{},featureType:"whatsapp_business_app_onboarding",sessionInfoVersion:"3"}})}
+function tryFinish(force){if(ES.sent||!ES.code||(!ES.data&&!force))return;ES.sent=true;clearTimeout(ES.t);
+ var b=document.getElementById("go");if(b)b.textContent="Finalizando…";msg("Ligando o número ao Oásis Assist…");
+ var d=ES.data||{};api("/api/wa/es",{action:"finish",code:ES.code,phone_number_id:d.phone_number_id||"",waba_id:d.waba_id||""}).then(function(c){CFG=c;render();
+  var sy=c.sync||{},ok=sy.history==="ok"||sy.smb_app_state_sync==="ok";
+  st.innerHTML+='<p class="note">'+(ok?"📥 Pedimos à Meta os contatos e o histórico de conversas. Eles chegam aos poucos (pode levar algumas horas).":"⚠️ O número foi conectado, mas o pedido do histórico não foi aceito agora: "+esc(sy.history||"")+". Dá para pedir de novo em Ajustes → WhatsApp (em até 24 horas).")+'</p>'},
+  function(e){msg('<span class="err">'+esc(e.message)+'</span>');reset()})}
+api("/api/wa/config").then(function(c){CFG=c;render()},function(e){
+ if(e.status===401)show('<p class="err">Entre no Oásis Assist primeiro.</p><a class="btn" href="/">Entrar</a>');
+ else if(e.status===403)show('<p class="err">Só administradores podem conectar o WhatsApp.</p>');
+ else show('<p class="err">'+esc(e.message)+'</p>')})})();`;
