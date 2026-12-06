@@ -146,6 +146,9 @@
    <button id="inv-new">Gerar convite</button>
    <div id="inv-out" hidden><p class="note">Envie este link para a pessoa. Ele vale por 7 dias e só pode ser usado uma vez. Por segurança, ele aparece só agora.</p><div class="codebox" id="inv-link"></div><div class="actions"><button id="inv-copy">Copiar link</button><button class="s" id="inv-wa">Enviar pelo WhatsApp</button></div></div>
   </div>
+  <div class="card" id="aud-card"><h2 style="margin-top:0">🕓 Histórico de atividades</h2><p class="note">Quem criou, alterou, excluiu ou cobrou algo, e quem entrou no app. Só administradores veem.</p>
+   <label for="aud-user">Pessoa</label><select id="aud-user"><option value="">Todas</option></select>
+   <div id="aud-list" class="list" style="margin-top:10px"></div><button class="s btn-inline" id="aud-more" hidden>Carregar mais</button></div>
   <div class="card" id="wa-card"><h2 style="margin-top:0">WhatsApp</h2><div id="wa-cfg"><p class="empty">Carregando…</p></div></div>
   <div class="card"><h2 style="margin-top:0">💾 Cópia de segurança</h2><p class="note">Baixa um arquivo com todos os clientes, orçamentos e preços. Guarde em local seguro: ele contém dados pessoais dos clientes (LGPD).</p><p class="note" id="bk-last"></p><div class="actions"><button id="backup">Baixar cópia completa</button><button class="s" id="backup-cli">Clientes em planilha</button></div><p class="note">Dica: faça uma cópia por mês e guarde no Google Drive ou no e-mail. A <b>cópia completa</b> guarda tudo (clientes, orçamentos, agenda, financeiro e preços). A <b>planilha</b> abre no Excel / Google Planilhas.</p></div>
  </div>

@@ -529,6 +529,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const [bkc] = await Promise.all([pa.waitForEvent("download"), pa.click("#backup-cli")]);
   const bkcsv = require("fs").readFileSync(await bkc.path(), "utf8");
   ok(bkcsv.startsWith("\ufeffNome;Telefone;WhatsApp") && bkcsv.includes("Maria Souza"), "Clientes em planilha (CSV)");
+  // ===== Histórico de atividades =====
+  await pa.request.post(BASE + "/api/login", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { email: "dono@teste.com", password: "senha-errada-123" } }).catch(() => {});
+  await pa.evaluate(() => go("settings")); await pa.evaluate(() => { AUD.t = 0; audLoad(true); }); await sleep(1200);
+  const aud = await pa.textContent("#aud-list");
+  ok(/entrou/.test(aud) && /criou/.test(aud) && /cobrou no WhatsApp/.test(aud) && /baixou a cópia/.test(aud) && /senha errada/.test(aud), "Histórico mostra entradas, criações, cobranças, cópias e senha errada");
+  ok(/situação: a receber → pago|alterou/.test(aud), "Histórico mostra o que mudou (ex.: situação a receber → pago)");
+  const audM = await pb.request.get(BASE + "/api/audit");
+  ok(audM.status() === 403, "Membro não vê o histórico (" + audM.status() + ")");
+  if (process.env.SHOTS) { await (await pa.$("#aud-card")).scrollIntoViewIfNeeded(); await pa.screenshot({ path: process.env.SHOTS + "/d-audit.png" }); }
   // cliente no topo do orçamento
   await pa.evaluate(() => go("calc"));
   ok(await pa.isVisible("#cli-card #cli") && await pa.isVisible("#cli-card #fone"), "Cliente e telefone aparecem no topo do orçamento");

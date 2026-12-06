@@ -243,6 +243,39 @@ function cleanPayment(b) {
   };
 }
 
+// ---------- Histórico de atividades (quem fez o quê) ----------
+// Fica só no servidor; só administradores leem. Nunca guarda senha, código de convite ou texto de mensagem.
+const AUD_LBL = {
+  clients: { name: "nome", phone: "telefone", whatsapp: "WhatsApp", email: "e-mail", doc: "CPF/CNPJ", address: "endereço", district: "bairro", city: "cidade", cep: "CEP", notes: "observações" },
+  quotes: { client_name: "cliente", phone: "telefone", status: "situação", total: "valor", data: "itens", text: "texto" },
+  events: { kind: "tipo", status: "situação", date: "data", time: "hora", title: "título", client_name: "cliente", address: "endereço" },
+  payments: { kind: "tipo", status: "situação", method: "forma", split: "formas", amount: "valor", installment: "parcela", due_date: "vencimento", paid_date: "data do pagamento", client_name: "cliente", notes: "observações" },
+};
+const AUD_ST = { rascunho: "rascunho", enviado: "enviado", aprovado: "aprovado", recusado: "recusado", pendente: "a receber", pago: "pago", cancelado: "cancelado", agendado: "agendado", concluido: "concluído" };
+const brlS = v => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dBR = d => d ? String(d).split("-").reverse().join("/") : "";
+function audDesc(t, r) {
+  if (!r) return "";
+  if (t === "clients") return "Cliente " + (r.name || "");
+  if (t === "quotes") return "Orçamento" + (r.number ? " nº " + r.number : "") + (r.client_name ? " · " + r.client_name : "") + (r.total ? " · " + brlS(r.total) : "");
+  if (t === "events") return "Compromisso" + (r.title ? " " + r.title : "") + (r.client_name ? " · " + r.client_name : "") + (r.date ? " · " + dBR(r.date) + (r.time ? " " + r.time : "") : "");
+  if (t === "payments") return ({ entrada: "Entrada", parcela: "Parcela", pagamento: "Pagamento" }[r.kind] || "Pagamento") + (r.installment ? " " + r.installment : "") + (r.client_name ? " · " + r.client_name : "") + " · " + brlS(r.amount);
+  return t;
+}
+function audVal(k, v) { if (v === null || v === undefined || v === "") return "—"; if (k === "status") return AUD_ST[v] || v; if (k === "amount" || k === "total") return brlS(v); if (/_date$|^date$/.test(k)) return dBR(v); return String(v).slice(0, 40); }
+function uaShort(ua) {
+  ua = String(ua || "");
+  const dev = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "aparelho";
+  const br = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "navegador";
+  return dev + " · " + br;
+}
+async function audit(env, user, action, entity, entityId, summary, ip) {
+  try {
+    await env.DB.prepare("INSERT INTO audit_log(at,user_id,user_name,action,entity,entity_id,summary,ip) VALUES(?,?,?,?,?,?,?,?)")
+      .bind(Date.now(), user ? user.id : null, user ? String(user.name || user.email || "") : "", action, entity || null, entityId || null, String(summary || "").slice(0, 500), ip || null).run();
+  } catch (e) { /* o histórico nunca pode impedir o trabalho */ }
+}
+
 async function upsert(env, table, id, fields, baseVersion, user, extraInsert) {
   const now = Date.now();
   const cur = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
@@ -251,6 +284,9 @@ async function upsert(env, table, id, fields, baseVersion, user, extraInsert) {
     const vals = cols.map(k => fields[k]);
     let sql = `INSERT INTO ${table}(id,${cols.join(",")},version,deleted,created_at,created_by,updated_at,updated_by${extraInsert ? "," + extraInsert.col : ""}) VALUES(?,${cols.map(() => "?").join(",")},1,0,?,?,?,?${extraInsert ? "," + extraInsert.expr : ""})`;
     await env.DB.prepare(sql).bind(id, ...vals, now, user.id, now, user.id).run();
+    const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
+    await audit(env, user, "criou", table, id, audDesc(table, row) + (table === "payments" ? " (" + (AUD_ST[row.status] || row.status) + ")" : ""));
+    return row;
   } else {
     if (cur.deleted) throw new HttpError(409, "Este registro foi excluído em outro aparelho.", { conflict: true, current: cur });
     if (baseVersion !== cur.version) throw new HttpError(409, "Este registro foi alterado em outro aparelho.", { conflict: true, current: cur });
@@ -258,8 +294,13 @@ async function upsert(env, table, id, fields, baseVersion, user, extraInsert) {
     const r = await env.DB.prepare(`UPDATE ${table} SET ${cols.map(k => k + "=?").join(",")},version=version+1,updated_at=?,updated_by=? WHERE id=? AND version=?`)
       .bind(...cols.map(k => fields[k]), now, user.id, id, cur.version).run();
     if (!r.meta.changes) throw new HttpError(409, "Este registro foi alterado em outro aparelho.", { conflict: true, current: await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first() });
+    const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
+    const L = AUD_LBL[table] || {}, ch = [];
+    for (const k of Object.keys(L)) if (k in fields && String(cur[k] ?? "") !== String(row[k] ?? "")) ch.push(k === "data" || k === "text" || k === "notes" ? L[k] : L[k] + ": " + audVal(k, cur[k]) + " → " + audVal(k, row[k]));
+    const charged = table === "payments" && row.last_charge && row.last_charge !== cur.last_charge;
+    if (ch.length || charged) await audit(env, user, charged && !ch.length ? "cobrou no WhatsApp" : "alterou", table, id, audDesc(table, row) + (ch.length ? " — " + ch.join("; ") : ""));
+    return row;
   }
-  return env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
 }
 
 async function softDelete(env, table, id, baseVersion, user) {
@@ -268,6 +309,7 @@ async function softDelete(env, table, id, baseVersion, user) {
   if (cur.deleted) return { ok: true };
   if (baseVersion !== cur.version) throw new HttpError(409, "Este registro foi alterado em outro aparelho. Atualize antes de excluir.", { conflict: true, current: await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first() });
   await env.DB.prepare(`UPDATE ${table} SET deleted=1,version=version+1,updated_at=?,updated_by=? WHERE id=? AND version=?`).bind(Date.now(), user.id, id, cur.version).run();
+  await audit(env, user, "excluiu", table, id, audDesc(table, await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first()));
   return { ok: true };
 }
 
@@ -459,8 +501,12 @@ async function api(req, env, url) {
     const u = await env.DB.prepare("SELECT id,pass_hash,salt,active FROM users WHERE email=?").bind(em).first();
     const pw = typeof b.password === "string" ? b.password.slice(0, 200) : "";
     const h = await pbkdf2(pw, u ? u.salt : "AAAAAAAAAAAAAAAAAAAAAA");
-    if (!u || !safeEq(h, u.pass_hash) || !u.active) throw new HttpError(401, "E-mail ou senha incorretos");
+    if (!u || !safeEq(h, u.pass_hash) || !u.active) {
+      if (u) await audit(env, { id: u.id, name: em }, "senha errada", "login", null, "Tentativa de entrar com senha errada (" + em + ")", ip);
+      throw new HttpError(401, "E-mail ou senha incorretos");
+    }
     await clearLimit(env, "em:" + em);
+    await audit(env, await env.DB.prepare("SELECT id,name,email FROM users WHERE id=?").bind(u.id).first(), "entrou", "login", null, "Entrou no app" + (req.headers.get("user-agent") ? " · " + uaShort(req.headers.get("user-agent")) : ""), ip);
     await env.DB.prepare("DELETE FROM sessions WHERE expires_at<?").bind(Date.now()).run();
     const token = await createSession(env, u.id);
     return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token, SESSION_DAYS * 86400) });
@@ -478,6 +524,7 @@ async function api(req, env, url) {
     const r = await env.DB.prepare("UPDATE invites SET used_at=?,used_by=? WHERE code_hash=? AND used_at IS NULL").bind(now, id, inv.code_hash).run();
     if (!r.meta.changes) throw new HttpError(403, "Convite já usado");
     await env.DB.prepare("INSERT INTO users(id,email,name,pass_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,?,1,?)").bind(id, em, name, await pbkdf2(pw, salt), salt, inv.role, now).run();
+    await audit(env, { id, name }, "criou a conta", "users", id, name + " entrou na equipe pelo convite (" + (inv.role === "owner" ? "administrador" : "membro") + ")", ip);
     const token = await createSession(env, id);
     return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token, SESSION_DAYS * 86400) });
   }
@@ -500,6 +547,7 @@ async function api(req, env, url) {
     const pw = password(b.new), salt = b64u(rand(16));
     await env.DB.prepare("UPDATE users SET pass_hash=?,salt=? WHERE id=?").bind(await pbkdf2(pw, salt), salt, user.id).run();
     await env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash<>?").bind(user.id, user.tokenHash).run();
+    await audit(env, user, "trocou a senha", "users", user.id, "Trocou a própria senha (saiu dos outros aparelhos)", ip);
     return json({ ok: true });
   }
 
@@ -677,6 +725,7 @@ async function api(req, env, url) {
       };
       walk(old, v, "");
       if (diffs.length) await env.DB.batch(diffs.slice(0, 200).map(d => env.DB.prepare("INSERT INTO price_history(user_id,user_name,field,old_value,new_value,at) VALUES(?,?,?,?,?,?)").bind(user.id, user.name, d[0], d[1], d[2], now)));
+      if (diffs.length) await audit(env, user, "alterou preços", "pricing", null, diffs.length + (diffs.length === 1 ? " item da tabela de preços/serviços" : " itens da tabela de preços/serviços") + " (detalhes no Histórico de alterações de preço)");
     }
     return json(await env.DB.prepare("SELECT * FROM settings WHERE k='pricing'").first());
   }
@@ -687,6 +736,17 @@ async function api(req, env, url) {
   }
 
   // ----- administração (só dono) -----
+  if (p === "/api/audit" && m === "GET") {
+    requireOwner(user);
+    const before = Math.max(0, parseInt(url.searchParams.get("before") || "0", 10) || 0);
+    const uid = url.searchParams.get("user") || "";
+    if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM audit_log WHERE at<?").bind(Date.now() - 400 * 864e5).run();
+    let sql = "SELECT id,at,user_id,user_name,action,entity,summary FROM audit_log WHERE 1=1", args = [];
+    if (before) { sql += " AND id<?"; args.push(before); }
+    if (uid) { sql += " AND user_id=?"; args.push(uuid(uid)); }
+    sql += " ORDER BY id DESC LIMIT 60";
+    return json((await env.DB.prepare(sql).bind(...args).all()).results);
+  }
   if (p === "/api/users" && m === "GET") {
     requireOwner(user);
     const r = await env.DB.prepare("SELECT id,email,name,role,active,created_at FROM users ORDER BY created_at").all();
@@ -696,13 +756,15 @@ async function api(req, env, url) {
     requireOwner(user);
     const id = uuid(mm[1]), b = await body(req);
     if (id === user.id) throw new HttpError(400, "Você não pode alterar a própria conta por aqui");
-    const target = await env.DB.prepare("SELECT id FROM users WHERE id=?").bind(id).first();
+    const target = await env.DB.prepare("SELECT id,name,role,active FROM users WHERE id=?").bind(id).first();
     if (!target) throw new HttpError(404, "Usuário não encontrado");
     if (b.role !== undefined) { if (!["owner", "member"].includes(b.role)) throw new HttpError(400, "Papel inválido"); await env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(b.role, id).run(); }
     if (b.active !== undefined) {
       await env.DB.prepare("UPDATE users SET active=? WHERE id=?").bind(b.active ? 1 : 0, id).run();
       if (!b.active) await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
     }
+    if (b.role !== undefined && b.role !== target.role) await audit(env, user, "alterou", "users", id, target.name + ": " + (b.role === "owner" ? "virou administrador" : "virou membro"));
+    if (b.active !== undefined && !!b.active !== !!target.active) await audit(env, user, b.active ? "reativou" : "desativou", "users", id, target.name + (b.active ? " pode entrar de novo" : " não pode mais entrar"));
     return json({ ok: true });
   }
   if (p === "/api/invites" && m === "POST") {
@@ -711,6 +773,7 @@ async function api(req, env, url) {
     const role = b.role === "owner" ? "owner" : "member";
     const code = b64u(rand(18)), now = Date.now();
     await env.DB.prepare("INSERT INTO invites(code_hash,role,note,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?)").bind(await sha256(code), role, str(b.note, 100, false, "observação"), user.id, now, now + 7 * 864e5).run();
+    await audit(env, user, "criou convite", "invites", null, "Convite para " + (role === "owner" ? "administrador" : "membro") + (b.note ? " (" + String(b.note).slice(0, 60) + ")" : ""));
     return json({ code, role, expires_at: now + 7 * 864e5 });
   }
   if (p === "/api/invites" && m === "GET") {
@@ -725,6 +788,7 @@ async function api(req, env, url) {
       env.DB.prepare("SELECT * FROM price_history"), env.DB.prepare("SELECT id,email,name,role,active,created_at FROM users"),
       env.DB.prepare("SELECT * FROM events"), env.DB.prepare("SELECT * FROM payments"),
     ]);
+    await audit(env, user, "baixou a cópia de segurança", "backup", null, "Cópia completa dos dados");
     /* registra quando e quem fez a cópia (aparece em Ajustes e some o lembrete do mês) */
     const nowB = Date.now(), lb = JSON.stringify({ at: nowB, by: user.name || user.email });
     await env.DB.prepare("INSERT INTO settings(k,value,version,updated_at,updated_by) VALUES('last_backup',?,1,?,?) ON CONFLICT(k) DO UPDATE SET value=excluded.value,version=settings.version+1,updated_at=excluded.updated_at,updated_by=excluded.updated_by").bind(lb, nowB, user.id).run();

@@ -187,3 +187,4 @@ button.linklike{background:none!important;border:0!important;color:var(--acc);pa
 /* cobrar em um toque */
 .row .charge{margin:6px 0 0!important;padding:6px 12px!important;width:auto!important;min-height:0;font-size:.85rem;border-radius:999px}
 .charged{color:var(--ok,#3ecf8e)}
+#aud-list{max-height:460px;overflow:auto;overscroll-behavior:contain}

@@ -313,8 +313,8 @@ function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet
 /* ---------- ajustes ---------- */
 function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Administrador":"Membro")+"</dd>";
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
- $("owner-area").hidden=ME.role!=="owner";bkLast();if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
-function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
+ $("owner-area").hidden=ME.role!=="owner";bkLast();if(ME.role==="owner")audLoad(true);if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
+function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){audUsers(L);$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
   return'<div class="row urow"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
 /* ---------- login ---------- */
@@ -407,3 +407,15 @@ function clientsCsv(){var c=function(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/
   L.push([x.name,x.phone,x.whatsapp,x.email,x.doc,x.address,x.district,x.city,x.cep,x.first_contact?x.first_contact.split("-").reverse().join("/"):"",Q.length,(Math.round(ap*100)/100).toFixed(2).replace(".",","),x.notes])});
  var s="\ufeff"+L.map(function(r){return r.map(c).join(";")}).join("\r\n"),u=URL.createObjectURL(new Blob([s],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");
  a.href=u;a.download="Clientes-Oasis-"+todayISO()+".csv";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},4000);toast("Planilha de clientes baixada.")}
+
+/* ---------- histórico de atividades ---------- */
+var AUD={last:0,busy:false,t:0};
+var AUD_IC={"criou":"➕","alterou":"✏️","excluiu":"🗑️","entrou":"🔑","senha errada":"⚠️","cobrou no WhatsApp":"📲","alterou preços":"💲","baixou a cópia de segurança":"💾","criou convite":"✉️","criou a conta":"👤","desativou":"⛔","reativou":"✅","trocou a senha":"🔒","saiu de todos os aparelhos":"🚪","desconectou os aparelhos":"🚪"};
+function audRow(x){return'<div class="row aud"><span class="ev-time">'+esc(fD(x.at).slice(0,5))+"<br>"+esc(new Date(x.at).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}))+'</span><div class="main"><div class="t1">'+(AUD_IC[x.action]||"•")+" "+esc(String(x.user_name||"—").split(" ")[0])+" "+esc(x.action)+'</div><div class="t2">'+esc(x.summary||"")+"</div></div></div>"}
+function audLoad(reset){if(AUD.busy||!$("aud-list"))return;if(reset&&Date.now()-AUD.t<15000&&$("aud-list").children.length)return;AUD.busy=true;if(reset){AUD.last=0;AUD.t=Date.now()}
+ var u=$("aud-user").value;api("/api/audit?"+(AUD.last?"before="+AUD.last+"&":"")+(u?"user="+encodeURIComponent(u):"")).then(function(L){
+  var h=L.map(audRow).join("");if(reset)$("aud-list").innerHTML=h||'<p class="empty">Nada registrado ainda.</p>';else $("aud-list").insertAdjacentHTML("beforeend",h);
+  if(L.length)AUD.last=L[L.length-1].id;$("aud-more").hidden=L.length<60}).catch(function(e){$("aud-list").innerHTML='<p class="err">'+esc(e.message)+"</p>"}).then(function(){AUD.busy=false})}
+$("aud-more").onclick=function(){audLoad(false)};
+$("aud-user").onchange=function(){AUD.t=0;audLoad(true)};
+function audUsers(L){var sel=$("aud-user"),v=sel.value;sel.innerHTML='<option value="">Todas</option>'+L.map(function(u){return'<option value="'+esc(u.id)+'">'+esc(u.name)+"</option>"}).join("");sel.value=v}
