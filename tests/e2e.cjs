@@ -431,6 +431,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rmc = await pb.request.get(BASE + "/api/wa/config"), rmt2 = await pb.request.get(BASE + "/api/wa/threads");
   ok(rmc.status() === 403 && rmt2.status() === 200, "Membro vê as conversas mas não vê o endereço secreto (" + rmc.status() + "/" + rmt2.status() + ")");
 
+  // ===== Catálogo: remover itens que não usam =====
+  await pa.evaluate(() => go("pre")); await pa.waitForSelector('[data-cxh="vitrine"]');
+  await pa.click('[data-cxh="vitrine"]'); await pa.waitForSelector('[data-cxs="vitrine"]', { state: "attached" });
+  ok(await pa.evaluate(() => !document.querySelector("#cx_vitrine") && ![...document.querySelectorAll("#mp option")].some(o => o.value === "cx:vitrine")), "Item removido some da tabela e da aba Manual");
+  ok(await pa.evaluate(() => { var r = parse("Vitrine 1,00 x 1,00"); return !r.out.some(i => i.cx === "vitrine") }), "Item removido não é reconhecido na mensagem");
+  await sleep(1500); await pa.evaluate(() => syncNow()); await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
+  await pb.evaluate(() => syncNow()); await sleep(800); await pb.evaluate(() => go("pre"));
+  ok(await pb.evaluate(() => !document.querySelector("#cx_vitrine") && !document.querySelector("[data-cxh]")), "Membro também não vê o item removido e não tem botão de remover");
+  await pa.click("#cC-hid summary"); await pa.click('[data-cxs="vitrine"]');
+  ok(await pa.evaluate(() => !!document.querySelector("#cx_vitrine")), "Trazer de volta funciona");
+  const badH = await pa.evaluate(async () => { var v = clone(C); v.cxh = ["<script>"]; var r = await fetch("/api/settings/pricing", { method: "PUT", headers: { "x-oasis": "1", "content-type": "application/json" }, body: JSON.stringify({ base_version: DB.settings.pricing.version, value: v }) }); return r.status });
+  ok(badH === 400, "API recusa lista de removidos inválida (" + badH + ")");
+
+  // ===== Convite aberto num aparelho já conectado =====
+  const D = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const pd = await D.newPage(); pd.on("pageerror", e => errs.push("D: " + e.message)); pd.on("dialog", d => d.accept());
+  await pd.goto(BASE); await pd.fill("#l-email", "dono@teste.com"); await pd.fill("#l-pass", "senha-forte-1"); await pd.click("#f-login button[type=submit]"); await pd.waitForSelector("#app:not([hidden])");
+  const code = await pd.evaluate(() => api("/api/invites", "POST", { role: "member", note: "Terceira" }).then(r => r.code));
+  await pd.goto(BASE + "/#convite=" + code); await pd.reload(); await pd.waitForSelector("#f-switch:not([hidden])");
+  ok((await pd.textContent("#sw-name")) === "Dono Teste", "Convite num aparelho já conectado pergunta quem é (não entra direto como o dono)");
+  await pd.click("#sw-new"); await pd.waitForSelector("#f-reg:not([hidden])");
+  ok((await pd.inputValue("#r-code")) === code, "Código do convite já vem preenchido para a pessoa nova");
+  await pd.fill("#r-name", "Terceira Pessoa"); await pd.fill("#r-email", "terceira@teste.com"); await pd.fill("#r-pass", "senha-tres-3");
+  await pd.click("#f-reg button[type=submit]"); await pd.waitForSelector("#app:not([hidden])");
+  ok(await pd.evaluate(() => ME.name === "Terceira Pessoa" && ME.role === "member"), "Nova pessoa entra com a própria conta (membro)");
+  await D.close();
+
   ok(errs.length === 0, "Sem erros de JavaScript" + (errs.length ? ": " + errs.join(" | ") : ""));
   console.log(fails ? `\n${fails} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");
   await b.close(); process.exit(fails ? 1 : 0);

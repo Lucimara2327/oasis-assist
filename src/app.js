@@ -112,7 +112,7 @@ function go(g){var a=g.split(":");
 /* ---------- atualização das telas ---------- */
 var RF=0;function refresh(now){if(!DB)return;if(now){RF=0;doRefresh();return}if(RF)return;RF=requestAnimationFrame(function(){RF=0;doRefresh()})}
 function doRefresh(){status();fillDatalist();qbar();
- if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="fin")renderFin();if(VIEW==="wa"&&typeof renderWA==="function")renderWA();if(VIEW==="home"&&typeof renderHomeWA==="function")renderHomeWA();if(typeof waTick==="function")waTick();if(VIEW==="settings")renderSettings();if(VIEW==="pre"&&typeof renderSvc==="function")renderSvc();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
+ if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="fin")renderFin();if(VIEW==="wa"&&typeof renderWA==="function")renderWA();if(VIEW==="home"&&typeof renderHomeWA==="function")renderHomeWA();if(typeof waTick==="function")waTick();if(VIEW==="settings")renderSettings();if(VIEW==="more"&&$("more-me"))$("more-me").textContent="Conectado(a) como "+ME.name+(ME.role==="owner"?" (administrador)":" (membro)")+". Para trocar de pessoa: Ajustes → Sair.";if(VIEW==="pre"&&typeof renderSvc==="function")renderSvc();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
 
 function banners(){var h="";
  CONFLICTS.forEach(function(c,i){var o=c.op,nm=o.t==="clients"?((o.payload&&o.payload.name)||"cliente"):o.t==="events"?"compromisso "+((o.payload&&o.payload.client_name)||""):o.t==="payments"?"pagamento "+((o.payload&&o.payload.client_name)||""):o.t==="quotes"?"orçamento "+((o.payload&&o.payload.client_name)||""):"tabela de preços";
@@ -318,7 +318,7 @@ function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){$("
   return'<div class="row"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
 /* ---------- login ---------- */
-function showAuth(which){$("auth").hidden=false;["login","setup","reg"].forEach(function(k){$("f-"+k).hidden=k!==which})}
+function showAuth(which){$("auth").hidden=false;["login","setup","reg","switch"].forEach(function(k){$("f-"+k).hidden=k!==which})}
 function authSubmit(form,path,fields,errId){form.addEventListener("submit",function(e){e.preventDefault();var d={},b=form.querySelector("button[type=submit]");Object.keys(fields).forEach(function(k){d[k]=$(fields[k]).value});
  b.disabled=true;$(errId).textContent="";
  api(path,"POST",d).then(function(){return api("/api/status")}).then(function(s){b.disabled=false;form.querySelectorAll("input[type=password]").forEach(function(i){i.value=""});if(!s.user)throw new Error("Não foi possível entrar");ME=s.user;startApp()})
@@ -330,9 +330,14 @@ function startApp(){try{localStorage.setItem(ME_KEY,JSON.stringify(ME))}catch(e)
  var v=(location.hash.match(/^#\/(\w+)/)||[])[1];show(v||"home",true);
  syncNow();clearInterval(TIMER);TIMER=setInterval(function(){if(document.visibilityState==="visible")syncNow()},15000)}
 function boot(){var inv=(location.hash.match(/convite=([A-Za-z0-9_-]+)/)||[])[1];
- api("/api/status").then(function(s){if(s.user){ME=s.user;startApp()}else if(inv){showAuth("reg");$("r-code").value=inv}else if(s.setup_needed)showAuth("setup");else showAuth("login")},
+ api("/api/status").then(function(s){if(s.user&&inv){ME=s.user;inviteSwitch(inv)}else if(s.user){ME=s.user;startApp()}else if(inv){showAuth("reg");$("r-code").value=inv}else if(s.setup_needed)showAuth("setup");else showAuth("login")},
   function(){var me=null;try{me=JSON.parse(localStorage.getItem(ME_KEY))}catch(e){}ONLINE=false;if(me){ME=me;startApp()}else{showAuth("login");$("l-err").textContent="Sem conexão com a internet."}})}
 
+/* convite aberto num aparelho onde outra pessoa já está conectada */
+function inviteSwitch(inv){showAuth("switch");$("sw-name").textContent=$("sw-name2").textContent=ME.name;
+ $("sw-new").onclick=function(){var b=this;if(OUT.length&&!confirm("Há alterações de "+ME.name+" que ainda não foram enviadas. Se continuar, elas serão perdidas. Continuar?"))return;b.disabled=true;
+  api("/api/logout","POST",{}).catch(function(){}).then(function(){clearLocal();ME=null;showAuth("reg");$("r-code").value=inv;b.disabled=false;$("r-name").focus()})};
+ $("sw-keep").onclick=function(){history.replaceState(null,"","#/home");startApp()}}
 /* ---------- eventos ---------- */
 document.addEventListener("click",function(e){var t=e.target.closest("[data-go],[data-v],[data-q],[data-c],[data-e],[data-qf],[data-af],[data-cf],[data-ur],[data-ua]");if(!t)return;var d=t.dataset;
  if(d.v)show(d.v);else if(d.go)go(d.go);else if(d.e)eventDlg(d.e);else if(d.af){AFILTER=d.af;renderAgenda()}else if(d.q&&!t.closest("#dlg"))quoteDlg(d.q);else if(d.c)clientDlg(d.c);
@@ -355,6 +360,7 @@ $("inv-new").onclick=function(){var b=this;b.disabled=true;api("/api/invites","P
  $("inv-copy").onclick=function(){cpy(link,$("inv-copy"),"Copiar link",$("inv-link"))};$("inv-wa").onclick=function(){window.open(waLink("","Olá! Este é o seu convite para o sistema da Oásis Vidros (vale 7 dias, uso único): "+link),"_blank")}},function(e){b.disabled=false;toast(e.message,1)})};
 $("backup").onclick=function(){if(!ONLINE){toast("Precisa de internet para baixar o backup.",1);return}location.href="/api/backup"};
 $("go-login").onclick=function(){history.replaceState(null,"","#");showAuth("login")};
+$("go-reg").onclick=function(){showAuth("reg");$("r-code").focus()};
 window.addEventListener("online",function(){ONLINE=true;syncNow()});window.addEventListener("offline",function(){ONLINE=false;status();refresh()});
 window.addEventListener("focus",function(){if(ME)syncNow()});
 window.addEventListener("popstate",function(){var v=(location.hash.match(/^#\/(\w+)/)||[])[1];if(ME&&v)show(v,true)});

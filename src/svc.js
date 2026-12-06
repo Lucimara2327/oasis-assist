@@ -1,12 +1,14 @@
 /* ===================== Serviços da equipe (catálogo próprio) + IA para entender mensagens ===================== */
 /* Os serviços ficam na tabela de preços compartilhada (C.cxc) e entram no catálogo da calculadora (CX) sem mexer no motor. */
 var SVC_T={m2:"por m²",un:"por unidade",srv:"valor do serviço"};
+function cxHidden(id){return(C.cxh||[]).indexOf(id)>=0}
 function syncCustom(){for(var i=CX.length-1;i>=0;i--)if(CX[i].u)CX.splice(i,1);
+ CX.forEach(function(x){if(!x._kw)x._kw=x.kw;x.kw=cxHidden(x.id)?[]:x._kw;x.off=cxHidden(x.id)});
  (C.cxc||[]).forEach(function(x){CX.push({id:x.id,nome:x.nome,g:"Serviços da equipe",t:x.t,ic:x.t==="srv"?"ferragem":"vidro",kw:x.off?[]:(x.kw||[]).filter(Boolean),acr:!!x.acr,off:!!x.off,u:1})});
  buildProdSelect()}
 function buildProdSelect(){var s=$("mp");if(!s)return;var v=s.value,cu=CX.filter(function(x){return x.u&&!x.off});
  s.innerHTML=Object.keys(PR).map(function(k){return'<option value="'+k+'">'+PR[k]+"</option>"}).join("")+
-  '<optgroup label="Catálogo (sem regra pronta)">'+CX.filter(function(x){return!x.u}).map(function(x){return'<option value="cx:'+x.id+'">'+esc(x.nome)+"</option>"}).join("")+"</optgroup>"+
+  '<optgroup label="Catálogo (sem regra pronta)">'+CX.filter(function(x){return!x.u&&!x.off}).map(function(x){return'<option value="cx:'+x.id+'">'+esc(x.nome)+"</option>"}).join("")+"</optgroup>"+
   (cu.length?'<optgroup label="Serviços da equipe">'+cu.map(function(x){return'<option value="cx:'+x.id+'">'+esc(x.nome)+"</option>"}).join("")+"</optgroup>":"");
  if(v&&s.querySelector('option[value="'+v.replace(/"/g,"")+'"]'))s.value=v}
 /* serviço da equipe: sem o aviso "confirmar com o dono" e, se o valor já é o final, sem o acréscimo */
@@ -80,3 +82,15 @@ function setTheme(t){try{localStorage.setItem("oa_theme",t)}catch(e){}applyTheme
  var s=$("theme-sel");if(s)s.onchange=function(){setTheme(s.value)};
  if(window.matchMedia){var mq=matchMedia("(prefers-color-scheme: light)");var f=function(){if(themePref()==="auto")applyTheme()};if(mq.addEventListener)mq.addEventListener("change",f);else if(mq.addListener)mq.addListener(f)}
  applyTheme()})();
+
+/* ---------- catálogo: remover itens que a Oásis não faz ---------- */
+cxRows=function(){var ed=canEditPrices(),V=CX.filter(function(x){return!x.u&&!cxHidden(x.id)}),H=CX.filter(function(x){return!x.u&&cxHidden(x.id)});
+ $("cC").innerHTML=V.map(function(x){var v=C.cx[x.id];return'<label for="cx_'+x.id+'">'+esc(x.nome)+' <span class="note">('+(x.t==="m2"?"R$ por m²":x.t==="un"?"R$ por unidade":"R$ do serviço")+')</span></label><div class="cx-in"><input id="cx_'+x.id+'" data-cx="'+x.id+'" inputmode="decimal" placeholder="sem preço" value="'+(v==null?"":String(v).replace(".",","))+'">'+(ed?'<button type="button" class="cx-rm" data-cxh="'+x.id+'" title="Remover '+esc(x.nome)+'" aria-label="Remover '+esc(x.nome)+'">✕</button>':"")+"</div>"}).join("")||'<p class="empty">Todos os itens do catálogo foram removidos.</p>';
+ var h=$("cC-hid");if(!h){h=document.createElement("div");h.id="cC-hid";$("cC").insertAdjacentElement("afterend",h)}
+ h.innerHTML=H.length?'<details class="cx-hid"><summary>Itens removidos ('+H.length+')</summary>'+H.map(function(x){return'<div class="row"><div class="main"><div class="t1">'+esc(x.nome)+"</div></div>"+(ed?'<button type="button" class="s btn-inline" data-cxs="'+x.id+'">Trazer de volta</button>':"")+"</div>"}).join("")+"</details>":""};
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-cxh],[data-cxs]");if(!b)return;if(!canEditPrices()){toast("Somente administradores alteram o catálogo.",1);return}
+ var id=b.dataset.cxh||b.dataset.cxs,it=cxItem(id);if(!it)return;
+ if(b.dataset.cxh){if(!confirm("Remover \""+it.nome+"\" do catálogo? Ele some da aba Manual e da leitura das mensagens. Orçamentos antigos continuam abrindo, e dá para trazer de volta depois."))return;C.cxh=(C.cxh||[]).filter(function(x){return x!==id}).concat([id]);toast("Removido: "+it.nome+".")}
+ else{C.cxh=(C.cxh||[]).filter(function(x){return x!==id});toast("De volta: "+it.nome+".")}
+ afterSvc()});
+syncCustom();cxRows();lockPrices();

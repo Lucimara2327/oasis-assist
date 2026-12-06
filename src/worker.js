@@ -146,10 +146,12 @@ function cleanEvent(b) {
 // Prompt da IA que "traduz" a mensagem do cliente para linhas que a calculadora entende.
 // A IA NÃO calcula preço: quem calcula é sempre a calculadora (tabela oficial).
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const BUILTIN_CATALOG = ["Box de abrir", "Box de canto", "Box camarão", "Porta pivotante", "Janela maxim-ar", "Guarda-corpo", "Fechamento de sacada", "Divisória de vidro", "Fachada / pele de vidro", "Tampo de vidro", "Vitrine", "Troca de ferragens", "Manutenção / conserto"];
+const BUILTIN_CATALOG = [["box_abrir", "Box de abrir"], ["box_canto", "Box de canto"], ["box_camarao", "Box camarão"], ["porta_pivot", "Porta pivotante"], ["janela_maxim", "Janela maxim-ar"], ["guarda_corpo", "Guarda-corpo"], ["sacada", "Fechamento de sacada"], ["divisoria", "Divisória de vidro"], ["fachada", "Fachada / pele de vidro"], ["tampo", "Tampo de vidro"], ["vitrine", "Vitrine"], ["ferragens", "Troca de ferragens"], ["conserto", "Manutenção / conserto"]];
+const BUILTIN_IDS = BUILTIN_CATALOG.map(x => x[0]);
 
-function aiSystemPrompt(extra) {
-  const cat = BUILTIN_CATALOG.concat(extra || []).map(n => "- " + n).join("\n");
+function aiSystemPrompt(extra, hidden) {
+  const h = new Set(hidden || []);
+  const cat = BUILTIN_CATALOG.filter(x => !h.has(x[0])).map(x => x[1]).concat(extra || []).map(n => "- " + n).join("\n");
   return `Você trabalha numa vidraçaria (Oásis Vidros, Bahia). Sua tarefa: ler a mensagem de um cliente (WhatsApp, informal, com erros) e reescrever CADA pedido como UMA linha num formato padrão. Você NÃO calcula preços.
 
 FORMATO DE CADA LINHA (use só estas palavras; medidas sempre em METROS com vírgula, largura x altura):
@@ -545,15 +547,16 @@ async function api(req, env, url) {
     const text = str(b.text, 3000, true, "mensagem");
     if (!env.AI) throw new HttpError(503, "A IA não está ativada neste servidor.");
     await rateLimit(env, "ai:" + user.id, 60, 60 * 60 * 1000);
-    let extra = [];
+    let extra = [], hidden = [];
     try {
       const st = await env.DB.prepare("SELECT value FROM settings WHERE k='pricing'").first();
       const v = st ? JSON.parse(st.value) : null;
       if (v && Array.isArray(v.cxc)) extra = v.cxc.filter(x => !x.off).map(x => String(x.nome).slice(0, 80));
+      if (v && Array.isArray(v.cxh)) hidden = v.cxh;
     } catch { /* sem serviços extras */ }
     let r;
     try {
-      r = await env.AI.run(AI_MODEL, { messages: [{ role: "system", content: aiSystemPrompt(extra) }, { role: "user", content: 'Mensagem do cliente:\n"""\n' + text.replace(/"""/g, '"') + '\n"""' }], max_tokens: 700, temperature: 0.1 });
+      r = await env.AI.run(AI_MODEL, { messages: [{ role: "system", content: aiSystemPrompt(extra, hidden) }, { role: "user", content: 'Mensagem do cliente:\n"""\n' + text.replace(/"""/g, '"') + '\n"""' }], max_tokens: 700, temperature: 0.1 });
     } catch (e) { throw new HttpError(502, "A IA não respondeu agora. Tente de novo ou use sem IA."); }
     const out = cleanAiOutput(r && r.response !== undefined ? r.response : r);
     if (!out.itens.length && !out.duvidas.length) throw new HttpError(502, "A IA não conseguiu entender esta mensagem.");
@@ -621,6 +624,10 @@ async function api(req, env, url) {
     for (const c of Object.keys(v.g)) for (const e of Object.keys(v.g[c])) num(v.g[c][e], "preço do vidro");
     for (const k of Object.keys(v.p)) num(v.p[k], "preço " + k);
     for (const k of Object.keys(v.cx || {})) if (v.cx[k] !== null) num(v.cx[k], "preço do catálogo");
+    if (v.cxh !== undefined) {
+      if (!Array.isArray(v.cxh) || v.cxh.some(x => !BUILTIN_IDS.includes(x))) throw new HttpError(400, "Lista de itens removidos inválida");
+      v.cxh = [...new Set(v.cxh)];
+    }
     if (v.cxc !== undefined) {
       if (!Array.isArray(v.cxc) || v.cxc.length > 150) throw new HttpError(400, "Lista de serviços inválida");
       const ids = new Set();

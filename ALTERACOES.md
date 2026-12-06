@@ -31,6 +31,8 @@ A base é a calculadora original (`original/calculadora-original.html`).
 | Serviços novos só entravam mexendo no código | Administradores usam **+ Adicionar serviço** em Preços. O serviço entra no Manual, na leitura da mensagem e nos PDFs |
 | "Entender e adicionar" só entendia mensagens bem escritas | Opção de **IA da Cloudflare** para mensagens informais. A conta continua sendo da calculadora, com a tabela oficial |
 | Clientes do WhatsApp cadastrados um por um | O WhatsApp Business é ligado pela Meta (coexistência). As conversas chegam sozinhas, os clientes são criados automaticamente e a resposta continua pelo app, de graça |
+| Convite aberto no aparelho de quem já estava logado entrava direto como essa pessoa | O app pergunta se é outra pessoa e abre o cadastro com o código já preenchido |
+| Itens do catálogo que a Oásis não faz ficavam sempre na lista | Botão ✕ (administradores) para remover, e "Trazer de volta" |
 | Só modo escuro | Modo **escuro** (padrão) e **claro**, com botão no topo e opção Automático |
 | Cards de Ajustes com alturas diferentes | Cards alinhados, com a mesma altura em cada linha |
 

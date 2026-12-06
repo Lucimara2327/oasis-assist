@@ -151,3 +151,10 @@ html[data-theme="light"] .banner.err{background:rgba(179,38,30,.06)}
 .wa-b.out{align-self:flex-end;background:var(--card2);border:1px solid var(--acc);border-bottom-right-radius:4px}
 .wa-b small{display:block;color:var(--mute);font-size:.7rem;margin-top:3px}
 .btnlike{display:block;text-align:center;padding:12px;border-radius:11px;background:var(--acc);color:var(--ai);font-weight:700;text-decoration:none;margin-top:10px}
+
+/* catálogo: remover itens */
+.cx-in{display:flex;gap:6px;align-items:center;min-width:0}
+.cx-in input{flex:1;min-width:0;margin:0}
+.cx-rm{width:40px;height:40px;flex:none;margin:0;padding:0;background:transparent;color:var(--err);border:1px solid var(--line);font-weight:700}
+.cx-rm:hover{border-color:var(--err)}
+.cx-hid{margin-top:12px}.cx-hid summary{cursor:pointer;color:var(--mute);font-size:.9rem}

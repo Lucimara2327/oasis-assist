@@ -66,6 +66,13 @@ O serviço aparece na aba **Manual**, é reconhecido na mensagem e entra nos PDF
 - **Remover da lista:** o serviço some das opções, mas os orçamentos antigos continuam abrindo. Pode ser reativado.
 - **Membros** veem os serviços, mas não alteram.
 
+### Remover itens do catálogo que a Oásis não faz
+
+Em **Preços**, cada item do catálogo (Box de canto, Vitrine, Fachada…) tem um **✕**, que só administradores veem. O item removido:
+- some da tabela, da aba **Manual** e da leitura das mensagens (inclusive pela IA);
+- continua abrindo nos orçamentos antigos;
+- vai para **"Itens removidos"**, logo abaixo, de onde volta com **Trazer de volta**.
+
 ## IA para entender a mensagem
 
 No **Entender e adicionar** há a opção **🤖 Usar a IA para entender a mensagem** (vem ligada e fica guardada no aparelho).
@@ -144,6 +151,13 @@ A logo fica em `assets/logo-400.jpg` e entra sozinha nos PDFs durante o build. P
 
 **Na Oásis hoje:** 3 administradores (Jemerson, a esposa dele e quem configurou o sistema).
 
+### Cada pessoa com a sua conta
+
+- O ideal é cada pessoa abrir o convite **no próprio celular**.
+- Se o convite for aberto num aparelho onde outra pessoa já está conectada, o app pergunta: **"Sou outra pessoa: criar minha conta"** ou **"Continuar como …"**.
+- Na tela de login tem **"Recebi um convite"**, para colar o código.
+- Para trocar de pessoa no mesmo aparelho: **Ajustes → Sair** e entrar com o outro e-mail.
+
 ## Instalar como aplicativo
 
 - **Android (Chrome):** menu ⋮ → "Adicionar à tela inicial".
@@ -190,7 +204,7 @@ npm install
 echo 'SETUP_CODE="teste-local-123"' > .dev.vars   # só para testar no computador
 npx wrangler d1 execute oasis-assist-db --local --file=schema.sql
 npm run dev                                         # http://localhost:8787
-BASE=http://localhost:8787 npm run test:e2e         # 124 testes (no computador a IA não existe: o teste confere que o leitor normal assume)
+BASE=http://localhost:8787 npm run test:e2e         # 132 testes (no computador a IA não existe: o teste confere que o leitor normal assume)
 npm run deploy                                      # publica na Cloudflare
 ```
 

@@ -5,7 +5,15 @@
   <label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required>
   <label for="l-pass">Senha</label><input id="l-pass" type="password" autocomplete="current-password" required>
   <button type="submit">Entrar</button><p class="err" id="l-err" role="alert"></p>
+  <p style="text-align:center"><button type="button" class="link" id="go-reg">Recebi um convite</button></p>
  </form>
+ <div id="f-switch" class="card" hidden>
+  <h2 style="margin-top:0">Este link é um convite</h2>
+  <p class="note">Este aparelho está conectado como <b id="sw-name"></b>. O convite serve para criar a conta de <b>outra pessoa</b>, com nome, e-mail e senha próprios.</p>
+  <button type="button" id="sw-new">Sou outra pessoa: criar minha conta</button>
+  <button type="button" class="s" id="sw-keep">Continuar como <span id="sw-name2"></span></button>
+  <p class="note">Dica: o ideal é cada pessoa abrir o convite no próprio celular. Num computador compartilhado, cada um entra com o próprio e-mail e usa <b>Sair</b> (em Ajustes) ao terminar.</p>
+ </div>
  <form id="f-setup" class="card" hidden>
   <h2 style="margin-top:0">Primeiro acesso</h2>
   <p class="note">Crie a primeira conta de administrador (o dono). Só funciona uma vez e exige o código de configuração.</p>
@@ -119,7 +127,7 @@
 </main></section>
 
 <section class="view" id="v-more"><main class="wrap">
- <h1 class="h1">Mais</h1>
+ <h1 class="h1">Mais</h1><p class="sub" id="more-me"></p>
  <div class="card list">
   <div class="row" data-go="wa"><div class="main"><div class="t1">WhatsApp <span class="nbadge" data-wa-n hidden></span></div><div class="t2">Conversas dos clientes e quem está aguardando resposta</div></div><span>›</span></div>
   <div class="row" data-go="fin"><div class="main"><div class="t1">Financeiro</div><div class="t2">Entradas, parcelas, quem falta pagar e recibos</div></div><span>›</span></div>
