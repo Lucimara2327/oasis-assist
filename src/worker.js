@@ -539,6 +539,18 @@ async function api(req, env, url) {
 
   if (p === "/api/me" && m === "GET") return json({ id: user.id, name: user.name, email: user.email, role: user.role });
 
+  /* aparelhos conectados e "sair de todos os aparelhos" (ex.: celular perdido ou roubado) */
+  if (p === "/api/sessions" && m === "GET") {
+    const r = await env.DB.prepare("SELECT COUNT(*) n FROM sessions WHERE user_id=? AND expires_at>?").bind(user.id, Date.now()).first();
+    return json({ count: r ? r.n : 0 });
+  }
+  if (p === "/api/logout-all" && m === "POST") {
+    await rateLimit(env, "lo:" + user.id, 10, 15 * 60e3);
+    const r = await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id).run();
+    await audit(env, user, "saiu de todos os aparelhos", "users", user.id, "Desconectou " + (r.meta.changes || 0) + " aparelho(s), incluindo este", ip);
+    return json({ ok: true, count: r.meta.changes || 0 }, 200, { "Set-Cookie": sessionCookie("", 0) });
+  }
+
   if (p === "/api/password" && m === "POST") {
     const b = await body(req);
     await rateLimit(env, "pw:" + user.id, 8, 15 * 60e3);
@@ -762,6 +774,10 @@ async function api(req, env, url) {
     if (b.active !== undefined) {
       await env.DB.prepare("UPDATE users SET active=? WHERE id=?").bind(b.active ? 1 : 0, id).run();
       if (!b.active) await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+    }
+    if (b.logout === true) {
+      const r = await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+      await audit(env, user, "desconectou os aparelhos", "users", id, target.name + ": " + (r.meta.changes || 0) + " aparelho(s) desconectado(s). Precisa entrar de novo com a senha.");
     }
     if (b.role !== undefined && b.role !== target.role) await audit(env, user, "alterou", "users", id, target.name + ": " + (b.role === "owner" ? "virou administrador" : "virou membro"));
     if (b.active !== undefined && !!b.active !== !!target.active) await audit(env, user, b.active ? "reativou" : "desativou", "users", id, target.name + (b.active ? " pode entrar de novo" : " não pode mais entrar"));

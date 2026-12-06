@@ -424,7 +424,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pa.evaluate(() => syncNow()); await sleep(500);
   ok(await pa.evaluate(() => clientsArr().some(c => c.name === "Carla Souza" && c.phone_digits === "75999990000")), "Cliente criada sozinha pelo WhatsApp (sem cadastrar um por um)");
   // App Secret: assinatura obrigatória
-  await pa.evaluate(() => go("settings")); await pa.waitForSelector("#wa-sec");
+  await pa.evaluate(() => go("settings")); await pa.waitForSelector("#wa-sec"); await sleep(1200);
   const SECRET = "0123456789abcdef0123456789abcdef";
   await pa.fill("#wa-sec", SECRET); await pa.click("#wa-ss"); await pa.waitForFunction(() => /🔒/.test(document.querySelector("#wa-cfg").textContent));
   const echo = JSON.stringify(env("smb_message_echoes", { message_echoes: [{ from: "557588159008", to: "5575999990000", id: "wamid.E1", timestamp: String(T0), type: "text", text: { body: "Oi Carla! Fica R$ 850, posso agendar a medição?" } }] }));
@@ -567,6 +567,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pd.fill("#r-name", "Terceira Pessoa"); await pd.fill("#r-email", "terceira@teste.com"); await pd.fill("#r-pass", "senha-tres-3");
   await pd.click("#f-reg button[type=submit]"); await pd.waitForSelector("#app:not([hidden])");
   ok(await pd.evaluate(() => ME.name === "Terceira Pessoa" && ME.role === "member"), "Nova pessoa entra com a própria conta (membro)");
+  // ===== Sair de todos os aparelhos =====
+  const E = await b.newContext({ viewport: { width: 390, height: 844 } }), pe = await E.newPage(); pe.on("dialog", d => d.accept());
+  await pe.goto(BASE); await pe.fill("#l-email", "terceira@teste.com"); await pe.fill("#l-pass", "senha-tres-3"); await pe.click("#f-login button[type=submit]"); await pe.waitForSelector("#app:not([hidden])");
+  await pe.evaluate(() => go("settings")); await pe.waitForFunction(() => /conectada em 2 aparelhos/.test(document.querySelector("#sess-n").textContent), null, { timeout: 8000 }).catch(() => {});
+  ok(/conectada em 2 aparelhos/.test(await pe.textContent("#sess-n")), "Ajustes mostra em quantos aparelhos a conta está: " + await pe.textContent("#sess-n"));
+  await pe.click("#logout-all"); await pe.waitForSelector("#f-login:not([hidden])", { timeout: 10000 });
+  const meD = await pd.evaluate(() => fetch("/api/me").then(r => r.status));
+  ok(meD === 401, "Sair de todos: este aparelho volta ao login e o outro aparelho também perde o acesso (" + meD + ")");
+  // administradora desconecta outra pessoa
+  await pe.fill("#l-email", "terceira@teste.com"); await pe.fill("#l-pass", "senha-tres-3"); await pe.click("#f-login button[type=submit]"); await pe.waitForSelector("#app:not([hidden])");
+  await pa.evaluate(() => { go("settings"); $("users")._loaded = 0; renderSettings(); }); await pa.waitForSelector('#users [data-un="Terceira Pessoa"]');
+  await pa.click('#users [data-un="Terceira Pessoa"]'); await sleep(800);
+  const meE = await pe.evaluate(() => fetch("/api/me").then(r => r.status));
+  ok(meE === 401, "Administradora desconecta os aparelhos de outra pessoa (" + meE + ")");
+  await pa.evaluate(() => { AUD.t = 0; audLoad(true); }); await sleep(800);
+  ok(/saiu de todos os aparelhos/.test(await pa.textContent("#aud-list")) && /desconectou os aparelhos/.test(await pa.textContent("#aud-list")), "As duas ações aparecem no histórico");
+  ok(await pa.evaluate(() => fetch("/api/me").then(r => r.status)) === 200, "A administradora continua conectada");
+  await E.close();
   await D.close();
 
   ok(errs.length === 0, "Sem erros de JavaScript" + (errs.length ? ": " + errs.join(" | ") : ""));

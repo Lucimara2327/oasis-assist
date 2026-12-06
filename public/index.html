@@ -228,6 +228,7 @@ button.linklike{background:none!important;border:0!important;color:var(--acc);pa
 .row .charge{margin:6px 0 0!important;padding:6px 12px!important;width:auto!important;min-height:0;font-size:.85rem;border-radius:999px}
 .charged{color:var(--ok,#3ecf8e)}
 #aud-list{max-height:460px;overflow:auto;overscroll-behavior:contain}
+.urow .actions{flex-wrap:wrap}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -431,7 +432,8 @@ button.linklike{background:none!important;border:0!important;color:var(--acc);pa
 <section class="view" id="v-settings"><main class="wrap">
  <h1 class="h1">Ajustes</h1>
  <div class="card"><h2 style="margin-top:0">Minha conta</h2><dl class="kv" id="me-kv"></dl>
-  <div class="actions"><button class="s" id="pw-open">Trocar senha</button><button class="danger" id="logout">Sair</button></div></div>
+  <div class="actions"><button class="s" id="pw-open">Trocar senha</button><button class="danger" id="logout">Sair</button></div>
+  <div class="sec">Segurança</div><p class="note" id="sess-n"></p><p class="note">Perdeu o celular ou entrou num aparelho de outra pessoa? Toque abaixo: o app sai de <b>todos</b> os aparelhos (inclusive este) e será preciso entrar de novo com a senha.</p><button class="s" id="logout-all">🚪 Sair de todos os aparelhos</button></div>
  <div id="owner-area" hidden>
   <div class="card"><h2 style="margin-top:0">Equipe</h2><p class="note">Administrador: altera a tabela de preços (vidros e materiais), exclui registros, convida pessoas e baixa backup. Membro: vê a tabela, faz orçamentos e cadastra clientes.</p><div id="users" class="list"></div>
    <div class="g2"><div><label for="inv-role">Convidar como</label><select id="inv-role"><option value="member">Membro</option><option value="owner">Administrador</option></select></div><div><label for="inv-note">Para quem (opcional)</label><input id="inv-note" placeholder="Ex.: Lívia"></div></div>
@@ -1249,9 +1251,9 @@ function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet
 /* ---------- ajustes ---------- */
 function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Administrador":"Membro")+"</dd>";
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
- $("owner-area").hidden=ME.role!=="owner";bkLast();if(ME.role==="owner")audLoad(true);if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
+ $("owner-area").hidden=ME.role!=="owner";bkLast();sessCount();if(ME.role==="owner")audLoad(true);if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
 function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){audUsers(L);$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
-  return'<div class="row urow"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
+  return'<div class="row urow"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="s" data-uo="'+u.id+'" data-un="'+esc(u.name)+'">Desconectar aparelhos</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
 /* ---------- login ---------- */
 function showAuth(which){$("auth").hidden=false;["login","setup","reg","switch"].forEach(function(k){$("f-"+k).hidden=k!==which})}
@@ -1275,10 +1277,11 @@ function inviteSwitch(inv){showAuth("switch");$("sw-name").textContent=$("sw-nam
   api("/api/logout","POST",{}).catch(function(){}).then(function(){clearLocal();ME=null;showAuth("reg");$("r-code").value=inv;b.disabled=false;$("r-name").focus()})};
  $("sw-keep").onclick=function(){history.replaceState(null,"","#/home");startApp()}}
 /* ---------- eventos ---------- */
-document.addEventListener("click",function(e){var t=e.target.closest("[data-go],[data-v],[data-q],[data-c],[data-e],[data-qf],[data-af],[data-cf],[data-ur],[data-ua]");if(!t)return;var d=t.dataset;
+document.addEventListener("click",function(e){var t=e.target.closest("[data-go],[data-v],[data-q],[data-c],[data-e],[data-qf],[data-af],[data-cf],[data-ur],[data-ua],[data-uo]");if(!t)return;var d=t.dataset;
  if(d.v)show(d.v);else if(d.go)go(d.go);else if(d.e)eventDlg(d.e);else if(d.af){AFILTER=d.af;renderAgenda()}else if(d.q&&!t.closest("#dlg"))quoteDlg(d.q);else if(d.c)clientDlg(d.c);
  else if(d.qf){QFILTER=d.qf;renderQuotes()}else if(d.cf!==undefined)resolveConflict(+d.cf,d.ch);
  else if(d.ur)api("/api/users/"+d.ur,"PATCH",{role:d.r}).then(loadUsers,function(x){toast(x.message,1)});
+ else if(d.uo){if(!confirm("Desconectar "+(d.un||"esta pessoa")+" de todos os aparelhos? Ela continua na equipe, mas precisa entrar de novo com a senha."))return;api("/api/users/"+d.uo,"PATCH",{logout:true}).then(function(){toast("Aparelhos desconectados.")},function(x){toast(x.message,1)})}
  else if(d.ua){if(d.a==="0"&&!confirm("Desativar este usuário? Ele perde o acesso na hora."))return;api("/api/users/"+d.ua,"PATCH",{active:d.a==="1"}).then(loadUsers,function(x){toast(x.message,1)})}});
 $("dlg").addEventListener("click",function(e){var r=e.target.closest("[data-q]");if(r&&this.contains(r)&&r.closest("#cd-q")===null)quoteDlg(r.dataset.q);if(e.target===this)closeDlg()});
 $("dlg-x").onclick=closeDlg;
@@ -1355,6 +1358,13 @@ function audLoad(reset){if(AUD.busy||!$("aud-list"))return;if(reset&&Date.now()-
 $("aud-more").onclick=function(){audLoad(false)};
 $("aud-user").onchange=function(){AUD.t=0;audLoad(true)};
 function audUsers(L){var sel=$("aud-user"),v=sel.value;sel.innerHTML='<option value="">Todas</option>'+L.map(function(u){return'<option value="'+esc(u.id)+'">'+esc(u.name)+"</option>"}).join("");sel.value=v}
+
+/* ---------- sair de todos os aparelhos ---------- */
+function sessCount(){if(!ONLINE||!$("sess-n"))return;api("/api/sessions").then(function(r){var n=r.count||0;$("sess-n").textContent="Sua conta está conectada em "+n+(n===1?" aparelho (este).":" aparelhos (contando este).")}).catch(function(){})}
+$("logout-all").onclick=function(){if(!ONLINE){toast("Precisa de internet para isso.",1);return}
+ if(!confirm("Sair de TODOS os aparelhos, inclusive deste?\n\nUse se perdeu o celular ou entrou num aparelho de outra pessoa. Depois é só entrar de novo com seu e-mail e senha."))return;
+ if(OUT.length&&!confirm("Há "+OUT.length+" alteração(ões) ainda não enviadas. Elas serão perdidas. Continuar?"))return;
+ api("/api/logout-all","POST",{}).then(function(r){alert("Pronto! "+(r.count||0)+" aparelho(s) desconectado(s). Entre de novo com sua senha.")},function(e){toast(e.message,1);throw e}).then(function(){clearLocal();location.hash="";location.reload()},function(){})};
 
 /* ===================== Financeiro: entradas, parcelas, recebimentos e recibos ===================== */
 var FFILTER="receber";

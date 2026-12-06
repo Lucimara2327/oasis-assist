@@ -27,6 +27,12 @@ A base é a calculadora original (`original/calculadora-original.html`).
 | Recibo do pagamento simples, com texto genérico ("referente a parcela") | Recibo no mesmo estilo dos PDFs de orçamento e pedido, com texto correto ("Parcela 2 de 3 do pedido nº 5 — Box de banheiro"), caixas de total/já recebido/saldo e declaração de quitação |
 | Sem relatório mensal | **Relatório do mês** em PDF e planilha, no Financeiro |
 | Excluir cliente não dizia o que acontecia com os pagamentos | Pergunta: excluir só o cadastro (pagamentos ficam) ou apagar tudo (teste/engano) |
+| Pagamento só com uma forma | Até 4 formas no mesmo pagamento (ex.: dinheiro + Pix), com a soma conferida |
+| Recibo só para baixar | **Enviar recibo no WhatsApp** com o PDF |
+| Cobrar abria o pagamento primeiro | **📲 Cobrar** direto na lista, com "cobrado hoje por …" e aviso no Início |
+| Backup sem data | Data da última cópia, lembrete mensal e clientes em planilha |
+| Sem registro de quem fez o quê | **Histórico de atividades** (administradores) |
+| Sem como desconectar um celular perdido | **Sair de todos os aparelhos** e **Desconectar aparelhos** da equipe |
 | PDF só de orçamento | Escolha do tipo: **Orçamento**, **Pedido concluído** ou **Recibo** (com valor por extenso) |
 | PDF formal mostrava todos os campos, mesmo vazios | Só aparecem os campos preenchidos (também as caixas de frete, outros e desconto) |
 | PDF simples tinha linhas vazias na tabela e quadro de pagamento sem marcação | Só aparece o que foi preenchido |
