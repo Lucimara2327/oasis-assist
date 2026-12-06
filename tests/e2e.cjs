@@ -513,6 +513,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(/wa\.me\/5575988882222/.test(chUrl) && /venceu em/.test(chUrl) && !(await pa.isVisible("#dlg[open]")), "Botão Cobrar abre o WhatsApp do cliente com a mensagem (sem abrir o diálogo)");
   await pa.evaluate(() => syncNow()); await sleep(1200);
   ok(await pa.evaluate((id) => DB.payments[id].last_charge === todayISO() && !DB.payments[id]._p, chId) && /cobrado hoje/.test(await pa.textContent("#f-list")), "Fica registrado \"cobrado hoje\" (para a equipe não cobrar duas vezes)");
+  // ===== Cópia de segurança =====
+  await pa.evaluate(() => go("home")); await sleep(300);
+  ok(/primeira cópia de segurança/.test(await pa.textContent("#banners")), "Início lembra a dona de fazer a primeira cópia");
+  await pa.evaluate(() => go("settings")); await sleep(300);
+  ok(/Nenhuma cópia/.test(await pa.textContent("#bk-last")), "Ajustes mostra que ainda não há cópia");
+  const [bkd] = await Promise.all([pa.waitForEvent("download"), pa.click("#backup")]);
+  const bkj = JSON.parse(require("fs").readFileSync(await bkd.path(), "utf8"));
+  ok(/^oasis-backup-\d{4}-\d{2}-\d{2}\.json$/.test(bkd.suggestedFilename()) && bkj.clients.length > 0 && bkj.payments.length > 0 && bkj.quotes.length > 0 && !JSON.stringify(bkj.users).includes("hash"), "Cópia completa baixada, com clientes, orçamentos e financeiro (sem senhas)");
+  await sleep(3000); await pa.evaluate(() => syncNow()); await sleep(1200); await pa.evaluate(() => renderSettings());
+  ok(/Última cópia: .* ✅/.test(await pa.textContent("#bk-last")), "Ajustes mostra a data da última cópia: " + (await pa.textContent("#bk-last")));
+  await pa.evaluate(() => go("home")); await sleep(300);
+  ok(!/cópia de segurança/.test(await pa.textContent("#banners")), "Depois da cópia, o lembrete some");
+  await pa.evaluate(() => go("settings")); await sleep(200);
+  const [bkc] = await Promise.all([pa.waitForEvent("download"), pa.click("#backup-cli")]);
+  const bkcsv = require("fs").readFileSync(await bkc.path(), "utf8");
+  ok(bkcsv.startsWith("\ufeffNome;Telefone;WhatsApp") && bkcsv.includes("Maria Souza"), "Clientes em planilha (CSV)");
   // cliente no topo do orçamento
   await pa.evaluate(() => go("calc"));
   ok(await pa.isVisible("#cli-card #cli") && await pa.isVisible("#cli-card #fone"), "Cliente e telefone aparecem no topo do orçamento");

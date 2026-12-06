@@ -129,7 +129,7 @@ function approvedAt(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x)
 function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false}).format(new Date());
  $("hi").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", Equipe Oásis!";
  $("today").textContent=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"});
- $("banners").innerHTML=banners()+lateBanner();
+ $("banners").innerHTML=banners()+lateBanner()+bkBanner();
  var Q=quotesArr(),mo=ym(Date.now()),ap=Q.filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===mo}),env=Q.filter(function(q){return q.status==="enviado"}),rs=Q.filter(function(q){return q.status==="rascunho"});
  var sold=ap.reduce(function(s,q){return s+(q.total||0)},0);
  $("kpis").innerHTML='<button class="kpi" data-go="quotes:enviado"><b>'+env.length+"</b><span>Aguardando aprovação</span></button>"+
@@ -313,7 +313,7 @@ function loadHistory(){if(!ONLINE){$("ph").textContent="Disponível com internet
 /* ---------- ajustes ---------- */
 function renderSettings(){$("me-kv").innerHTML="<dt>Nome</dt><dd>"+esc(ME.name)+"</dd><dt>E-mail</dt><dd>"+esc(ME.email)+"</dd><dt>Papel</dt><dd>"+(ME.role==="owner"?"Administrador":"Membro")+"</dd>";
  $("dev-info").textContent=(OUT.length?OUT.length+" alteração(ões) aguardando envio. ":"Tudo enviado. ")+(LASTSYNC?"Última sincronização: "+fDT(LASTSYNC)+".":"");
- $("owner-area").hidden=ME.role!=="owner";if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
+ $("owner-area").hidden=ME.role!=="owner";bkLast();if(ME.role==="owner"&&!$("users")._loaded)loadUsers()}
 function loadUsers(){$("users")._loaded=1;api("/api/users").then(function(L){$("users").innerHTML=L.map(function(u){var me=u.id===ME.id;
   return'<div class="row urow"><div class="main"><div class="t1">'+esc(u.name)+(me?" (você)":"")+'</div><div class="t2">'+esc(u.email)+" · "+(u.role==="owner"?"Administrador":"Membro")+(u.active?"":" · desativado")+"</div></div>"+(me?"":'<div class="actions" style="margin:0"><button class="s" data-ur="'+u.id+'" data-r="'+(u.role==="owner"?"member":"owner")+'">'+(u.role==="owner"?"Tornar membro":"Tornar administrador")+'</button><button class="'+(u.active?"danger":"s")+'" data-ua="'+u.id+'" data-a="'+(u.active?0:1)+'">'+(u.active?"Desativar":"Reativar")+"</button></div>")+"</div>"}).join("")},function(e){$("users").innerHTML='<p class="err">'+esc(e.message)+"</p>";$("users")._loaded=0})}
 
@@ -358,7 +358,7 @@ $("pw-open").onclick=function(){dlg("Trocar senha",'<form id="pwf"><label for="p
  function(b){b.querySelector("#pwf").onsubmit=function(e){e.preventDefault();api("/api/password","POST",{old:b.querySelector("#pw-o").value,new:b.querySelector("#pw-n").value}).then(function(){closeDlg();toast("Senha alterada. Os outros aparelhos precisarão entrar de novo.")},function(x){b.querySelector("#pw-e").textContent=x.message})}})};
 $("inv-new").onclick=function(){var b=this;b.disabled=true;api("/api/invites","POST",{role:$("inv-role").value,note:$("inv-note").value}).then(function(r){b.disabled=false;var link=location.origin+"/#convite="+r.code;$("inv-link").textContent=link;$("inv-out").hidden=false;
  $("inv-copy").onclick=function(){cpy(link,$("inv-copy"),"Copiar link",$("inv-link"))};$("inv-wa").onclick=function(){window.open(waLink("","Olá! Este é o seu convite para o sistema da Oásis Vidros (vale 7 dias, uso único): "+link),"_blank")}},function(e){b.disabled=false;toast(e.message,1)})};
-$("backup").onclick=function(){if(!ONLINE){toast("Precisa de internet para baixar o backup.",1);return}location.href="/api/backup"};
+$("backup").onclick=doBackup;$("backup-cli").onclick=clientsCsv;
 $("go-login").onclick=function(){history.replaceState(null,"","#");showAuth("login")};
 $("go-reg").onclick=function(){showAuth("reg");$("r-code").focus()};
 window.addEventListener("online",function(){ONLINE=true;syncNow()});window.addEventListener("offline",function(){ONLINE=false;status();refresh()});
@@ -389,3 +389,21 @@ function delClientDlg(id){var c=DB.clients[id];if(!c)return;
 function lateBanner(){if(typeof paymentsArr!=="function")return"";var L=paymentsArr().filter(function(p){return payState(p)==="atrasado"});if(!L.length)return"";
  var t=L.reduce(function(a,p){return a+p.amount},0),nc=L.filter(function(p){return p.last_charge!==todayISO()&&canCharge(p)}).length;
  return'<div class="banner warn"><b>⚠️ '+L.length+(L.length===1?" parcela atrasada":" parcelas atrasadas")+" · "+brl(t)+"</b>"+(nc?"<br>"+nc+(nc===1?" ainda não foi cobrada hoje.":" ainda não foram cobradas hoje."):"<br>Todas já foram cobradas hoje. 👍")+'<div class="actions"><button data-ff="atr" data-gofin="1">Ver e cobrar</button></div></div>'}
+
+/* ---------- cópia de segurança ---------- */
+function bkInfo(){var s=DB.settings.last_backup,v=s&&s.value;return v&&v.at?v:null}
+function bkDays(){var v=bkInfo();return v?Math.floor((Date.now()-v.at)/864e5):null}
+function bkLast(){var el=$("bk-last");if(!el)return;var v=bkInfo(),d=bkDays();
+ el.innerHTML=v?"Última cópia: <b>"+esc(fDT(v.at))+"</b>"+(v.by?" por "+esc(v.by):"")+(d>=30?' · <span style="color:var(--warn)">já passou de 30 dias, faça uma nova</span>':" ✅"):'<span style="color:var(--warn)">Nenhuma cópia feita ainda.</span>'}
+function bkBanner(){if(!ME||ME.role!=="owner")return"";var d=bkDays();if(d!==null&&d<30)return"";
+ return'<div class="banner"><b>💾 '+(d===null?"Faça a primeira cópia de segurança":"Faz "+d+" dias desde a última cópia de segurança")+"</b><br>Leva 2 segundos e protege os dados se algo der errado. Guarde o arquivo no Google Drive ou no e-mail."+'<div class="actions"><button data-bk="1">Baixar cópia agora</button></div></div>'}
+function doBackup(){if(!ONLINE){toast("Precisa de internet para baixar a cópia.",1);return}
+ var a=document.createElement("a");a.href="/api/backup";a.download="";document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},1000);
+ toast("Cópia baixada. Guarde em local seguro: tem dados dos clientes.");setTimeout(function(){if(typeof syncNow==="function")syncNow()},2500)}
+document.addEventListener("click",function(e){if(e.target.closest("[data-bk]"))doBackup()});
+function clientsCsv(){var c=function(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ var L=[["Nome","Telefone","WhatsApp","E-mail","CPF/CNPJ","Endereço","Bairro","Cidade","CEP","Primeiro contato","Orçamentos","Total aprovado (R$)","Observações"]];
+ clientsArr().sort(function(a,b){return normS(a.name)<normS(b.name)?-1:1}).forEach(function(x){var Q=quotesArr().filter(function(q){return q.client_id===x.id}),ap=Q.filter(function(q){return q.status==="aprovado"}).reduce(function(a,q){return a+(q.total||0)},0);
+  L.push([x.name,x.phone,x.whatsapp,x.email,x.doc,x.address,x.district,x.city,x.cep,x.first_contact?x.first_contact.split("-").reverse().join("/"):"",Q.length,(Math.round(ap*100)/100).toFixed(2).replace(".",","),x.notes])});
+ var s="\ufeff"+L.map(function(r){return r.map(c).join(";")}).join("\r\n"),u=URL.createObjectURL(new Blob([s],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");
+ a.href=u;a.download="Clientes-Oasis-"+todayISO()+".csv";document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},4000);toast("Planilha de clientes baixada.")}

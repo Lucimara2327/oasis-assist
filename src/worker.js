@@ -725,7 +725,10 @@ async function api(req, env, url) {
       env.DB.prepare("SELECT * FROM price_history"), env.DB.prepare("SELECT id,email,name,role,active,created_at FROM users"),
       env.DB.prepare("SELECT * FROM events"), env.DB.prepare("SELECT * FROM payments"),
     ]);
-    return json({ app: "oasis-assist", format: 3, exported_at: Date.now(), exported_by: user.email, clients: c.results, quotes: q.results, events: e.results, payments: pg.results, settings: s.results, price_history: h.results, users: u.results }, 200,
+    /* registra quando e quem fez a cópia (aparece em Ajustes e some o lembrete do mês) */
+    const nowB = Date.now(), lb = JSON.stringify({ at: nowB, by: user.name || user.email });
+    await env.DB.prepare("INSERT INTO settings(k,value,version,updated_at,updated_by) VALUES('last_backup',?,1,?,?) ON CONFLICT(k) DO UPDATE SET value=excluded.value,version=settings.version+1,updated_at=excluded.updated_at,updated_by=excluded.updated_by").bind(lb, nowB, user.id).run();
+    return json({ app: "oasis-assist", format: 3, exported_at: nowB, exported_by: user.email, clients: c.results, quotes: q.results, events: e.results, payments: pg.results, settings: s.results, price_history: h.results, users: u.results }, 200,
       { "Content-Disposition": `attachment; filename="oasis-backup-${new Date().toISOString().slice(0, 10)}.json"` });
   }
 
