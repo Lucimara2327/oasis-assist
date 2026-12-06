@@ -236,3 +236,8 @@ No painel da Cloudflare: **Workers & Pages → oasis-assist → Settings → Bui
 4. Financeiro (entradas, saídas, a receber)
 5. Relatórios
 6. WhatsApp pela API oficial da Meta (depende da aprovação da conta)
+
+## Política de Privacidade
+- Endereço público: `/privacidade` (sem login). Exclusão de dados: `/privacidade#exclusao` ou `/exclusao-de-dados`.
+- Na Meta: Configurações do app → Básico → "URL da Política de Privacidade" e "URL de instruções de exclusão de dados".
+- Para mudar o texto: `PRIVACY_HTML` no fim de `src/worker.js` (atualize também `PRIVACY_UPDATED`).

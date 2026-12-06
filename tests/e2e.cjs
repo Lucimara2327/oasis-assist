@@ -605,6 +605,17 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await E.close();
   await D.close();
 
+  // Política de Privacidade (pública, para a Meta)
+  const pv = await fetch(BASE + "/privacidade");
+  const pvt = await pv.text(); const pcsp = pv.headers.get("content-security-policy") || "";
+  ok(pv.status === 200 && /Política de Privacidade/.test(pvt) && /id="exclusao"/.test(pvt), "Página /privacidade abre sem login, com a seção de exclusão");
+  ok(/default-src 'none'/.test(pcsp) && !/script-src/.test(pcsp) && !/<script/i.test(pvt), "Página de privacidade não roda nenhum script");
+  const pr = await fetch(BASE + "/exclusao-de-dados", { redirect: "manual" });
+  ok(pr.status === 302 && /privacidade#exclusao/.test(pr.headers.get("location") || ""), "/exclusao-de-dados leva para a seção de exclusão");
+  const pp = await b.newPage({ viewport: { width: 375, height: 800 } }); await pp.goto(BASE + "/privacidade");
+  ok(await pp.evaluate(() => document.documentElement.scrollWidth <= 376), "Privacidade cabe na tela do celular");
+  await pp.screenshot({ path: SHOTS + "/privacidade-celular.png", fullPage: false }); await pp.close();
+
   ok(errs.length === 0, "Sem erros de JavaScript" + (errs.length ? ": " + errs.join(" | ") : ""));
   console.log(fails ? `\n${fails} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");
   await b.close(); process.exit(fails ? 1 : 0);

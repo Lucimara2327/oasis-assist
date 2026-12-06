@@ -51,3 +51,8 @@ A base é a calculadora original (`original/calculadora-original.html`).
 
 - Os preços e orçamentos que estavam salvos **no navegador do app antigo** (outro endereço) **não vêm sozinhos**. O navegador separa os dados de cada site. Os orçamentos antigos que aparecerem na lista "Salvos só neste aparelho (versão antiga)" podem ser abertos e salvos de novo para irem ao banco.
 - Os **preços reais** precisam ser conferidos e cadastrados por um administrador em **Preços**. Os valores de agora são os da calculadora original.
+
+## Política de Privacidade (06/12/2026)
+- Nova página pública `/privacidade` (LGPD), exigida pela Meta para colocar o app do WhatsApp no modo "Ao vivo".
+- Seção "Como pedir a exclusão dos seus dados" em `/privacidade#exclusao` (o endereço `/exclusao-de-dados` leva até ela).
+- A página não roda nenhum script e funciona sem login.

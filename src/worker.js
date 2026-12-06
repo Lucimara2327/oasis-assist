@@ -840,6 +840,12 @@ export default {
     if (url.pathname === "/icon.svg") {
       return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#04292c"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg>', { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", ...SEC_HEADERS } });
     }
+    if (url.pathname === "/privacidade" || url.pathname === "/privacidade/") {
+      return new Response(PRIVACY_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", ...SEC_HEADERS } });
+    }
+    if (url.pathname === "/exclusao-de-dados" || url.pathname === "/exclusao-de-dados/") {
+      return new Response(null, { status: 302, headers: { Location: "/privacidade#exclusao", ...SEC_HEADERS } });
+    }
     if (url.pathname === "/sw.js") {
       return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", ...SEC_HEADERS } });
     }
@@ -853,3 +859,87 @@ self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.add("/"
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||u.pathname.startsWith("/api/"))return;
 if(u.pathname==="/"||u.pathname==="/index.html"){e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put("/",cp));return r}).catch(()=>caches.match("/")))}});`;
+
+// ---------- Política de Privacidade (pública; exigida pela Meta para o modo "Ao vivo") ----------
+const PRIVACY_UPDATED = "6 de dezembro de 2026";
+const PRIVACY_HTML = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Política de Privacidade · Oásis Vidros</title><meta name="description" content="Como a Oásis Vidros trata os dados pessoais de clientes (LGPD).">
+<style>
+:root{--bg:#f4f8f7;--card:#fff;--ink:#14302e;--mute:#557371;--acc:#0a6b66;--line:#d6e4e2}
+@media (prefers-color-scheme:dark){:root{--bg:#04292c;--card:#08383a;--ink:#e6f4f2;--mute:#9cc0bc;--acc:#34d9c3;--line:#145150}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.logo{width:48px;height:48px;border-radius:12px;flex:none}
+h1{font-size:clamp(1.5rem,5vw,2rem);line-height:1.2;margin:0}
+.sub{color:var(--mute);margin:4px 0 22px;font-size:.95rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 14px}
+h2{font-size:1.1rem;margin:0 0 8px;color:var(--acc)}
+p{margin:0 0 10px}ul{margin:0 0 10px;padding-left:1.2em}li{margin:4px 0}
+a{color:var(--acc);overflow-wrap:anywhere}
+.box{border-left:4px solid var(--acc);padding:10px 14px;background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:8px}
+footer{color:var(--mute);font-size:.85rem;text-align:center;margin-top:24px}
+</style></head><body><main>
+<header><img class="logo" src="/icon.svg" alt=""><div><h1>Política de Privacidade</h1></div></header>
+<p class="sub">Oásis Vidros · CNPJ 53.207.252/0001-52 · Atualizada em ${PRIVACY_UPDATED}</p>
+
+<section><h2>1. Quem somos</h2>
+<p>A <b>Oásis Vidros</b> (CNPJ 53.207.252/0001-52), vidraçaria localizada na Bahia, é a responsável (controladora) pelos dados pessoais tratados nesta página, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018, a "LGPD").</p>
+<p>O <b>Oásis Assist</b> é o sistema interno que a nossa equipe usa para fazer orçamentos, organizar a agenda de medições e instalações, controlar pagamentos e acompanhar o atendimento pelo WhatsApp. Ele não é aberto ao público: só pessoas da equipe, com login e senha, têm acesso.</p></section>
+
+<section><h2>2. Quais dados tratamos</h2>
+<ul>
+<li><b>Dados de contato e cadastro:</b> nome, telefone/WhatsApp, e-mail, endereço e, quando necessário para recibo ou nota, CPF ou CNPJ.</li>
+<li><b>Dados do serviço:</b> itens e medidas do orçamento, valores, datas de medição e instalação, pagamentos e recibos.</li>
+<li><b>Mensagens do WhatsApp:</b> quando você conversa com o WhatsApp da Oásis Vidros, recebemos pelo WhatsApp Business Platform (Meta) o texto das mensagens, a data e hora, o seu número e o nome do seu perfil. Isso serve para a equipe ver quem está aguardando resposta e para montar o seu orçamento sem precisar digitar tudo de novo.</li>
+<li><b>Dados de uso da equipe:</b> registros de acesso e de alterações feitas no sistema, para segurança.</li>
+</ul>
+<p>Não coletamos dados sensíveis (como saúde, religião ou biometria) e não usamos cookies de propaganda ou rastreamento.</p></section>
+
+<section><h2>3. Para que usamos e com qual base legal</h2>
+<ul>
+<li>Fazer e enviar orçamentos, agendar e executar o serviço: <b>procedimentos preliminares e execução de contrato</b> (art. 7º, V, da LGPD).</li>
+<li>Emitir recibos e cumprir obrigações fiscais e contábeis: <b>cumprimento de obrigação legal</b> (art. 7º, II).</li>
+<li>Responder às suas mensagens, lembrar de pagamentos combinados e manter a segurança do sistema: <b>legítimo interesse</b> (art. 7º, IX), sempre de forma compatível com o que você espera de uma vidraçaria que está atendendo você.</li>
+</ul>
+<p>Não vendemos, não alugamos e não usamos os seus dados para publicidade.</p></section>
+
+<section><h2>4. Com quem os dados são compartilhados</h2>
+<p>Somente com empresas que nos prestam serviço técnico (operadores), na medida do necessário:</p>
+<ul>
+<li><b>Cloudflare</b>: hospedagem do sistema e do banco de dados. Também fornece a ferramenta de inteligência artificial que, quando a equipe pede, ajuda a transformar o texto de um pedido em itens de orçamento. Esse texto não é usado para treinar modelos.</li>
+<li><b>Meta (WhatsApp)</b>: entrega das mensagens trocadas pelo WhatsApp, conforme os termos e a política do próprio WhatsApp.</li>
+</ul>
+<p>Esses serviços podem armazenar dados em servidores fora do Brasil, com as garantias previstas na LGPD (arts. 33 a 36). Também podemos fornecer dados quando exigido por lei ou por ordem de autoridade competente.</p></section>
+
+<section><h2>5. Por quanto tempo guardamos</h2>
+<p>Guardamos os dados enquanto forem necessários para o atendimento e para a garantia do serviço, e pelo prazo exigido pela legislação fiscal (em geral, 5 anos para documentos de pagamento). Os registros de atividade do sistema são guardados por cerca de 1 ano. Depois disso, os dados são excluídos ou anonimizados, a não ser que a lei exija que sejam mantidos.</p></section>
+
+<section><h2>6. Como protegemos</h2>
+<ul>
+<li>Acesso só para a equipe, com login individual e senha protegida por criptografia.</li>
+<li>Conexão sempre criptografada (HTTPS).</li>
+<li>As mensagens do WhatsApp só são aceitas se vierem comprovadamente da Meta (assinatura digital).</li>
+<li>Registro de quem acessou e de quem alterou informações, e possibilidade de desconectar aparelhos perdidos.</li>
+</ul></section>
+
+<section><h2>7. Seus direitos</h2>
+<p>Pela LGPD (art. 18), você pode pedir a qualquer momento: confirmação de que tratamos seus dados; acesso a eles; correção de dados errados ou desatualizados; anonimização, bloqueio ou exclusão do que for desnecessário; portabilidade; informação sobre com quem compartilhamos; e revisão do consentimento, quando ele for a base usada.</p>
+<p>Respondemos em até <b>15 dias</b>. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD) em <a href="https://www.gov.br/anpd" rel="noopener">gov.br/anpd</a>.</p></section>
+
+<section id="exclusao"><h2>8. Como pedir a exclusão dos seus dados</h2>
+<div class="box">
+<p><b>1.</b> Envie uma mensagem para o WhatsApp da Oásis Vidros, <b>+55 75 8815-9008</b>, ou uma mensagem direta no Instagram <b>@oasis_vidros</b>, com o texto: <i>"Quero excluir meus dados"</i>.</p>
+<p><b>2.</b> Informe seu nome e o telefone usado no atendimento. Podemos pedir uma confirmação simples para ter certeza de que é você.</p>
+<p><b>3.</b> Em até <b>15 dias</b>, excluímos seu cadastro, suas conversas e seus orçamentos do sistema e avisamos você.</p>
+</div>
+<p>Atenção: recibos e registros de pagamento precisam ser guardados pelo prazo exigido pela lei fiscal. Nesse caso, eles ficam bloqueados, sem uso para nenhuma outra finalidade, e são apagados ao fim do prazo.</p>
+<p>Para apagar a conversa também do seu celular, use as opções do próprio WhatsApp.</p></section>
+
+<section><h2>9. Contato</h2>
+<p>Dúvidas sobre esta política ou sobre seus dados: WhatsApp <b>+55 75 8815-9008</b> · Instagram <a href="https://www.instagram.com/oasis_vidros/" rel="noopener">@oasis_vidros</a>.</p>
+<p>Esta política pode ser atualizada. A data da última atualização fica sempre no topo da página.</p></section>
+
+<footer>Oásis Vidros · CNPJ 53.207.252/0001-52</footer>
+</main></body></html>`;
