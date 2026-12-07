@@ -749,7 +749,7 @@ async function api(req, env, url) {
       await waSet(env, "es_token", tok); await waSet(env, "phone_id", phoneId); await waSet(env, "waba_id", wabaId);
       await waSet(env, "phone_display", String(info.display_phone_number || "").slice(0, 40));
       await waSet(env, "phone_name", String(info.verified_name || "").slice(0, 120));
-      await waSet(env, "es_at", Date.now()); await waSet(env, "es_mode", "coex");
+      await waSet(env, "es_at", Date.now()); await waSet(env, "es_mode", "coex"); await waSet(env, "registered_at", null);
       // 4) pede os contatos e o histórico do app (a Meta só aceita nas primeiras 24 horas)
       const sync = await waSyncReq(env, G, phoneId, tok);
       await audit(env, user, "conectou", "whatsapp", phoneId, "número da loja no modo coexistência" + (info.display_phone_number ? " (" + info.display_phone_number + ")" : ""));
@@ -1198,9 +1198,9 @@ function api(path,data){return fetch(path,{method:data?"POST":"GET",credentials:
 function dt(ms){return new Date(ms).toLocaleString("pt-BR",{timeZone:"America/Bahia",dateStyle:"short",timeStyle:"short"})}
 function render(){var e=CFG.es||{};
  if(!CFG.connected||!CFG.has_secret||!e.app_id||!e.config_id){show('<p class="err">Falta configurar.</p><p>No Oásis Assist, em <b>Ajustes → WhatsApp</b>, preencha: endereço do webhook, chave secreta do app, <b>ID do aplicativo</b> e <b>ID da configuração</b>. Depois volte aqui.</p>');return}
- var h=e.phone_id?'<p class="ok">✅ Conectado: '+esc(e.phone||e.phone_id)+(e.name?" · "+esc(e.name):"")+'</p><p class="note">Desde '+dt(e.at)+'. Para trocar de número, desconecte em Ajustes → WhatsApp e conecte de novo.</p>':
+ var man=e.phone_id&&e.mode==="manual",h=man?'<p class="note">Agora está ligado pela chave: '+esc(e.phone||e.phone_id)+'. Ao conectar o número da loja, ele substitui essa ligação.</p><button id="go" disabled>Carregando a Meta…</button><p class="note" id="msg"></p>':e.phone_id?'<p class="ok">✅ Conectado: '+esc(e.phone||e.phone_id)+(e.name?" · "+esc(e.name):"")+'</p><p class="note">Desde '+dt(e.at)+'. Para trocar de número, desconecte em Ajustes → WhatsApp e conecte de novo.</p>':
   '<p>Tudo pronto para conectar o número da loja <b>sem tirar o WhatsApp do celular</b>.</p><button id="go" disabled>Carregando a Meta…</button><p class="note" id="msg"></p>';
- show(h);if(!e.phone_id)loadSdk(e.app_id)}
+ show(h);if(!e.phone_id||man)loadSdk(e.app_id)}
 function loadSdk(appId){
  window.fbAsyncInit=function(){FB.init({appId:appId,autoLogAppEvents:true,xfbml:false,version:"${GRAPH_V}"});var b=document.getElementById("go");if(b){b.disabled=false;b.textContent="Conectar WhatsApp da loja";b.onclick=start}};
  var s=document.createElement("script");s.src="https://connect.facebook.net/pt_BR/sdk.js";s.async=true;s.crossOrigin="anonymous";

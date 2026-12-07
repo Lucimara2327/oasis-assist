@@ -81,3 +81,4 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Ajustes → WhatsApp → "📲 Registrar número na API" (só administradoras, só para número ligado pela chave de acesso, como o número de teste). Pede um PIN de 6 números escolhido pela loja.
 - Resolve o erro "Account not registered" (#133010). Esse erro e o #131030 (destinatário fora da lista do número de teste) agora aparecem com explicação em português.
 - ⚠️ Nunca usar com o número da loja: registrar tira o número do aplicativo no celular. O número da loja entra pela coexistência.
+- Com o número de teste ligado pela chave, o botão "Conectar WhatsApp da loja" continua aparecendo em Ajustes → WhatsApp. Conectar o número da loja substitui a ligação pela chave.
