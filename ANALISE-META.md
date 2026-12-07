@@ -146,12 +146,12 @@ Video 1 (whatsapp_business_messaging): sending an approved template with "Start 
 
 Video 2 (whatsapp_business_management): Settings > WhatsApp with the Embedded Signup button (WhatsApp Business app onboarding / coexistence), the connected test number, listing message templates with their status and creating a new template.
 
-For testing we used Meta's test phone number +1 555-632-6944. The Embedded Signup for the shop's real number will be used after Tech Provider approval. Our app's UI is in Portuguese, so the videos include English captions.
+For testing we used Meta's test phone number +1 555-632-6944. The Embedded Signup for the shop's real number will be used after Tech Provider approval; in the video, Facebook Login shows "Feature unavailable" because the app is still under review. Our app's UI is in Portuguese, so the videos include English captions.
 
 If you need access to a test environment, please let us know and we will provide a demo account with fictitious data.
 ```
 
-*Tradução: O sistema é interno e tem dados reais de clientes, por isso não damos login público. Os vídeos mostram o fluxo completo. Usamos o número de teste da Meta. O número real da loja será ligado pelo cadastro incorporado depois da aprovação. O sistema está em português, por isso os vídeos têm legendas em inglês. Se precisarem de um ambiente de teste, avisem que criamos uma conta de demonstração com dados fictícios.*
+*Tradução: O sistema é interno e tem dados reais de clientes, por isso não damos login público. Os vídeos mostram o fluxo completo. Usamos o número de teste da Meta. O número real da loja será ligado pelo cadastro incorporado depois da aprovação. No vídeo, o login do Facebook mostra "Recurso indisponível" porque o app ainda está em análise. O sistema está em português, por isso os vídeos têm legendas em inglês. Se precisarem de um ambiente de teste, avisem que criamos uma conta de demonstração com dados fictícios.*
 
 ---
 
