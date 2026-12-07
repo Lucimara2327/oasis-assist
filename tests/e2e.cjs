@@ -466,7 +466,13 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     if (u.pathname.endsWith("/111222333444/phone_numbers")) return J({ data: [{ id: "999888777666" }] });
     if (u.pathname.endsWith("/999888777666")) return J({ display_phone_number: "+55 75 8815-9008", verified_name: "Oásis Vidros", id: "999888777666" });
     if (u.pathname.endsWith("/subscribed_apps") || u.pathname.endsWith("/smb_app_data")) return J({ success: true });
-    if (u.pathname.endsWith("/999888777666/messages")) return J({ messaging_product: "whatsapp", messages: [{ id: "wamid.OUT1" }] });
+    if (u.pathname.endsWith("/999888777666/messages")) return J({ messaging_product: "whatsapp", messages: [{ id: "wamid.OUT" + GL.length }] });
+    if (u.pathname.endsWith("/111222333444/message_templates") && q.method === "GET") return J({ data: [
+      { name: "hello_world", language: "en_US", status: "APPROVED", category: "UTILITY", components: [{ type: "HEADER", format: "TEXT", text: "Hello World" }, { type: "BODY", text: "Welcome and congratulations!!" }] },
+      { name: "lembrete_parcela", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: [{ type: "BODY", text: "Olá {{1}}! Sua parcela de {{2}} vence amanhã. Oásis Vidros" }] },
+      { name: "promo_foto", language: "pt_BR", status: "APPROVED", category: "MARKETING", components: [{ type: "HEADER", format: "IMAGE" }, { type: "BODY", text: "Promoção!" }] },
+      { name: "aguardando", language: "pt_BR", status: "PENDING", category: "UTILITY", components: [{ type: "BODY", text: "Em análise" }] }] });
+    if (u.pathname.endsWith("/111222333444/message_templates") && q.method === "POST") return J({ id: "tpl1", status: "PENDING", category: "UTILITY" });
     J({ error: { message: "rota desconhecida" } }, 404); };
   await new Promise(r => gsrv.listen(8790, "127.0.0.1", r));
   await pa.evaluate(() => go("settings")); await openSets(pa); await pa.waitForSelector("#wa-es-save"); await sleep(800);
@@ -543,6 +549,39 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok(pbSend.status() === 200, "Pessoa da equipe também consegue responder (" + pbSend.status() + ")");
   const esAud2 = await pa.evaluate(() => api("/api/audit").then(r => (Array.isArray(r) ? r : r.rows || []).map(x => x.action).join("|")));
   ok(/enviou mensagem no WhatsApp/.test(esAud2), "Envio aparece no histórico de atividades (sem o texto da mensagem)");
+  // ===== Modelos de mensagem e iniciar conversa =====
+  await pa.evaluate(() => go("wa")); await pa.waitForSelector("#wa-tplbar:not([hidden])");
+  ok(await pa.isVisible("#wa-tpls") && await pa.isVisible("#wa-start"), "Com número ligado aparecem 'Iniciar conversa' e 'Modelos de mensagem'");
+  await pa.click("#wa-tpls"); await pa.waitForSelector("#wt-list .row");
+  ok((await pa.textContent("#wt-list")).includes("Em análise na Meta") && (await pa.textContent("#wt-list")).includes("Aprovado"), "Lista os modelos com a situação na Meta");
+  await pa.fill("#wt-name", "Lembrete Parcela Nova"); await pa.fill("#wt-body", "Olá {{1}}! Sua parcela de {{2}} vence amanhã. Oásis Vidros");
+  await pa.dispatchEvent("#wt-body", "input"); await pa.waitForSelector("#wt-e2");
+  await pa.fill("#wt-e1", "Maria"); await pa.fill("#wt-e2", "R$ 500,00"); await pa.click("#wt-save");
+  for (let i = 0; i < 50 && !GL.some(x => x.m === "POST" && x.p.endsWith("/message_templates")); i++) await sleep(100);
+  const tc = GL.find(x => x.m === "POST" && x.p.endsWith("/111222333444/message_templates")); const tcb = tc && JSON.parse(tc.body);
+  ok(tcb && tcb.name === "lembrete_parcela_nova" && tcb.language === "pt_BR" && tcb.category === "UTILITY" && tcb.components[0].example.body_text[0].join() === "Maria,R$ 500,00", "Cria o modelo na Meta (nome ajustado, português, com exemplos)");
+  const tBad = await pa.evaluate(() => api("/api/wa/templates", "POST", { name: "teste", body: "Olá, sua parcela vence em {{1}}", examples: ["10/12"] }).then(() => "ok", e => e.message));
+  ok(/terminar com uma variável/.test(tBad), "Modelo terminando com variável é recusado antes de ir para a Meta");
+  const pbTpl = await pb.request.post(BASE + "/api/wa/templates", { headers: { "x-oasis": "1" }, data: { name: "x_teste", body: "Olá a todos" } });
+  ok(pbTpl.status() === 403, "Só administradora cria modelos (" + pbTpl.status() + ")");
+  await pa.evaluate(() => closeDlg());
+  await pa.click("#wa-start"); await pa.waitForSelector("#ws-t");
+  const opts2 = await pa.$$eval("#ws-t option", o => o.map(x => x.textContent));
+  ok(opts2.some(x => /hello_world/.test(x)) && opts2.some(x => /lembrete_parcela/.test(x)) && !opts2.some(x => /promo_foto|aguardando/.test(x)), "Só aparecem modelos aprovados que dá para enviar (inclui o hello_world da Meta)");
+  await pa.fill("#ws-ph", "(75) 98899-4760");
+  await pa.selectOption("#ws-t", { index: opts2.findIndex(x => /lembrete_parcela/.test(x)) }); await pa.waitForSelector("#ws-v2");
+  await pa.fill("#ws-v1", "Lucimara"); await pa.fill("#ws-v2", "R$ 300,00");
+  ok((await pa.textContent("#ws-prev")) === "Olá Lucimara! Sua parcela de R$ 300,00 vence amanhã. Oásis Vidros", "Prévia mostra a mensagem com os campos preenchidos");
+  await pa.screenshot({ path: SHOTS + "/wa-iniciar.png", fullPage: false });
+  await pa.click("#ws-send"); await pa.waitForSelector("#wa-chat .wa-b.out");
+  const ts = GL.filter(x => x.m === "POST" && x.p.endsWith("/999888777666/messages")).pop(); const tsb = JSON.parse(ts.body);
+  ok(tsb.type === "template" && tsb.to === "5575988994760" && tsb.template.name === "lembrete_parcela" && tsb.template.language.code === "pt_BR" && tsb.template.components[0].parameters.map(x => x.text).join() === "Lucimara,R$ 300,00", "Envia o modelo pela API para o número certo, com os campos");
+  ok(/Olá Lucimara!/.test(await pa.textContent("#wa-chat")), "A conversa nova abre mostrando a mensagem enviada");
+  await pa.evaluate(() => closeDlg());
+  await pa.click('#wa-list [data-wa="5571911112222"]'); await pa.waitForSelector("#wa-send-tpl");
+  await pa.click("#wa-send-tpl"); await pa.waitForSelector("#ws-ph");
+  ok((await pa.inputValue("#ws-ph")) === "(71) 91111-2222", "Conversa antiga: 'Enviar modelo' já vem com o número do cliente");
+  await pa.evaluate(() => closeDlg());
   await pw.close(); gsrv.close();
 
   // ===== Pagamento avulso: parcela "2 de 3" e dividir em vezes =====

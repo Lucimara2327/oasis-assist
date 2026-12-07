@@ -70,3 +70,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Só dentro da janela de 24 horas depois da última mensagem do cliente (regra do WhatsApp). Fora dela, aparece um aviso e continua valendo o botão "Responder no WhatsApp".
 - Ajustes → WhatsApp → "Ligar com uma chave de acesso (avançado)": Phone Number ID, ID da conta (WABA) e chave de acesso (token de usuário do sistema). Serve para usar antes da coexistência ser liberada, por exemplo com o número de teste da Meta. A chave fica só no servidor.
 - Cada envio aparece no histórico de atividades (sem o texto da mensagem).
+
+## Modelos de mensagem e "Iniciar conversa" (07/12/2026)
+- Aba WhatsApp → "📝 Modelos de mensagem" (só administradoras): lista os modelos da conta com a situação na Meta (aprovado, em análise, recusado e motivo) e cria modelos novos em português, com variáveis {{1}}, {{2}}… e exemplos. Eles vão para aprovação da Meta.
+- Aba WhatsApp → "✉️ Iniciar conversa": escolher o número do cliente e um modelo aprovado, preencher os campos (com prévia) e enviar. É a regra do WhatsApp para a primeira mensagem, ou para falar depois de 24 horas.
+- Na conversa com mais de 24 horas, aparece o botão "✉️ Enviar modelo", já com o número do cliente.
+- Cada envio e cada modelo criado aparecem no histórico de atividades.

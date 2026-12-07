@@ -19,6 +19,7 @@ function waBadges(){var n=WA.threads.filter(waPend).length;document.querySelecto
 function renderWA(){var el=$("wa-list");if(!el)return;
  if(WA.connected===null){el.innerHTML='<p class="empty">Carregando…</p>';waLoad(true);return}
  $("wa-off").hidden=!!WA.connected;$("wa-on").hidden=!WA.connected;
+ var tb=$("wa-tplbar");if(tb){tb.hidden=!WA.can_send;var tp=$("wa-tpls");if(tp)tp.hidden=ME.role!=="owner"}
  if(!WA.connected){$("wa-off-txt").innerHTML=ME.role==="owner"?'Para ligar, vá em <a href="#/settings" data-v="settings">Ajustes → WhatsApp</a> e siga os passos.':"Um administrador precisa ligar o WhatsApp em Ajustes.";return}
  var q=normS(WA.q),P=WA.threads.filter(waPend),L=(WA.filter==="pend"?P:WA.threads).filter(function(t){return!q||normS(waName(t)+" "+t.phone+" "+(t.last_body||"")).indexOf(q)>=0});
  $("wa-chips").innerHTML=[["pend","Aguardando resposta ("+P.length+")"],["all","Todas ("+WA.threads.length+")"]].map(function(c){return'<button data-waf="'+c[0]+'"'+(WA.filter===c[0]?' class="on"':"")+">"+c[1]+"</button>"}).join("");
@@ -50,16 +51,69 @@ function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phon
 /* responder pelo sistema (só dentro da janela de 24 h do WhatsApp) */
 var WA_WIN=24*3600*1000;
 function waSendBox(t){if(!WA.can_send)return"";
- if(!t.last_in_ts||Date.now()-t.last_in_ts>WA_WIN)return'<p class="note" id="wa-send-off">⏱️ Já passaram 24 horas desde a última mensagem do cliente. Pela regra do WhatsApp, responda pelo celular (botão abaixo).</p>';
+ if(!t.last_in_ts||Date.now()-t.last_in_ts>WA_WIN)return'<p class="note" id="wa-send-off">⏱️ Já passaram 24 horas desde a última mensagem do cliente. Pela regra do WhatsApp, só dá para mandar um <b>modelo aprovado</b> ou responder pelo celular.</p><button type="button" class="s" id="wa-send-tpl">✉️ Enviar modelo</button>';
  return'<div class="wa-send" id="wa-send"><label for="wa-text">Responder pelo Oásis Assist</label><textarea id="wa-text" rows="3" maxlength="4000" placeholder="Escreva a resposta…"></textarea>'+
   '<button type="button" id="wa-sendb">📤 Enviar</button><p class="note">A mensagem sai pelo número de WhatsApp ligado ao sistema (na coexistência, aparece também no celular da loja).</p></div>'}
-function waSendBind(b,t,push){var sb=b.querySelector("#wa-sendb");if(!sb)return;
+function waSendBind(b,t,push){var st=b.querySelector("#wa-send-tpl");if(st)st.onclick=function(){waStartDlg(t.phone)};
+ var sb=b.querySelector("#wa-sendb");if(!sb)return;
  sb.onclick=function(){var ta=b.querySelector("#wa-text"),txt=ta.value.trim();if(!txt){toast("Escreva a mensagem.",1);ta.focus();return}
   sb.disabled=true;sb.textContent="Enviando…";
   api("/api/wa/threads/"+encodeURIComponent(t.phone)+"/send","POST",{text:txt}).then(function(r){
    var ch=b.querySelector("#wa-chat");if(ch){var e=ch.querySelector(".empty");if(e)e.remove();ch.insertAdjacentHTML("beforeend",'<div class="wa-b out">'+esc(txt)+"<small>"+new Date(r.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})+"</small></div>");ch.scrollTop=ch.scrollHeight}
    push({dir:"out",type:"text",body:txt,ts:r.ts});ta.value="";toast("Mensagem enviada.");WA.loaded=0;waLoad(true)},
    function(e){toast(e.message,1)}).then(function(){sb.disabled=false;sb.textContent="📤 Enviar"})}}
+/* ---------- modelos de mensagem ---------- */
+var TPL_ST={APPROVED:"✅ Aprovado",PENDING:"⏳ Em análise na Meta",REJECTED:"❌ Recusado",PAUSED:"⏸️ Pausado",DISABLED:"⛔ Desativado",IN_APPEAL:"⏳ Em recurso"};
+var TPL_CAT={UTILITY:"Utilidade",MARKETING:"Marketing",AUTHENTICATION:"Autenticação"};
+function waTplFill(body,vals){return String(body||"").replace(/\{\{(\d+)\}\}/g,function(m,n){var v=vals[Number(n)-1];return v?v:m})}
+function waTplLoad(){return api("/api/wa/templates").then(function(r){WA.tpl=r.templates||[];return WA.tpl})}
+function waStartDlg(phone){dlg("Iniciar conversa",'<p class="empty">Carregando modelos…</p>');
+ waTplLoad().then(function(L){var ok=L.filter(function(t){return t.status==="APPROVED"&&(!t.header||t.header==="TEXT")});
+  if(!ok.length){$("dlg-b").innerHTML='<p class="note">Ainda não há modelo aprovado pela Meta.'+(ME.role==="owner"?' Crie um em <b>📝 Modelos de mensagem</b> e espere a aprovação (costuma levar minutos).':" Peça para uma administradora criar.")+"</p>";return}
+  dlg("Iniciar conversa",'<p class="note" style="margin-top:0">Pela regra do WhatsApp, a <b>primeira mensagem</b> (ou depois de 24 horas sem o cliente escrever) precisa ser um <b>modelo aprovado</b> pela Meta.</p>'+
+   '<label for="ws-ph">WhatsApp do cliente</label><input id="ws-ph" inputmode="tel" autocomplete="off" placeholder="(75) 99999-9999" value="'+esc(phone?waFmtPhone(phone):"")+'">'+
+   '<label for="ws-t">Modelo</label><select id="ws-t">'+ok.map(function(t,i){return'<option value="'+i+'">'+esc(t.name)+" ("+esc(t.language)+")</option>"}).join("")+"</select>"+
+   '<div id="ws-vars"></div><label>Prévia</label><div class="wa-b out wa-prev" id="ws-prev"></div>'+
+   '<button type="button" id="ws-send">📤 Enviar</button>',function(b){
+    function cur(){return ok[Number(b.querySelector("#ws-t").value)]}
+    function vals(){return[].map.call(b.querySelectorAll(".ws-v"),function(x){return x.value.trim()})}
+    function full(){var t=cur();return(t.header_text?t.header_text+"\n":"")+waTplFill(t.body,vals())}
+    function prev(){b.querySelector("#ws-prev").textContent=full()}
+    function vars(){var t=cur(),h="";for(var i=1;i<=t.vars;i++)h+='<label for="ws-v'+i+'">Campo {{'+i+'}}</label><input class="ws-v" id="ws-v'+i+'" maxlength="300" autocomplete="off">';
+     b.querySelector("#ws-vars").innerHTML=h;[].forEach.call(b.querySelectorAll(".ws-v"),function(x){x.oninput=prev});prev()}
+    b.querySelector("#ws-t").onchange=vars;vars();
+    var sb=b.querySelector("#ws-send");sb.onclick=function(){var t=cur(),v=vals();
+     if(!b.querySelector("#ws-ph").value.trim()){toast("Informe o WhatsApp do cliente.",1);return}
+     if(v.some(function(x){return!x})){toast("Preencha todos os campos do modelo.",1);return}
+     sb.disabled=true;sb.textContent="Enviando…";
+     api("/api/wa/send-template","POST",{phone:b.querySelector("#ws-ph").value,name:t.name,language:t.language,params:v,preview:full()}).then(function(r){
+      toast("Mensagem enviada.");closeDlg();
+      if(!WA.threads.some(function(x){return x.phone===r.phone}))WA.threads.unshift({phone:r.phone,name:null,client_id:null,last_ts:r.ts,last_dir:"out",last_body:full(),last_in_ts:0,last_out_ts:r.ts,done_ts:0,unread:0});
+      waOpen(r.phone);WA.loaded=0;setTimeout(function(){waLoad(true)},400)},
+      function(e){toast(e.message,1);sb.disabled=false;sb.textContent="📤 Enviar"})}})},
+  function(e){$("dlg-b").innerHTML='<p class="err">'+esc(e.message)+"</p>"})}
+function waTplDlg(){dlg("Modelos de mensagem",'<p class="empty">Carregando…</p>');
+ waTplLoad().then(function(L){
+  dlg("Modelos de mensagem",'<p class="note" style="margin-top:0">Mensagens prontas, aprovadas pela Meta, para começar uma conversa ou falar com o cliente depois de 24 horas (ex.: lembrete de parcela, medição agendada).</p>'+
+   '<div class="list" id="wt-list">'+(L.length?L.map(function(t){return'<div class="row"><div class="main"><div class="t1">'+esc(t.name)+' <small>('+esc(t.language)+" · "+esc(TPL_CAT[t.category]||t.category)+')</small></div><div class="t2">'+esc(t.body)+"</div>"+
+    (t.rejected_reason&&t.rejected_reason!=="NONE"?'<div class="t2 warn">Motivo: '+esc(t.rejected_reason)+"</div>":"")+'</div><span class="pill">'+esc(TPL_ST[t.status]||t.status)+"</span></div>"}).join(""):'<p class="empty">Nenhum modelo ainda.</p>')+"</div>"+
+   '<details class="wa-man" id="wt-new" open><summary>➕ Criar modelo</summary>'+
+   '<label for="wt-name">Nome (só para vocês)</label><input id="wt-name" maxlength="80" placeholder="ex.: lembrete_parcela" autocomplete="off">'+
+   '<label for="wt-cat">Tipo</label><select id="wt-cat"><option value="UTILITY">Utilidade (avisos de serviço, agenda, pagamento)</option><option value="MARKETING">Marketing (promoções)</option></select>'+
+   '<label for="wt-body">Texto</label><textarea id="wt-body" rows="4" maxlength="1000" placeholder="Olá {{1}}! Passando para lembrar da parcela de {{2}} com vencimento em {{3}}. Qualquer dúvida, estamos à disposição. Oásis Vidros"></textarea>'+
+   '<p class="note">Use <b>{{1}}</b>, <b>{{2}}</b>… nas partes que mudam (nome, valor, data). O texto não pode começar nem terminar com {{…}}.</p><div id="wt-ex"></div>'+
+   '<button type="button" id="wt-save">Enviar para aprovação da Meta</button></details>',function(b){
+    function exs(){var n=0;(b.querySelector("#wt-body").value.match(/\{\{(\d+)\}\}/g)||[]).forEach(function(m){n=Math.max(n,Number(m.replace(/\D/g,"")))});
+     var box=b.querySelector("#wt-ex"),old=[].map.call(box.querySelectorAll("input"),function(x){return x.value}),h="";
+     for(var i=1;i<=Math.min(n,10);i++)h+='<label for="wt-e'+i+'">Exemplo para {{'+i+'}}</label><input class="wt-e" id="wt-e'+i+'" maxlength="100" value="'+esc(old[i-1]||"")+'" placeholder="'+(i===1?"Maria":i===2?"R$ 500,00":"10/12/2026")+'">';
+     box.innerHTML=h}
+    b.querySelector("#wt-body").oninput=exs;
+    var sv=b.querySelector("#wt-save");sv.onclick=function(){sv.disabled=true;
+     api("/api/wa/templates","POST",{name:b.querySelector("#wt-name").value,category:b.querySelector("#wt-cat").value,body:b.querySelector("#wt-body").value,
+      examples:[].map.call(b.querySelectorAll(".wt-e"),function(x){return x.value})}).then(function(r){toast("Modelo enviado para a Meta ("+(TPL_ST[r.status]||r.status)+").");waTplDlg()},
+      function(e){toast(e.message,1);sv.disabled=false})}})},
+  function(e){$("dlg-b").innerHTML='<p class="err">'+esc(e.message)+"</p>"})}
+(function(){var a=$("wa-start");if(a)a.onclick=function(){waStartDlg("")};var t=$("wa-tpls");if(t)t.onclick=waTplDlg})();
 function waMark(t,a){api("/api/wa/threads/"+encodeURIComponent(t.phone)+"/"+a,"POST",{}).then(function(){closeDlg();toast(a==="done"?"Conversa marcada como resolvida.":"Conversa reaberta.");waLoad(true)},function(e){toast(e.message,1)})}
 
 /* ---------- Ajustes → WhatsApp (só administradores) ---------- */

@@ -214,3 +214,4 @@ details.set>summary{color:var(--ink,inherit)}
 .wa-es .f2{grid-template-columns:minmax(0,1fr)}
 .wa-send{margin:10px 0}.wa-send textarea{width:100%;resize:vertical;min-height:72px}.wa-send button{width:100%;margin-top:8px}
 .wa-man{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:8px 12px}.wa-man summary{cursor:pointer;font-weight:600}.wa-man input{width:100%}
+.wa-tplbar{margin:0 0 10px}.wa-prev{white-space:pre-wrap;max-width:100%;margin:6px 0 12px}#ws-send,#wt-save{width:100%;margin-top:10px}#wt-list .t2{white-space:pre-wrap}

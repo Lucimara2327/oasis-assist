@@ -789,6 +789,71 @@ async function api(req, env, url) {
     const r = await env.DB.prepare("SELECT id,dir,type,body,ts FROM (SELECT * FROM wa_msgs WHERE phone=? ORDER BY ts DESC LIMIT 300) ORDER BY ts").bind(ph).all();
     return json({ messages: r.results || [] });
   }
+  // ---------- Modelos de mensagem (templates) ----------
+  if (p === "/api/wa/templates") {
+    requireUser(user);
+    const c = await waCfg(env);
+    if (!c.waba_id || !c.es_token) throw new HttpError(400, "Ligue primeiro o número do WhatsApp (Ajustes → WhatsApp)");
+    const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+    if (m === "GET") {
+      const r = await graphReq(G + "/" + c.waba_id + "/message_templates?" + new URLSearchParams({ fields: "name,language,status,category,components,rejected_reason", limit: "100" }), "GET", c.es_token);
+      const list = (r.data || []).map(t => {
+        const comps = t.components || [], bodyC = comps.find(x => x.type === "BODY") || {}, head = comps.find(x => x.type === "HEADER") || null;
+        const text = String(bodyC.text || "");
+        const vars = Math.max(0, ...[...text.matchAll(/\{\{(\d+)\}\}/g)].map(x => Number(x[1])));
+        const hText = head && (head.format || "TEXT") === "TEXT" ? String(head.text || "") : "";
+        return { name: t.name, language: t.language, status: t.status, category: t.category, body: text, vars, header: head ? (head.format || "TEXT") + (/\{\{/.test(hText) ? "_VAR" : "") : null, header_text: hText || null, rejected_reason: t.rejected_reason || null };
+      });
+      return json({ templates: list });
+    }
+    if (m === "POST") {
+      requireOwner(user);
+      const b = await body(req);
+      const name = String(b.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 120);
+      if (name.length < 3) throw new HttpError(400, "Dê um nome ao modelo (ex.: lembrete_parcela)");
+      const category = ["UTILITY", "MARKETING"].includes(b.category) ? b.category : "UTILITY";
+      const text = String(b.body || "").replace(/\r\n/g, "\n").trim();
+      if (text.length < 5 || text.length > 1000) throw new HttpError(400, "O texto do modelo deve ter entre 5 e 1000 letras");
+      const nums = [...text.matchAll(/\{\{(\d+)\}\}/g)].map(x => Number(x[1]));
+      const vars = nums.length ? Math.max(...nums) : 0;
+      for (let i = 1; i <= vars; i++) if (!nums.includes(i)) throw new HttpError(400, "As variáveis devem ser {{1}}, {{2}}, {{3}}… sem pular números");
+      if (/^\s*\{\{|\}\}\s*$/.test(text)) throw new HttpError(400, "O texto não pode começar nem terminar com uma variável");
+      const ex = (Array.isArray(b.examples) ? b.examples : []).map(x => String(x || "").trim().slice(0, 100));
+      if (ex.length < vars || ex.slice(0, vars).some(x => !x)) throw new HttpError(400, "Preencha um exemplo para cada variável");
+      const comp = { type: "BODY", text };
+      if (vars) comp.example = { body_text: [ex.slice(0, vars)] };
+      const r = await graphReq(G + "/" + c.waba_id + "/message_templates", "POST", c.es_token, { name, language: "pt_BR", category, components: [comp] });
+      await audit(env, user, "criou modelo de mensagem", "whatsapp", name, name + " (" + (r.status || "enviado para aprovação") + ")");
+      return json({ ok: true, name, status: r.status || "PENDING", id: r.id || null });
+    }
+    throw new HttpError(405, "Método não permitido");
+  }
+  if (p === "/api/wa/send-template" && m === "POST") {
+    requireUser(user);
+    const c = await waCfg(env);
+    if (!c.phone_id || !c.es_token) throw new HttpError(400, "Ligue primeiro o número do WhatsApp (Ajustes → WhatsApp)");
+    const b = await body(req);
+    let ph = digits(String(b.phone || ""));
+    if (ph.length === 10 || ph.length === 11) ph = "55" + ph;
+    if (ph.length < 10 || ph.length > 15) throw new HttpError(400, "Número inválido: use DDD + número (ou o código do país)");
+    const name = String(b.name || ""), lang = String(b.language || "");
+    if (!/^[a-z0-9_]{1,512}$/.test(name) || !/^[A-Za-z_]{2,10}$/.test(lang)) throw new HttpError(400, "Escolha um modelo");
+    const params = (Array.isArray(b.params) ? b.params : []).slice(0, 10).map(x => String(x || "").replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim().slice(0, 300));
+    if (params.some(x => !x)) throw new HttpError(400, "Preencha todos os campos do modelo");
+    const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+    const tpl = { name, language: { code: lang } };
+    if (params.length) tpl.components = [{ type: "body", parameters: params.map(t => ({ type: "text", text: t })) }];
+    const r = await graphReq(G + "/" + c.phone_id + "/messages", "POST", c.es_token, { messaging_product: "whatsapp", recipient_type: "individual", to: ph, type: "template", template: tpl });
+    const wa = waPhone((r.contacts && r.contacts[0] && r.contacts[0].wa_id) || ph) || ph;
+    const preview = String(b.preview || ("Modelo: " + name)).slice(0, 2000);
+    const id = String((r.messages && r.messages[0] && r.messages[0].id) || "out." + crypto.randomUUID()).slice(0, 200), now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO wa_msgs(id,phone,dir,type,body,ts,created_at) VALUES(?,?,?,?,?,?,?)").bind(id, wa, "out", "template", preview, now, now),
+      env.DB.prepare("INSERT INTO wa_threads(phone,updated_at) VALUES(?,?) ON CONFLICT(phone) DO NOTHING").bind(wa, now),
+      env.DB.prepare("UPDATE wa_threads SET last_ts=?1,last_out_ts=?1,last_body=?2,last_dir='out',unread=0,updated_at=?1 WHERE phone=?3").bind(now, preview.slice(0, 300), wa)]);
+    await audit(env, user, "enviou mensagem no WhatsApp", "whatsapp", wa, "modelo " + name + " para " + waFmt(wa));
+    return json({ ok: true, id, phone: wa, ts: now });
+  }
   if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)\/send$/)) && m === "POST") {
     requireUser(user);
     const ph = waPhoneParam(mm[1]);
