@@ -466,6 +466,8 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     if (u.pathname.endsWith("/111222333444/phone_numbers")) return J({ data: [{ id: "999888777666" }] });
     if (u.pathname.endsWith("/999888777666")) return J({ display_phone_number: "+55 75 8815-9008", verified_name: "Oásis Vidros", id: "999888777666" });
     if (u.pathname.endsWith("/subscribed_apps") || u.pathname.endsWith("/smb_app_data")) return J({ success: true });
+    if (u.pathname.endsWith("/999888777666/register")) return J({ success: true });
+    if (u.pathname.endsWith("/999888777666/messages") && bd.includes("naoregistrado")) return J({ error: { message: "Account not registered", code: 133010 } }, 400);
     if (u.pathname.endsWith("/999888777666/messages")) return J({ messaging_product: "whatsapp", messages: [{ id: "wamid.OUT" + GL.length }] });
     if (u.pathname.endsWith("/111222333444/message_templates") && q.method === "GET") return J({ data: [
       { name: "hello_world", language: "en_US", status: "APPROVED", category: "UTILITY", components: [{ type: "HEADER", format: "TEXT", text: "Hello World" }, { type: "BODY", text: "Welcome and congratulations!!" }] },
@@ -582,6 +584,17 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click("#wa-send-tpl"); await pa.waitForSelector("#ws-ph");
   ok((await pa.inputValue("#ws-ph")) === "(71) 91111-2222", "Conversa antiga: 'Enviar modelo' já vem com o número do cliente");
   await pa.evaluate(() => closeDlg());
+  // ===== Registrar número (erro 133010) =====
+  const nr = await pa.evaluate(() => api("/api/wa/threads/5575912345678/send", "POST", { text: "naoregistrado" }).then(() => "ok", e => e.message));
+  ok(/ainda não está registrado/.test(nr) && /Registrar número/.test(nr), "Erro 'Account not registered' vira uma explicação clara");
+  await pa.evaluate(() => go("settings")); await openSets(pa); await pa.waitForSelector("#wa-regb");
+  await pa.fill("#wa-pin", "12a"); await pa.click("#wa-regb"); await sleep(400);
+  ok(!GL.some(x => x.p.endsWith("/register")), "PIN inválido não chega na Meta");
+  await pa.fill("#wa-pin", "246810"); await pa.click("#wa-regb"); await pa.waitForFunction(() => /feito em/.test(document.querySelector("#wa-es").textContent));
+  const rgq = GL.find(x => x.p.endsWith("/999888777666/register")); const rgb = rgq && JSON.parse(rgq.body);
+  ok(rgb && rgb.pin === "246810" && rgb.messaging_product === "whatsapp", "Registra o número na API com o PIN escolhido");
+  const pbReg = await pb.request.post(BASE + "/api/wa/es", { headers: { "x-oasis": "1" }, data: { action: "register", pin: "111111" } });
+  ok(pbReg.status() === 403, "Só administradora registra o número (" + pbReg.status() + ")");
   await pw.close(); gsrv.close();
 
   // ===== Pagamento avulso: parcela "2 de 3" e dividir em vezes =====

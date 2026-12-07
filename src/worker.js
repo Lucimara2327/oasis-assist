@@ -476,6 +476,9 @@ async function graphReq(u, method, token, payload) {
   catch { throw new HttpError(502, "Não foi possível falar com a Meta agora. Tente de novo em instantes."); }
   let j = {}; try { j = await r.json(); } catch {}
   if (!r.ok || j.error) {
+    const code = j.error && j.error.code;
+    if (code === 133010) throw new HttpError(502, "O número ainda não está registrado na API do WhatsApp. Uma administradora pode registrar em Ajustes → WhatsApp → Registrar número.");
+    if (code === 131030) throw new HttpError(502, "Esse número não está na lista de destinatários do número de teste (painel da Meta → Etapa 1 → Destinatário).");
     const msg = (j.error && (j.error.error_user_msg || j.error.message)) || "HTTP " + r.status;
     throw new HttpError(502, "A Meta recusou: " + String(msg).replace(/[A-Za-z0-9]{40,}/g, "…").slice(0, 200));
   }
@@ -498,7 +501,7 @@ async function waCfgJson(env, url) {
   return { connected: !!c.token, hook_url: c.token ? url.origin + "/api/wa/hook/" + c.token : null, verify_token: c.token || null, has_secret: !!c.app_secret,
     last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, last_error: c.last_error || null, threads: nt.results[0].n, messages: nm.results[0].n,
     es: { app_id: c.es_app_id || null, config_id: c.es_config_id || null, phone_id: c.phone_id || null, phone: c.phone_display || null, name: c.phone_name || null,
-      at: c.es_at ? Number(c.es_at) : null, mode: c.es_mode || null, waba_id: c.waba_id || null, sync_at: c.sync_at ? Number(c.sync_at) : null, has_token: !!c.es_token, connect_url: url.origin + "/wa-conectar" } };
+      at: c.es_at ? Number(c.es_at) : null, mode: c.es_mode || null, registered_at: c.registered_at ? Number(c.registered_at) : null, waba_id: c.waba_id || null, sync_at: c.sync_at ? Number(c.sync_at) : null, has_token: !!c.es_token, connect_url: url.origin + "/wa-conectar" } };
 }
 
 function waPhoneParam(v) { const d = digits(v); if (d.length < 8 || d.length > 20) throw new HttpError(400, "Número inválido"); return d; }
@@ -766,12 +769,21 @@ async function api(req, env, url) {
       await waSet(env, "phone_name", String(info.verified_name || "").slice(0, 120));
       await waSet(env, "es_at", Date.now()); await waSet(env, "es_mode", "manual"); await waSet(env, "sync_at", null);
       await audit(env, user, "conectou", "whatsapp", phoneId, "número pela chave de acesso" + (info.display_phone_number ? " (" + info.display_phone_number + ")" : ""));
+    } else if (b.action === "register") {
+      // só para número ligado pela chave (ex.: número de teste). Nunca no número da coexistência.
+      if (!c.phone_id || !c.es_token || c.es_mode !== "manual") throw new HttpError(400, "Registrar só vale para número ligado pela chave de acesso");
+      const pin = String(b.pin || "").trim();
+      if (!/^\d{6}$/.test(pin)) throw new HttpError(400, "O PIN precisa ter 6 números");
+      const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+      await graphReq(G + "/" + c.phone_id + "/register", "POST", c.es_token, { messaging_product: "whatsapp", pin });
+      await waSet(env, "registered_at", Date.now());
+      await audit(env, user, "alterou", "whatsapp", c.phone_id, "registrou o número na API do WhatsApp" + (c.phone_display ? " (" + c.phone_display + ")" : ""));
     } else if (b.action === "sync") {
       if (!c.phone_id || !c.es_token) throw new HttpError(400, "Nenhum número conectado");
       const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
       const out = await waCfgJson(env, url); out.sync = await waSyncReq(env, G, c.phone_id, c.es_token); return json(out);
     } else if (b.action === "unlink") {
-      for (const k of ["es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at", "es_mode"]) await waSet(env, k, null);
+      for (const k of ["es_token", "phone_id", "waba_id", "phone_display", "phone_name", "es_at", "sync_at", "es_mode", "registered_at"]) await waSet(env, k, null);
       await audit(env, user, "desconectou", "whatsapp", c.phone_id || "", "número da loja (coexistência)");
     } else throw new HttpError(400, "Ação inválida");
     return json(await waCfgJson(env, url));

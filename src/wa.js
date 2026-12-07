@@ -143,6 +143,9 @@ function waEsHtml(c){var e=c.es||{},h='<div class="wa-es" id="wa-es"><h4>📱 N�
  if(e.phone_id)return h+'<p class="note">✅ Conectado: <b>'+esc(e.phone||e.phone_id)+"</b>"+(e.name?" · "+esc(e.name):"")+" desde "+waDt(e.at)+
   (e.mode==="manual"?"<br>🔑 Ligado pela chave de acesso (envio de mensagens pelo sistema).":
    (e.sync_at?"<br>📥 Histórico e contatos pedidos em "+waDt(e.sync_at)+".":"")+'<br>O WhatsApp continua funcionando no celular; o assistente recebe as conversas.')+"</p>"+
+  (e.mode==="manual"?'<details class="wa-man" id="wa-reg"'+(e.registered_at?"":" open")+'><summary>📲 Registrar número na API'+(e.registered_at?" (feito em "+waDt(e.registered_at)+")":"")+'</summary>'+
+   '<p class="note">Necessário se aparecer o erro <b>"Account not registered" (#133010)</b>. Escolha um <b>PIN de 6 números</b> (vira a verificação em duas etapas desse número; guarde com vocês, não mande para ninguém).<br>⚠️ Use <b>só</b> com o número de teste ou um número exclusivo do sistema — <b>nunca</b> com o número da loja (ele seria tirado do celular).</p>'+
+   '<label for="wa-pin">PIN (6 números)</label><input id="wa-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><button type="button" class="s" id="wa-regb">Registrar número</button></details>':"")+
   '<div class="actions">'+(e.mode==="manual"?"":'<button type="button" class="s" id="wa-sync">Pedir histórico e contatos de novo</button>')+'<button type="button" class="danger" id="wa-unlink">Desconectar número</button></div></div>';
  var ready=e.app_id&&e.config_id&&c.has_secret;
  return h+'<p class="note">Liga o número da loja <b>sem tirar o WhatsApp do celular</b>. Precisa do <b>ID do aplicativo</b> (Meta → Configurações do app → Básico) e do <b>ID da configuração</b> (Meta → Login do Facebook para Empresas → Configurações).</p>'+
@@ -157,7 +160,10 @@ function waEsHtml(c){var e=c.es||{},h='<div class="wa-es" id="wa-es"><h4>📱 N�
   '<label for="wa-mwaba">ID da conta do WhatsApp (WABA)</label><input id="wa-mwaba" inputmode="numeric" autocomplete="off" placeholder="Só números">'+
   '<label for="wa-mtok">Chave de acesso (token)</label><input id="wa-mtok" type="password" autocomplete="off" placeholder="Cole a chave aqui">'+
   '<button type="button" class="s" id="wa-mgo">Ligar com a chave</button></details></div>'}
-function waEsBind(c){var mg=$("wa-mgo");if(mg)mg.onclick=function(){var tk=$("wa-mtok").value.trim();if(!tk){toast("Cole a chave de acesso.",1);return}
+function waEsBind(c){var rg=$("wa-regb");if(rg)rg.onclick=function(){var pin=$("wa-pin").value.trim();if(!/^\d{6}$/.test(pin)){toast("O PIN precisa ter 6 números.",1);return}
+  if(!confirm("Registrar "+((c.es||{}).phone||"este número")+" na API do WhatsApp? Use só com o número de teste ou um número exclusivo do sistema."))return;
+  rg.disabled=true;waEsPost({action:"register",pin:pin},"Número registrado. Já dá para enviar mensagens.",null,function(){rg.disabled=false})};
+ var mg=$("wa-mgo");if(mg)mg.onclick=function(){var tk=$("wa-mtok").value.trim();if(!tk){toast("Cole a chave de acesso.",1);return}
   mg.disabled=true;waEsPost({action:"manual",phone_number_id:$("wa-mpid").value.trim(),waba_id:$("wa-mwaba").value.trim(),token:tk},"Número ligado. Já dá para responder pelo sistema.",function(){WA.loaded=0},function(){mg.disabled=false})};
  var s=$("wa-es-save");if(s)s.onclick=function(){waEsPost({action:"settings",app_id:$("wa-app").value,config_id:$("wa-conf").value},"IDs salvos.")};
  var y=$("wa-sync");if(y)y.onclick=function(){y.disabled=true;waEsPost({action:"sync"},null,function(r){var sy=r.sync||{};toast(sy.history==="ok"||sy.smb_app_state_sync==="ok"?"Pedido enviado. O histórico chega aos poucos.":"A Meta não aceitou: "+(sy.history||sy.smb_app_state_sync||""),sy.history!=="ok"&&sy.smb_app_state_sync!=="ok")})};
