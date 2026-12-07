@@ -4,3 +4,5 @@ dist/
 .dev.vars
 *.local
 test-shots
+videos-meta/
+wa-novo-visual.png
