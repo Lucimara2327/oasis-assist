@@ -160,7 +160,7 @@ function qbar(){var b=$("qbar");if(!CQ){b.hidden=true;return}var q=DB.quotes[CQ.
  $("qbar-t").textContent="✏️ Editando "+(q&&q.number?"orçamento #"+q.number:"orçamento salvo")+(q&&q.client_name?" — "+q.client_name:"")+(q?" ("+(ST[q.status]||q.status)+")":"")}
 
 /* ---------- diálogos ---------- */
-function dlg(title,html,bind){$("dlg-t").textContent=title;$("dlg-b").innerHTML=html;var d=$("dlg");if(!d.open)d.showModal();if(bind)bind($("dlg-b"))}
+function dlg(title,html,bind){$("dlg").classList.remove("wa-dlg");if(typeof WA!=="undefined")WA.open=null;$("dlg-t").textContent=title;$("dlg-b").innerHTML=html;var d=$("dlg");if(!d.open)d.showModal();if(bind)bind($("dlg-b"))}
 function closeDlg(){var d=$("dlg");if(d.open)d.close()}
 
 /* ---------- orçamentos ---------- */

@@ -537,7 +537,24 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   const sent = GL.find(x => x.m === "POST" && x.p.endsWith("/999888777666/messages"));
   const sb = sent && JSON.parse(sent.body);
   ok(sb && sb.to === "5575912345678" && sb.type === "text" && sb.text.body === "Olá! Recebemos sua mensagem 😊" && /^Bearer EAAmanual/.test(sent.auth), "Resposta sai pela API do WhatsApp para o número certo");
+  // ===== mensagem nova aparece sozinha, sem atualizar =====
+  const pu = await pa.evaluate(() => api("/api/wa/pulse"));
+  ok(typeof pu.sig === "string" && pu.sig.length > 3, "Consulta leve de novidades responde");
+  const live = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: "999888777666" }, messages: [{ from: "5575912345678", id: "wamid.LIVE1", timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "Chegou sozinha?" } }] } }] }] });
+  await pa.request.post(hp, { headers: { "content-type": "application/json", "x-hub-signature-256": sg(live) }, data: live });
+  await pa.waitForFunction(() => /Chegou sozinha\?/.test(document.querySelector("#wa-chat").textContent), null, { timeout: 15000 }).then(() => ok(true, "Resposta do cliente aparece na conversa aberta sem atualizar a página"), () => ok(false, "Resposta do cliente aparece na conversa aberta sem atualizar a página"));
+  ok((await pa.$$eval("#wa-chat .wa-b", els => els.filter(e => /Chegou sozinha/.test(e.textContent)).length)) === 1, "A mensagem nova não aparece repetida");
+  ok(await pa.isVisible(".wa-day") && await pa.isVisible("#wa-x"), "Conversa mostra separador de dia e botão de voltar");
+  await pa.fill("#wa-text", "Chegou sim!"); await pa.press("#wa-text", "Enter");
+  await pa.waitForFunction(() => /Chegou sim/.test((document.querySelector("#wa-chat .wa-b.out:last-child") || {}).textContent || ""));
+  ok(true, "Enter envia a resposta no computador");
   await pa.screenshot({ path: SHOTS + "/wa-responder.png", fullPage: false });
+  const mob = await pa.context().newPage(); await mob.setViewportSize({ width: 390, height: 780 }); await mob.goto(BASE + "/#/wa"); await mob.waitForSelector('[data-waf="all"]'); await mob.click('[data-waf="all"]'); await mob.waitForSelector('#wa-list [data-wa="5575912345678"]');
+  await mob.screenshot({ path: SHOTS + "/wa-lista-mobile.png" });
+  await mob.click('#wa-list [data-wa="5575912345678"]'); await mob.waitForSelector("#wa-chat .wa-b"); await sleep(300);
+  const mbox = await mob.evaluate(() => { const d = document.querySelector("#dlg").getBoundingClientRect(), c = document.querySelector("#wa-text").getBoundingClientRect(); return { w: d.width, h: d.height, cb: c.bottom, sw: document.documentElement.scrollWidth }; });
+  ok(mbox.w >= 389 && mbox.h >= 770 && mbox.cb <= 780 && mbox.sw <= 390, "No celular a conversa ocupa a tela toda e a caixa de resposta fica visível (" + JSON.stringify(mbox) + ")");
+  await mob.screenshot({ path: SHOTS + "/wa-chat-mobile.png" }); await mob.close();
   await pa.evaluate(() => closeDlg());
   const th4 = await pa.evaluate(() => api("/api/wa/threads"));
   const tS = th4.threads.find(x => x.phone === "5575912345678");

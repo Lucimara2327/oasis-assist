@@ -83,3 +83,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - ⚠️ Nunca usar com o número da loja: registrar tira o número do aplicativo no celular. O número da loja entra pela coexistência.
 - Com o número de teste ligado pela chave, o botão "Conectar WhatsApp da loja" continua aparecendo em Ajustes → WhatsApp. Conectar o número da loja substitui a ligação pela chave.
 - Ajustes → WhatsApp mostra o ID do número (Phone Number ID) e o ID da conta (WABA ID) do número conectado.
+
+## Conversa do WhatsApp mais bonita e ao vivo (07/12/2026)
+- A conversa abre em tela cheia no celular, no estilo do WhatsApp: foto com as iniciais, balões com horário, separador de dia ("Hoje", "Ontem"), ✓✓ nas mensagens enviadas e caixa de resposta redonda com botão de enviar.
+- Os botões Orçamento, Resolvida/Reabrir, Cliente e WhatsApp ficam numa faixa no topo da conversa.
+- **Mensagens novas aparecem sozinhas**, sem precisar atualizar: com a conversa ou a aba WhatsApp aberta, o sistema confere a cada 5 segundos (uma consulta bem leve). Nas outras telas, a cada 15 a 30 segundos, e avisa "💬 Nova mensagem de …".
+- No computador, Enter envia e Shift+Enter pula linha.
+- A lista de conversas também ganhou as fotos com iniciais.

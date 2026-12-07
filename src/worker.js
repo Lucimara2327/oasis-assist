@@ -795,10 +795,19 @@ async function api(req, env, url) {
       FROM wa_threads t LEFT JOIN wa_contacts wc ON wc.phone=t.phone LEFT JOIN clients cl ON cl.id=t.client_id AND cl.deleted=0 ORDER BY t.last_ts DESC LIMIT 500`).all();
     return json({ connected: !!c.token, can_send: !!(c.phone_id && c.es_token), last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, threads: r.results || [] });
   }
+  if (p === "/api/wa/pulse" && m === "GET") {
+    // leve: só diz se algo mudou (mensagem nova, enviada ou conversa resolvida), para a tela atualizar sozinha
+    requireUser(user);
+    const r = await env.DB.prepare("SELECT MAX(last_ts) a, MAX(done_ts) b, COUNT(*) n, (SELECT v FROM wa_config WHERE k='last_event') e FROM wa_threads").first();
+    return json({ sig: [r && r.a || 0, r && r.b || 0, r && r.n || 0, String(r && r.e || "").split("|")[0]].join(".") });
+  }
   if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)$/)) && m === "GET") {
     requireUser(user);
     const ph = waPhoneParam(mm[1]);
-    const r = await env.DB.prepare("SELECT id,dir,type,body,ts FROM (SELECT * FROM wa_msgs WHERE phone=? ORDER BY ts DESC LIMIT 300) ORDER BY ts").bind(ph).all();
+    const after = Math.max(0, Math.floor(Number(url.searchParams.get("after")) || 0));
+    const r = after
+      ? await env.DB.prepare("SELECT id,dir,type,body,ts FROM wa_msgs WHERE phone=? AND ts>=? ORDER BY ts LIMIT 300").bind(ph, after).all()
+      : await env.DB.prepare("SELECT id,dir,type,body,ts FROM (SELECT * FROM wa_msgs WHERE phone=? ORDER BY ts DESC LIMIT 300) ORDER BY ts").bind(ph).all();
     return json({ messages: r.results || [] });
   }
   // ---------- Modelos de mensagem (templates) ----------
