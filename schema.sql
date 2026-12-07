@@ -197,6 +197,13 @@ CREATE TABLE IF NOT EXISTS wa_msgs (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_wa_msgs_phone ON wa_msgs(phone, ts);
+-- código da mídia (foto, áudio, vídeo, documento) na Meta; a mídia em si não é guardada aqui
+CREATE TABLE IF NOT EXISTS wa_media (
+  msg_id TEXT PRIMARY KEY,
+  media_id TEXT NOT NULL,
+  mime TEXT,
+  created_at INTEGER NOT NULL
+);
 
 -- Histórico de atividades: quem fez o quê (só administradores veem)
 CREATE TABLE IF NOT EXISTS audit_log (

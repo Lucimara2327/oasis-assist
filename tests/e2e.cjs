@@ -461,6 +461,9 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   const gsrv = http.createServer((q, s) => { let bd = ""; q.on("data", c => bd += c); q.on("end", () => gHandle(q, s, bd)); });
   const gHandle = (q, s, bd) => { const u = new URL(q.url, "http://x"); GL.push({ m: q.method, p: u.pathname, q: Object.fromEntries(u.searchParams), auth: q.headers.authorization || "", body: bd });
     const J = (o, st) => { s.writeHead(st || 200, { "content-type": "application/json" }); s.end(JSON.stringify(o)); };
+    if (u.pathname.startsWith("/v") && u.pathname.endsWith("/7777777777")) return J({ url: "http://127.0.0.1:8790/media-dl/7777777777", mime_type: "image/png", file_size: 68, id: "7777777777" });
+    if (u.pathname.endsWith("/8888888888")) return J({ error: { message: "Media expired", code: 100 } }, 400);
+    if (u.pathname === "/media-dl/7777777777") { if (!/^Bearer EAAmanual/.test(q.headers.authorization || "")) { s.writeHead(401); return s.end(); } s.writeHead(200, { "content-type": "image/png" }); return s.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")); }
     if (u.pathname.endsWith("/oauth/access_token")) return u.searchParams.get("code") === "codigo-bom-123" ? J({ access_token: "EAAteste" + "x".repeat(50), token_type: "bearer" }) : J({ error: { message: "Invalid verification code format." } }, 400);
     if (u.pathname.endsWith("/debug_token")) return J({ data: { granular_scopes: [{ scope: "whatsapp_business_management", target_ids: ["111222333444"] }] } });
     if (u.pathname.endsWith("/111222333444/phone_numbers")) return J({ data: [{ id: "999888777666" }] });
@@ -545,6 +548,22 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.waitForFunction(() => /Chegou sozinha\?/.test(document.querySelector("#wa-chat").textContent), null, { timeout: 15000 }).then(() => ok(true, "Resposta do cliente aparece na conversa aberta sem atualizar a página"), () => ok(false, "Resposta do cliente aparece na conversa aberta sem atualizar a página"));
   ok((await pa.$$eval("#wa-chat .wa-b", els => els.filter(e => /Chegou sozinha/.test(e.textContent)).length)) === 1, "A mensagem nova não aparece repetida");
   ok(await pa.isVisible(".wa-day") && await pa.isVisible("#wa-x"), "Conversa mostra separador de dia e botão de voltar");
+  // ===== fotos na conversa =====
+  const picHook = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: "999888777666" }, messages: [
+    { from: "5575912345678", id: "wamid.PIC1", timestamp: String(Math.floor(Date.now() / 1000)), type: "image", image: { id: "7777777777", mime_type: "image/png", caption: "Meu box" } },
+    { from: "5575912345678", id: "wamid.PIC2", timestamp: String(Math.floor(Date.now() / 1000)), type: "image", image: { id: "8888888888", mime_type: "image/jpeg" } }] } }] }] });
+  await pa.request.post(hp, { headers: { "content-type": "application/json", "x-hub-signature-256": sg(picHook) }, data: picHook });
+  await pa.waitForFunction(() => { const i = document.querySelector('.wa-pic[data-pic="wamid.PIC1"] img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 }).then(() => ok(true, "Foto enviada pelo cliente aparece na conversa"), () => ok(false, "Foto enviada pelo cliente aparece na conversa"));
+  ok(/Meu box/.test(await pa.textContent('[data-id="wamid.PIC1"]')), "Legenda da foto aparece junto");
+  ok(GL.some(x => x.p === "/media-dl/7777777777" && /^Bearer EAAmanual/.test(x.auth)), "A foto é baixada da Meta pelo servidor, com a chave guardada lá");
+  await pa.waitForFunction(() => /não disponível/.test((document.querySelector('[data-id="wamid.PIC2"]') || {}).textContent || ""), null, { timeout: 10000 }).then(() => ok(true, "Foto expirada mostra aviso claro"), () => ok(false, "Foto expirada mostra aviso claro"));
+  await pa.click('.wa-pic[data-pic="wamid.PIC1"]'); await pa.waitForSelector(".wa-view img");
+  ok(await pa.isVisible(".wa-view"), "Tocar na foto abre em tela cheia"); await pa.click(".wa-view"); await sleep(200);
+  ok(!(await pa.$(".wa-view")), "Tocar de novo fecha a foto");
+  const anonPic = await fetch(BASE + "/api/wa/media/wamid.PIC1");
+  ok(anonPic.status === 401, "Sem login, a foto não abre (" + anonPic.status + ")");
+  const mh = await pa.evaluate(() => fetch("/api/wa/media/wamid.PIC1").then(r => r.headers.get("content-type") + "|" + r.headers.get("x-content-type-options")));
+  ok(mh === "image/png|nosniff", "Foto vem com cabeçalhos seguros (" + mh + ")");
   await pa.fill("#wa-text", "Chegou sim!"); await pa.press("#wa-text", "Enter");
   await pa.waitForFunction(() => /Chegou sim/.test((document.querySelector("#wa-chat .wa-b.out:last-child") || {}).textContent || ""));
   ok(true, "Enter envia a resposta no computador");

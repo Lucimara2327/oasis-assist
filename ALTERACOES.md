@@ -90,3 +90,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - **Mensagens novas aparecem sozinhas**, sem precisar atualizar: com a conversa ou a aba WhatsApp aberta, o sistema confere a cada 5 segundos (uma consulta bem leve). Nas outras telas, a cada 15 a 30 segundos, e avisa "💬 Nova mensagem de …".
 - No computador, Enter envia e Shift+Enter pula linha.
 - A lista de conversas também ganhou as fotos com iniciais.
+
+## Fotos na conversa do WhatsApp (07/12/2026)
+- Quando o cliente manda foto (ou figurinha), ela aparece no balão da conversa. Tocando, abre em tela cheia. A legenda aparece embaixo.
+- A foto **não é guardada** no banco do Oásis Assist. O servidor busca na Meta cada vez que alguém abre, só para quem fez login, e a chave da Meta nunca vai para o navegador.
+- A Meta guarda as fotos por cerca de 30 dias. Depois disso aparece "📷 Foto não disponível" (a original continua no celular da loja).
+- Vale para fotos recebidas a partir desta versão. As anteriores continuam só com o aviso "📷 Foto".
+- O código de áudios, vídeos e documentos já fica guardado, para liberar a visualização deles nas próximas etapas.

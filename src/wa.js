@@ -36,7 +36,9 @@ function waAv(t,cls){return'<span class="wa-av'+(cls?" "+cls:"")+'" style="--h:'
 function waDay(ms){var o={timeZone:TZ},d=new Date(ms).toLocaleDateString("pt-BR",o),h=new Date().toLocaleDateString("pt-BR",o),on=new Date(Date.now()-864e5).toLocaleDateString("pt-BR",o);
  return d===h?"Hoje":d===on?"Ontem":new Date(ms).toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"short",day:"2-digit",month:"short"})}
 function waHM(ms){return new Date(ms).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}
-function waBubble(m){return'<div class="wa-b '+(m.dir==="out"?"out":"in")+'" data-id="'+esc(m.id||"")+'"><span class="tx">'+esc(m.body||(m.type&&m.type!=="text"?"["+m.type+"]":""))+'</span><small title="'+esc(new Date(m.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"}))+'">'+waHM(m.ts)+(m.dir==="out"?' <i class="tk">✓✓</i>':"")+"</small></div>"}
+function waPic(m){if(!m.media||(m.type!=="image"&&m.type!=="sticker"))return"";var cap=String(m.body||"").replace(/^📷 Foto:? ?/,"");
+ return{h:'<button type="button" class="wa-pic'+(m.type==="sticker"?" stk":"")+'" data-pic="'+esc(m.id)+'" aria-label="Abrir foto"><img src="/api/wa/media/'+encodeURIComponent(m.id)+'" alt="'+(m.type==="sticker"?"Figurinha":"Foto enviada")+'" loading="lazy" decoding="async"></button>',cap:cap}}
+function waBubble(m){var pic=waPic(m);return'<div class="wa-b '+(m.dir==="out"?"out":"in")+(pic?" has-pic":"")+'" data-id="'+esc(m.id||"")+'">'+(pic?pic.h:"")+(pic&&!pic.cap?"":'<span class="tx">'+esc(pic?pic.cap:(m.body||(m.type&&m.type!=="text"?"["+m.type+"]":"")))+"</span>")+'<small title="'+esc(new Date(m.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"}))+'">'+waHM(m.ts)+(m.dir==="out"?' <i class="tk">✓✓</i>':"")+"</small></div>"}
 function waRenderMsgs(ch,M,stick){var near=stick||ch.scrollHeight-ch.scrollTop-ch.clientHeight<80,h="",last="";
  M.forEach(function(m){var d=waDay(m.ts);if(d!==last){h+='<div class="wa-day"><span>'+esc(d)+"</span></div>";last=d}h+=waBubble(m)});
  ch.innerHTML=M.length?h:'<p class="empty">Sem mensagens.</p>';if(near)ch.scrollTop=ch.scrollHeight}
@@ -50,6 +52,8 @@ function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phon
   '<div class="wa-chat" id="wa-chat" aria-live="polite"><p class="empty">Carregando mensagens…</p></div>'+waSendBox(t),
   function(b){var M=[],O={phone:t.phone,M:M,b:b,t:t};WA.open=O;$("dlg").classList.add("wa-dlg");
    var ch=b.querySelector("#wa-chat");b.querySelector("#wa-x").onclick=closeDlg;
+   ch.addEventListener("click",function(e){var p=e.target.closest(".wa-pic");if(p&&!p.classList.contains("bad"))waViewPic(p.getAttribute("data-pic"))});
+   ch.addEventListener("error",function(e){var im=e.target;if(im.tagName!=="IMG")return;var p=im.closest(".wa-pic");if(!p)return;p.classList.add("bad");p.innerHTML='<span>📷 Foto não disponível<small>A Meta guarda as fotos por cerca de 30 dias. A original continua no celular da loja.</small></span>'},true);
    api("/api/wa/threads/"+encodeURIComponent(t.phone)).then(function(r){waMerge(M,r.messages||[]);if(WA.open===O)waRenderMsgs(ch,M,true)},
     function(e){ch.innerHTML='<p class="err">'+esc(e.message)+"</p>"});
    O.refresh=function(){var lt=M.length?Math.max(1,M[M.length-1].ts-600000):0;return api("/api/wa/threads/"+encodeURIComponent(t.phone)+(lt?"?after="+lt:"")).then(function(r){
@@ -64,6 +68,11 @@ function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phon
    var dn=b.querySelector("#wa-done");if(dn)dn.onclick=function(){waMark(t,"done")};
    var ro=b.querySelector("#wa-reopen");if(ro)ro.onclick=function(){waMark(t,"reopen")};
    var cl=b.querySelector("#wa-cli");if(cl)cl.onclick=function(){closeDlg();clientDlg(t.client_id)}})}
+/* foto em tela cheia (toque para fechar) */
+function waViewPic(id){var v=document.createElement("div");v.className="wa-view";v.setAttribute("role","dialog");v.setAttribute("aria-label","Foto");
+ v.innerHTML='<button type="button" class="wa-vx" aria-label="Fechar">×</button><img alt="Foto enviada pelo cliente" src="/api/wa/media/'+encodeURIComponent(id)+'">';
+ function close(){v.remove();document.removeEventListener("keydown",key,true)}function key(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}}
+ v.onclick=close;document.addEventListener("keydown",key,true);($("dlg").open?$("dlg"):document.body).appendChild(v);v.querySelector(".wa-vx").focus()}
 $("dlg").addEventListener("close",function(){if($("dlg").open)return;WA.open=null;$("dlg").classList.remove("wa-dlg")});
 /* atualização automática: pergunta ao servidor (consulta leve) se algo mudou */
 var WA_SIG=null,WA_PT=0;

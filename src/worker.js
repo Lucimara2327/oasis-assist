@@ -360,6 +360,18 @@ function waText(m) {
   }
   return String(s || "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 4000);
 }
+// código da mídia na Meta (por enquanto só fotos são exibidas; o resto fica guardado para depois)
+function waMediaOf(m) {
+  const t = String(m && m.type || ""); if (!["image", "sticker", "audio", "voice", "video", "document"].includes(t)) return null;
+  const x = m[t]; const id = x && String(x.id || ""); if (!/^\d{5,30}$/.test(id)) return null;
+  return { id, mime: String(x.mime_type || "").slice(0, 80) };
+}
+let WA_MEDIA_OK = false;
+async function waMediaTable(env) {
+  if (WA_MEDIA_OK) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS wa_media (msg_id TEXT PRIMARY KEY, media_id TEXT NOT NULL, mime TEXT, created_at INTEGER NOT NULL)").run();
+  WA_MEDIA_OK = true;
+}
 function waTs(v) { const n = Number(v); return Number.isFinite(n) && n > 1e9 ? (n < 1e12 ? n * 1000 : n) : Date.now(); }
 function bahiaDate(ms) { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date(ms)); }
 
@@ -381,15 +393,15 @@ async function waProcess(env, payload, cfg) {
     if (onlyPhone && v.metadata && v.metadata.phone_number_id && String(v.metadata.phone_number_id) !== onlyPhone) { skipped++; continue; }
     if (f === "messages") {
       for (const c of v.contacts || []) if (c && c.wa_id && c.profile && c.profile.name) names[waPhone(c.wa_id)] = String(c.profile.name).slice(0, 120);
-      for (const m of v.messages || []) if (m && m.id && m.from) msgs.push({ id: String(m.id).slice(0, 200), phone: waPhone(m.from), dir: "in", type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: false });
+      for (const m of v.messages || []) if (m && m.id && m.from) msgs.push({ id: String(m.id).slice(0, 200), phone: waPhone(m.from), dir: "in", type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: false, media: waMediaOf(m) });
     } else if (f === "smb_message_echoes") {
-      for (const m of v.message_echoes || []) if (m && m.id && m.to) msgs.push({ id: String(m.id).slice(0, 200), phone: waPhone(m.to), dir: "out", type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: true });
+      for (const m of v.message_echoes || []) if (m && m.id && m.to) msgs.push({ id: String(m.id).slice(0, 200), phone: waPhone(m.to), dir: "out", type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: true, media: waMediaOf(m) });
     } else if (f === "history") {
       for (const h of v.history || []) for (const th of h.threads || []) {
         const phone = waPhone(th.id); if (!phone) continue;
         for (const m of th.messages || []) if (m && m.id) {
           const dir = waPhone(m.from) === phone ? "in" : "out", st = m.history_context && m.history_context.status;
-          msgs.push({ id: String(m.id).slice(0, 200), phone, dir, type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: dir === "out" || st === "read" || st === "played", hist: true });
+          msgs.push({ id: String(m.id).slice(0, 200), phone, dir, type: String(m.type || "").slice(0, 20), body: waText(m), ts: waTs(m.timestamp), seen: dir === "out" || st === "read" || st === "played", hist: true, media: waMediaOf(m) });
         }
       }
     } else if (f === "smb_app_state_sync") {
@@ -402,7 +414,11 @@ async function waProcess(env, payload, cfg) {
   }
   const st = [];
   for (const c of contacts) if (c.phone) st.push(env.DB.prepare("INSERT INTO wa_contacts(phone,name,updated_at) VALUES(?,?,?) ON CONFLICT(phone) DO UPDATE SET name=excluded.name,updated_at=excluded.updated_at").bind(c.phone, c.name, now));
-  for (const m of msgs) if (m.phone) st.push(env.DB.prepare("INSERT OR IGNORE INTO wa_msgs(id,phone,dir,type,body,ts,created_at) VALUES(?,?,?,?,?,?,?)").bind(m.id, m.phone, m.dir, m.type, m.body, m.ts, now));
+  if (msgs.some(m => m.media)) await waMediaTable(env);
+  for (const m of msgs) if (m.phone) {
+    st.push(env.DB.prepare("INSERT OR IGNORE INTO wa_msgs(id,phone,dir,type,body,ts,created_at) VALUES(?,?,?,?,?,?,?)").bind(m.id, m.phone, m.dir, m.type, m.body, m.ts, now));
+    if (m.media) st.push(env.DB.prepare("INSERT OR IGNORE INTO wa_media(msg_id,media_id,mime,created_at) VALUES(?,?,?,?)").bind(m.id, m.media.id, m.media.mime, now));
+  }
   // resumo de cada conversa
   const phones = [...new Set(msgs.map(m => m.phone).filter(Boolean))];
   for (const ph of phones) {
@@ -795,6 +811,32 @@ async function api(req, env, url) {
       FROM wa_threads t LEFT JOIN wa_contacts wc ON wc.phone=t.phone LEFT JOIN clients cl ON cl.id=t.client_id AND cl.deleted=0 ORDER BY t.last_ts DESC LIMIT 500`).all();
     return json({ connected: !!c.token, can_send: !!(c.phone_id && c.es_token), last_event: c.last_event ? Number(c.last_event.split("|")[0]) : null, threads: r.results || [] });
   }
+  if ((mm = p.match(/^\/api\/wa\/media\/([A-Za-z0-9._=:+\/-]{6,200})$/)) && m === "GET") {
+    // mostra a foto buscando na Meta na hora (a imagem não é guardada no banco)
+    requireUser(user);
+    await waMediaTable(env);
+    const row = await env.DB.prepare("SELECT md.media_id,md.mime,w.type FROM wa_media md JOIN wa_msgs w ON w.id=md.msg_id WHERE md.msg_id=?").bind(decodeURIComponent(mm[1])).first();
+    if (!row || !["image", "sticker"].includes(row.type)) throw new HttpError(404, "Arquivo não encontrado");
+    const c = await waCfg(env);
+    if (!c.es_token) throw new HttpError(409, "Para ver fotos, ligue o número em Ajustes → WhatsApp");
+    const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+    let info;
+    try { info = await graphReq(G + "/" + row.media_id, "GET", c.es_token); }
+    catch { throw new HttpError(410, "A foto não está mais disponível na Meta (elas ficam cerca de 30 dias)"); }
+    let mu; try { mu = new URL(String(info.url || "")); } catch { throw new HttpError(502, "A Meta não devolveu a foto"); }
+    const okHost = /(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net)$/.test(mu.hostname) || (env.GRAPH_BASE && mu.origin === new URL(env.GRAPH_BASE).origin);
+    if (!okHost || (mu.protocol !== "https:" && !env.GRAPH_BASE)) throw new HttpError(502, "Endereço da foto inesperado");
+    const mime = String(info.mime_type || row.mime || "").split(";")[0].trim().toLowerCase();
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) throw new HttpError(415, "Formato de foto não suportado");
+    if (Number(info.file_size) > 16 * 1024 * 1024) throw new HttpError(413, "Foto grande demais para mostrar aqui");
+    let r;
+    try { r = await fetch(mu.toString(), { headers: { Authorization: "Bearer " + c.es_token }, redirect: "follow", signal: AbortSignal.timeout(20000) }); }
+    catch { throw new HttpError(502, "Não foi possível baixar a foto agora"); }
+    if (!r.ok) throw new HttpError(410, "A foto não está mais disponível na Meta");
+    const buf = await r.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 16 * 1024 * 1024) throw new HttpError(413, "Foto vazia ou grande demais");
+    return new Response(buf, { headers: { "Content-Type": mime, "Cache-Control": "private, max-age=3600", "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin", "Referrer-Policy": "no-referrer" } });
+  }
   if (p === "/api/wa/pulse" && m === "GET") {
     // leve: só diz se algo mudou (mensagem nova, enviada ou conversa resolvida), para a tela atualizar sozinha
     requireUser(user);
@@ -805,9 +847,10 @@ async function api(req, env, url) {
     requireUser(user);
     const ph = waPhoneParam(mm[1]);
     const after = Math.max(0, Math.floor(Number(url.searchParams.get("after")) || 0));
+    await waMediaTable(env);
     const r = after
-      ? await env.DB.prepare("SELECT id,dir,type,body,ts FROM wa_msgs WHERE phone=? AND ts>=? ORDER BY ts LIMIT 300").bind(ph, after).all()
-      : await env.DB.prepare("SELECT id,dir,type,body,ts FROM (SELECT * FROM wa_msgs WHERE phone=? ORDER BY ts DESC LIMIT 300) ORDER BY ts").bind(ph).all();
+      ? await env.DB.prepare("SELECT m.id,m.dir,m.type,m.body,m.ts,(md.msg_id IS NOT NULL) AS media FROM wa_msgs m LEFT JOIN wa_media md ON md.msg_id=m.id WHERE m.phone=? AND m.ts>=? ORDER BY m.ts LIMIT 300").bind(ph, after).all()
+      : await env.DB.prepare("SELECT m.id,m.dir,m.type,m.body,m.ts,(md.msg_id IS NOT NULL) AS media FROM (SELECT * FROM wa_msgs WHERE phone=? ORDER BY ts DESC LIMIT 300) m LEFT JOIN wa_media md ON md.msg_id=m.id ORDER BY m.ts").bind(ph).all();
     return json({ messages: r.results || [] });
   }
   // ---------- Modelos de mensagem (templates) ----------
