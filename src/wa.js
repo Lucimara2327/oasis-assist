@@ -140,7 +140,7 @@ function waCfgHtml(c){var el=$("wa-cfg");if(!el)return;
 /* Coexistência: número da loja conectado pelo cadastro incorporado da Meta */
 function waDt(ms){return new Date(ms).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"})}
 function waEsHtml(c){var e=c.es||{},h='<div class="wa-es" id="wa-es"><h4>📱 Número da loja (coexistência)</h4>';
- if(e.phone_id)return h+'<p class="note">✅ Conectado: <b>'+esc(e.phone||e.phone_id)+"</b>"+(e.name?" · "+esc(e.name):"")+" desde "+waDt(e.at)+
+ if(e.phone_id)return h+'<p class="note">✅ Conectado: <b>'+esc(e.phone||e.phone_id)+"</b>"+(e.name?" · "+esc(e.name):"")+" desde "+waDt(e.at)+"<br>🆔 ID do número (Phone Number ID): <b>"+esc(e.phone_id)+"</b>"+(e.waba_id?"<br>🆔 ID da conta do WhatsApp (WABA ID): <b>"+esc(e.waba_id)+"</b>":"")+
   (e.mode==="manual"?"<br>🔑 Ligado pela chave de acesso (envio de mensagens pelo sistema).":
    (e.sync_at?"<br>📥 Histórico e contatos pedidos em "+waDt(e.sync_at)+".":"")+'<br>O WhatsApp continua funcionando no celular; o assistente recebe as conversas.')+"</p>"+
   (e.mode==="manual"?'<details class="wa-man" id="wa-reg"'+(e.registered_at?"":" open")+'><summary>📲 Registrar número na API'+(e.registered_at?" (feito em "+waDt(e.registered_at)+")":"")+'</summary>'+

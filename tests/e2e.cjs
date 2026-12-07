@@ -595,6 +595,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok(rgb && rgb.pin === "246810" && rgb.messaging_product === "whatsapp", "Registra o número na API com o PIN escolhido");
   const pbReg = await pb.request.post(BASE + "/api/wa/es", { headers: { "x-oasis": "1" }, data: { action: "register", pin: "111111" } });
   ok(pbReg.status() === 403, "Só administradora registra o número (" + pbReg.status() + ")");
+  ok(/Phone Number ID\): 999888777666/.test(await pa.textContent("#wa-es")), "Ajustes mostram os IDs do número conectado");
   ok((await pa.getAttribute("#wa-go", "href")) === "/wa-conectar", "Com o número de teste ligado pela chave, o botão 'Conectar WhatsApp da loja' continua visível");
   const pcx = await pa.context().newPage(); await pcx.route(/connect\.facebook\.net/, r => r.abort()); await pcx.goto(BASE + "/wa-conectar"); await pcx.waitForSelector("#go");
   ok(/ligado pela chave/.test(await pcx.textContent("#st")), "Página de conectar avisa que vai substituir a ligação pela chave"); await pcx.close();
