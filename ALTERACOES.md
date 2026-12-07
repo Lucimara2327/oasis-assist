@@ -97,3 +97,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - A Meta guarda as fotos por cerca de 30 dias. Depois disso aparece "📷 Foto não disponível" (a original continua no celular da loja).
 - Vale para fotos recebidas a partir desta versão. As anteriores continuam só com o aviso "📷 Foto".
 - O código de áudios, vídeos e documentos já fica guardado, para liberar a visualização deles nas próximas etapas.
+
+## Conversa do WhatsApp: áudio, PDF, vídeo, anexar e gravar áudio
+- **Receber:** PDF e documentos aparecem como cartão (PDF abre no navegador; Word/Excel baixam). Áudio toca na própria conversa, com botão de velocidade **1x → 1,5x → 2x**. Vídeo toca na conversa.
+- Mensagens que a Meta não entrega para sistemas (figurinha animada com som, enquete, visualização única) agora mostram um aviso claro em vez de "[unsupported]".
+- **Enviar:** botão 📎 para anexar foto (JPG/PNG até 5 MB), PDF, Word, Excel, vídeo MP4 ou áudio (até 16 MB), com legenda opcional.
+- **Gravar áudio:** com a caixa vazia aparece o 🎤 (como no WhatsApp). Mostra o tempo, botão de cancelar 🗑️ e de enviar. Máximo de 5 minutos. O Chrome grava em WebM; o sistema converte no próprio aparelho para OGG/Opus (formato que o WhatsApp aceita), sem perder qualidade.
+- Segurança: o servidor confere o tipo real do arquivo pelos primeiros bytes (um programa com nome ".jpg" é recusado), respeita a regra das 24 horas, exige login e registra o envio no histórico (sem o conteúdo). O microfone só é liberado para o próprio site. Arquivos abertos vêm isolados (sem scripts).

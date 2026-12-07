@@ -8,7 +8,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings details.set").forEach(d => { if (!d.hidden) d.open = true; }));
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
   const A = await b.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
   const pa = await A.newPage(); const errs = [];
   pa.on("pageerror", e => errs.push("A: " + e.message)); pa.on("dialog", d => d.accept());
@@ -458,10 +458,15 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
 
   // ===== Coexistência: botão "Conectar WhatsApp da loja" (Meta simulada em GRAPH_BASE) =====
   const GL = []; const http = require("http");
-  const gsrv = http.createServer((q, s) => { let bd = ""; q.on("data", c => bd += c); q.on("end", () => gHandle(q, s, bd)); });
-  const gHandle = (q, s, bd) => { const u = new URL(q.url, "http://x"); GL.push({ m: q.method, p: u.pathname, q: Object.fromEntries(u.searchParams), auth: q.headers.authorization || "", body: bd });
+  const gsrv = http.createServer((q, s) => { const ch = []; q.on("data", c => ch.push(c)); q.on("end", () => { const B = Buffer.concat(ch); gHandle(q, s, B.toString("utf8"), B.toString("latin1")); }); });
+  const gHandle = (q, s, bd, raw) => { const u = new URL(q.url, "http://x"); GL.push({ m: q.method, p: u.pathname, q: Object.fromEntries(u.searchParams), auth: q.headers.authorization || "", body: bd, raw });
     const J = (o, st) => { s.writeHead(st || 200, { "content-type": "application/json" }); s.end(JSON.stringify(o)); };
     if (u.pathname.startsWith("/v") && u.pathname.endsWith("/7777777777")) return J({ url: "http://127.0.0.1:8790/media-dl/7777777777", mime_type: "image/png", file_size: 68, id: "7777777777" });
+    if (u.pathname.startsWith("/v") && u.pathname.endsWith("/5555555555")) return J({ url: "http://127.0.0.1:8790/media-dl/5555555555", mime_type: "application/pdf", file_size: 30, id: "5555555555" });
+    if (u.pathname.startsWith("/v") && u.pathname.endsWith("/6666666666")) return J({ url: "http://127.0.0.1:8790/media-dl/6666666666", mime_type: "audio/ogg; codecs=opus", file_size: 3000, id: "6666666666" });
+    if (u.pathname === "/media-dl/5555555555") { s.writeHead(200, { "content-type": "application/pdf" }); return s.end("%PDF-1.4\n%teste\n%%EOF\n"); }
+    if (u.pathname === "/media-dl/6666666666") { s.writeHead(200, { "content-type": "audio/ogg" }); return s.end(require("fs").readFileSync(__dirname + "/fixtures/beep.ogg")); }
+    if (u.pathname.endsWith("/999888777666/media") && q.method === "POST") return J({ id: "44440000" + GL.length });
     if (u.pathname.endsWith("/8888888888")) return J({ error: { message: "Media expired", code: 100 } }, 400);
     if (u.pathname === "/media-dl/7777777777") { if (!/^Bearer EAAmanual/.test(q.headers.authorization || "")) { s.writeHead(401); return s.end(); } s.writeHead(200, { "content-type": "image/png" }); return s.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")); }
     if (u.pathname.endsWith("/oauth/access_token")) return u.searchParams.get("code") === "codigo-bom-123" ? J({ access_token: "EAAteste" + "x".repeat(50), token_type: "bearer" }) : J({ error: { message: "Invalid verification code format." } }, 400);
@@ -567,6 +572,50 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.fill("#wa-text", "Chegou sim!"); await pa.press("#wa-text", "Enter");
   await pa.waitForFunction(() => /Chegou sim/.test((document.querySelector("#wa-chat .wa-b.out:last-child") || {}).textContent || ""));
   ok(true, "Enter envia a resposta no computador");
+  // ===== documento, áudio e tipo não suportado (receber) =====
+  const medHook = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: "999888777666" }, messages: [
+    { from: "5575912345678", id: "wamid.DOC1", timestamp: String(Math.floor(Date.now() / 1000)), type: "document", document: { id: "5555555555", mime_type: "application/pdf", filename: "medidas.pdf" } },
+    { from: "5575912345678", id: "wamid.AUD1", timestamp: String(Math.floor(Date.now() / 1000)), type: "audio", audio: { id: "6666666666", mime_type: "audio/ogg; codecs=opus", voice: true } },
+    { from: "5575912345678", id: "wamid.UNS1", timestamp: String(Math.floor(Date.now() / 1000)), type: "unsupported", errors: [{ code: 131051 }] }] } }] }] });
+  await pa.request.post(hp, { headers: { "content-type": "application/json", "x-hub-signature-256": sg(medHook) }, data: medHook });
+  await pa.waitForSelector('[data-id="wamid.DOC1"] .wa-doc', { timeout: 15000 }).then(() => ok(true, "PDF enviado pelo cliente aparece como documento"), () => ok(false, "PDF enviado pelo cliente aparece como documento"));
+  ok(/medidas\.pdf/.test(await pa.textContent('[data-id="wamid.DOC1"]')), "Nome do PDF aparece");
+  const dh = await pa.evaluate(() => fetch(document.querySelector('[data-id="wamid.DOC1"] .wa-doc').getAttribute("href")).then(async r => r.headers.get("content-type") + "|" + r.headers.get("content-disposition") + "|" + (await r.text()).slice(0, 5)));
+  ok(/^application\/pdf\|inline.*\|%PDF-/.test(dh), "PDF abre no navegador (" + dh.split("|").slice(0, 2).join(" ") + ")");
+  await pa.click('[data-id="wamid.AUD1"] .wa-aud .pl');
+  await pa.waitForFunction(() => { const b = document.querySelector('[data-id="wamid.AUD1"] .wa-aud'); return b && b._a && b._a.currentTime > 0.2; }, null, { timeout: 15000 }).then(() => ok(true, "Áudio do cliente toca na conversa"), () => ok(false, "Áudio do cliente toca na conversa"));
+  await pa.click('[data-id="wamid.AUD1"] .wa-aud .sp');
+  ok((await pa.textContent('[data-id="wamid.AUD1"] .sp')) === "1,5x" && await pa.evaluate(() => document.querySelector('[data-id="wamid.AUD1"] .wa-aud')._a.playbackRate) === 1.5, "Botão de velocidade muda para 1,5x");
+  await pa.click('[data-id="wamid.AUD1"] .wa-aud .sp');
+  ok((await pa.textContent('[data-id="wamid.AUD1"] .sp')) === "2x", "E depois para 2x");
+  ok(/não entrega para sistemas/.test(await pa.textContent('[data-id="wamid.UNS1"]')), "Mensagem não suportada explica o motivo");
+  // ===== enviar anexo, gravar áudio =====
+  ok(await pa.isVisible("#wa-mic") && !(await pa.isVisible("#wa-sendb")), "Com a caixa vazia aparece o microfone (como no WhatsApp)");
+  await pa.setInputFiles("#wa-file", { name: "orcamento-oasis.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%teste\n%%EOF\n") });
+  ok(/orcamento-oasis\.pdf/.test(await pa.textContent("#wa-att")) && await pa.isVisible("#wa-sendb"), "Anexo escolhido aparece antes de enviar");
+  await pa.fill("#wa-text", "Segue o orçamento"); await pa.click("#wa-sendb");
+  await pa.waitForFunction(() => { const b = [...document.querySelectorAll("#wa-chat .wa-b.out")].pop(); return b && b.querySelector(".wa-doc") && /orcamento-oasis/.test(b.textContent); }, null, { timeout: 15000 }).then(() => ok(true, "PDF enviado pela loja aparece na conversa"), () => ok(false, "PDF enviado pela loja aparece na conversa"));
+  const upd = GL.filter(x => x.p.endsWith("/999888777666/media")).pop(), msgd = GL.filter(x => x.p.endsWith("/999888777666/messages")).pop();
+  ok(upd && /%PDF-/.test(upd.raw) && /application\/pdf/.test(upd.raw) && /^Bearer EAAmanual/.test(upd.auth), "Arquivo vai para a Meta com a chave do servidor");
+  ok(msgd && /"type":"document"/.test(msgd.body) && /"filename":"orcamento-oasis.pdf"/.test(msgd.body) && /Segue o or/.test(msgd.body), "Mensagem de documento sai com nome e legenda");
+  ok(!(await pa.isVisible("#wa-att")) && (await pa.inputValue("#wa-text")) === "", "Depois de enviar, anexo e legenda somem");
+  const badUp = await pa.evaluate(() => { const f = new FormData(); f.append("file", new Blob(["MZ\x90\x00 programa malicioso......"]), "foto.jpg"); return fetch("/api/wa/threads/5575912345678/media", { method: "POST", headers: { "X-Oasis": "1" }, body: f }).then(r => r.status); });
+  ok(badUp === 415, "Arquivo disfarçado (programa com nome .jpg) é recusado (" + badUp + ")");
+  const old24 = await pa.evaluate(() => { const f = new FormData(); f.append("file", new Blob(["%PDF-1.4 teste teste"]), "a.pdf"); return fetch("/api/wa/threads/5571911112222/media", { method: "POST", headers: { "X-Oasis": "1" }, body: f }).then(r => r.json()).then(j => j.error); });
+  ok(/24 horas/.test(old24 || ""), "Anexo fora das 24 horas também é bloqueado");
+  const noTok = await fetch(BASE + "/api/wa/threads/5575912345678/media", { method: "POST", headers: { "x-oasis": "1" }, body: new FormData() });
+  ok(noTok.status === 401, "Sem login não envia arquivo (" + noTok.status + ")");
+  await pa.click("#wa-mic"); await pa.waitForSelector("#wa-rec:not([hidden])");
+  ok(await pa.isVisible("#wa-rec-t") && !(await pa.isVisible("#wa-text")), "Gravando: mostra o tempo e os botões cancelar/enviar");
+  await sleep(2500); await pa.screenshot({ path: SHOTS + "/wa-gravando.png" }); await pa.click("#wa-rec-ok");
+  await pa.waitForFunction(() => { const b = [...document.querySelectorAll("#wa-chat .wa-b.out")].pop(); return b && b.querySelector(".wa-aud"); }, null, { timeout: 15000 }).then(() => ok(true, "Áudio gravado pela loja é enviado e aparece na conversa"), () => ok(false, "Áudio gravado pela loja é enviado e aparece na conversa"));
+  const upa = GL.filter(x => x.p.endsWith("/999888777666/media")).pop(), msga = GL.filter(x => x.p.endsWith("/999888777666/messages")).pop();
+  ok(upa && /OggS/.test(upa.raw) && /OpusHead/.test(upa.raw) && /audio\/ogg/.test(upa.raw), "Áudio vai no formato OGG/Opus que o WhatsApp aceita");
+  ok(msga && /"type":"audio"/.test(msga.body), "Mensagem de áudio enviada");
+  if (upa) { const raw = Buffer.from(upa.raw, "latin1"), i0 = raw.indexOf("OggS"), fs = require("fs"); fs.writeFileSync(SHOTS + "/gravado.ogg", raw.subarray(i0)); }
+  await pa.click("#wa-mic"); await pa.waitForSelector("#wa-rec:not([hidden])"); await sleep(800); const nUp = GL.length; await pa.click("#wa-rec-x"); await sleep(800);
+  ok(await pa.isVisible("#wa-text") && !GL.slice(nUp).some(x => x.p.endsWith("/media")), "Cancelar a gravação não envia nada");
+  await pa.screenshot({ path: SHOTS + "/wa-midia.png" });
   await pa.screenshot({ path: SHOTS + "/wa-responder.png", fullPage: false });
   const mob = await pa.context().newPage(); await mob.setViewportSize({ width: 390, height: 780 }); await mob.goto(BASE + "/#/wa"); await mob.waitForSelector('[data-waf="all"]'); await mob.click('[data-waf="all"]'); await mob.waitForSelector('#wa-list [data-wa="5575912345678"]');
   await mob.screenshot({ path: SHOTS + "/wa-lista-mobile.png" });

@@ -11,11 +11,11 @@ const SEC_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Cross-Origin-Opener-Policy": "same-origin",
 };
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 class HttpError extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
 
@@ -355,6 +355,7 @@ function waText(m) {
     case "button": s = m.button && m.button.text; break;
     case "interactive": { const i = m.interactive || {}; s = (i.button_reply && i.button_reply.title) || (i.list_reply && i.list_reply.title) || "Resposta"; break; }
     case "revoke": s = "🚫 Mensagem apagada"; break;
+    case "unsupported": s = "⚠️ Tipo de mensagem que o WhatsApp não entrega para sistemas (ex.: figurinha animada com som, enquete, visualização única). Veja no celular da loja."; break;
     case "edit": s = "✏️ " + ((m.edit && m.edit.message && m.edit.message.text && m.edit.message.text.body) || "Mensagem editada"); break;
     default: s = "[" + (t || "mensagem") + "]";
   }
@@ -365,6 +366,35 @@ function waMediaOf(m) {
   const t = String(m && m.type || ""); if (!["image", "sticker", "audio", "voice", "video", "document"].includes(t)) return null;
   const x = m[t]; const id = x && String(x.id || ""); if (!/^\d{5,30}$/.test(id)) return null;
   return { id, mime: String(x.mime_type || "").slice(0, 80) };
+}
+const WA_UP_MAX = 16 * 1024 * 1024;
+// confere o tipo real do arquivo pelos primeiros bytes (não confia no nome nem no tipo enviado pelo navegador)
+function waSniff(b, name) {
+  const s = (i, str) => [...str].every((ch, k) => b[i + k] === ch.charCodeAt(0));
+  const ext = String(name).toLowerCase().split(".").pop();
+  if (b.length < 12) return null;
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return { type: "image", mime: "image/jpeg", ext: "jpg" };
+  if (s(0, "\x89PNG")) return { type: "image", mime: "image/png", ext: "png" };
+  if (s(0, "%PDF-")) return { type: "document", mime: "application/pdf", ext: "pdf" };
+  if (s(0, "OggS")) return { type: "audio", mime: "audio/ogg", ext: "ogg" };
+  if (s(0, "ID3") || (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0 && ext === "mp3")) return { type: "audio", mime: "audio/mpeg", ext: "mp3" };
+  if (s(4, "ftyp")) {
+    const brand = String.fromCharCode(...b.slice(8, 12));
+    if (/^M4A /.test(brand) || ext === "m4a" || ext === "aac") return { type: "audio", mime: "audio/mp4", ext: "m4a" };
+    return { type: "video", mime: "video/mp4", ext: "mp4" };
+  }
+  if (s(0, "PK\x03\x04")) {
+    if (ext === "docx") return { type: "document", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext };
+    if (ext === "xlsx") return { type: "document", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext };
+    if (ext === "pptx") return { type: "document", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ext };
+    return null;
+  }
+  if (b[0] === 0xD0 && b[1] === 0xCF && b[2] === 0x11 && b[3] === 0xE0) {
+    if (ext === "doc") return { type: "document", mime: "application/msword", ext };
+    if (ext === "xls") return { type: "document", mime: "application/vnd.ms-excel", ext };
+    return null;
+  }
+  return null;
 }
 let WA_MEDIA_OK = false;
 async function waMediaTable(env) {
@@ -815,27 +845,34 @@ async function api(req, env, url) {
     // mostra a foto buscando na Meta na hora (a imagem não é guardada no banco)
     requireUser(user);
     await waMediaTable(env);
-    const row = await env.DB.prepare("SELECT md.media_id,md.mime,w.type FROM wa_media md JOIN wa_msgs w ON w.id=md.msg_id WHERE md.msg_id=?").bind(decodeURIComponent(mm[1])).first();
-    if (!row || !["image", "sticker"].includes(row.type)) throw new HttpError(404, "Arquivo não encontrado");
+    const row = await env.DB.prepare("SELECT md.media_id,md.mime,w.type,w.body FROM wa_media md JOIN wa_msgs w ON w.id=md.msg_id WHERE md.msg_id=?").bind(decodeURIComponent(mm[1])).first();
+    if (!row) throw new HttpError(404, "Arquivo não encontrado");
     const c = await waCfg(env);
     if (!c.es_token) throw new HttpError(409, "Para ver fotos, ligue o número em Ajustes → WhatsApp");
     const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
     let info;
     try { info = await graphReq(G + "/" + row.media_id, "GET", c.es_token); }
-    catch { throw new HttpError(410, "A foto não está mais disponível na Meta (elas ficam cerca de 30 dias)"); }
-    let mu; try { mu = new URL(String(info.url || "")); } catch { throw new HttpError(502, "A Meta não devolveu a foto"); }
+    catch { throw new HttpError(410, "O arquivo não está mais disponível na Meta (ela guarda cerca de 30 dias)"); }
+    let mu; try { mu = new URL(String(info.url || "")); } catch { throw new HttpError(502, "A Meta não devolveu o arquivo"); }
     const okHost = /(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net)$/.test(mu.hostname) || (env.GRAPH_BASE && mu.origin === new URL(env.GRAPH_BASE).origin);
     if (!okHost || (mu.protocol !== "https:" && !env.GRAPH_BASE)) throw new HttpError(502, "Endereço da foto inesperado");
     const mime = String(info.mime_type || row.mime || "").split(";")[0].trim().toLowerCase();
-    if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) throw new HttpError(415, "Formato de foto não suportado");
-    if (Number(info.file_size) > 16 * 1024 * 1024) throw new HttpError(413, "Foto grande demais para mostrar aqui");
+    const kind = row.type === "sticker" ? "image" : row.type === "voice" ? "audio" : row.type;
+    const okMime = { image: /^image\/(jpeg|png|webp|gif)$/, audio: /^audio\/(ogg|mpeg|mp4|aac|amr|opus|webm)$/, video: /^video\/(mp4|3gpp|quicktime|webm)$/ }[kind];
+    if (kind !== "document" && (!okMime || !okMime.test(mime))) throw new HttpError(415, "Formato não suportado aqui. Veja no celular da loja.");
+    if (Number(info.file_size) > 100 * 1024 * 1024) throw new HttpError(413, "Arquivo grande demais para abrir aqui");
+    // documento: PDF abre no navegador (isolado); outros tipos baixam como arquivo
+    const isPdf = kind === "document" && mime === "application/pdf";
+    const outMime = kind === "document" ? (isPdf ? "application/pdf" : "application/octet-stream") : mime;
+    const fname = kind === "document" ? (String(row.body || "").replace(/^📄 /, "").replace(/[^\w .()\-À-ÿ]/g, "_").trim().slice(0, 120) || "documento") : "";
+    const disp = kind === "document" && !isPdf ? "attachment; filename*=UTF-8''" + encodeURIComponent(fname) : "inline" + (fname ? "; filename*=UTF-8''" + encodeURIComponent(fname) : "");
     let r;
     try { r = await fetch(mu.toString(), { headers: { Authorization: "Bearer " + c.es_token }, redirect: "follow", signal: AbortSignal.timeout(20000) }); }
     catch { throw new HttpError(502, "Não foi possível baixar a foto agora"); }
-    if (!r.ok) throw new HttpError(410, "A foto não está mais disponível na Meta");
-    const buf = await r.arrayBuffer();
-    if (!buf.byteLength || buf.byteLength > 16 * 1024 * 1024) throw new HttpError(413, "Foto vazia ou grande demais");
-    return new Response(buf, { headers: { "Content-Type": mime, "Cache-Control": "private, max-age=3600", "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin", "Referrer-Policy": "no-referrer" } });
+    if (!r.ok || !r.body) throw new HttpError(410, "O arquivo não está mais disponível na Meta");
+    const h = { "Content-Type": outMime, "Cache-Control": "private, max-age=3600", "Content-Disposition": disp };
+    // PDF: sem "sandbox" (o leitor de PDF do navegador não abre com ele); demais: totalmente isolados
+    return new Response(r.body, { headers: { ...h, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": isPdf ? "frame-ancestors 'none'" : "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin", "Referrer-Policy": "no-referrer" } });
   }
   if (p === "/api/wa/pulse" && m === "GET") {
     // leve: só diz se algo mudou (mensagem nova, enviada ou conversa resolvida), para a tela atualizar sozinha
@@ -937,6 +974,48 @@ async function api(req, env, url) {
     await env.DB.prepare(`UPDATE wa_threads SET last_ts=?1, last_out_ts=?1, last_body=?2, last_dir='out', unread=0, updated_at=?1 WHERE phone=?3`).bind(now, text.slice(0, 300), ph).run();
     await audit(env, user, "enviou mensagem no WhatsApp", "whatsapp", ph, "para " + waFmt(ph));
     return json({ ok: true, id, ts: now });
+  }
+  if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)\/media$/)) && m === "POST") {
+    // enviar foto, documento, vídeo ou áudio gravado (dentro da janela de 24 h)
+    requireUser(user);
+    const ph = waPhoneParam(mm[1]);
+    const c = await waCfg(env);
+    if (!c.phone_id || !c.es_token) throw new HttpError(400, "O envio pelo sistema ainda não está ligado (Ajustes → WhatsApp)");
+    if (Number(req.headers.get("content-length") || 0) > WA_UP_MAX + 200000) throw new HttpError(413, "Arquivo grande demais (máximo 16 MB)");
+    const t = await env.DB.prepare("SELECT last_in_ts FROM wa_threads WHERE phone=?").bind(ph).first();
+    if (!t) throw new HttpError(404, "Conversa não encontrada");
+    if (!t.last_in_ts || Date.now() - t.last_in_ts > WA_WINDOW) throw new HttpError(400, "Já passaram 24 horas desde a última mensagem do cliente. Pela regra do WhatsApp, só dá para mandar um modelo aprovado.");
+    let fd; try { fd = await req.formData(); } catch { throw new HttpError(400, "Arquivo inválido"); }
+    const file = fd.get("file");
+    if (!file || typeof file === "string") throw new HttpError(400, "Escolha um arquivo");
+    if (file.size > WA_UP_MAX) throw new HttpError(413, "Arquivo grande demais (máximo 16 MB)");
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const kind = waSniff(buf, String(file.name || ""));
+    if (!kind) throw new HttpError(415, "Tipo de arquivo não aceito. Envie foto (JPG/PNG), PDF, Word, Excel, vídeo MP4 ou áudio.");
+    if (kind.type === "image" && buf.length > 5 * 1024 * 1024) throw new HttpError(413, "Foto grande demais para o WhatsApp (máximo 5 MB)");
+    const caption = String(fd.get("caption") || "").replace(/\r\n/g, "\n").trim().slice(0, 1000);
+    const fname = String(file.name || "arquivo").replace(/[^\w .()\-À-ÿ]/g, "_").trim().slice(0, 120) || "arquivo";
+    const G = (env.GRAPH_BASE || "https://graph.facebook.com") + "/" + GRAPH_V;
+    const up = new FormData();
+    up.append("messaging_product", "whatsapp"); up.append("type", kind.mime);
+    up.append("file", new Blob([buf], { type: kind.mime }), kind.type === "document" ? fname : "arquivo." + kind.ext);
+    let upr; try { upr = await fetch(G + "/" + c.phone_id + "/media", { method: "POST", headers: { Authorization: "Bearer " + c.es_token }, body: up, signal: AbortSignal.timeout(60000) }); }
+    catch { throw new HttpError(502, "Não foi possível enviar o arquivo para a Meta agora"); }
+    const uj = await upr.json().catch(() => ({}));
+    if (!upr.ok || !uj.id) throw new HttpError(502, "A Meta recusou o arquivo: " + String((uj.error && uj.error.message) || upr.status).replace(/[A-Za-z0-9]{40,}/g, "…").slice(0, 200));
+    const obj = { id: String(uj.id) };
+    if (caption && kind.type !== "audio") obj.caption = caption;
+    if (kind.type === "document") obj.filename = fname;
+    const r = await graphReq(G + "/" + c.phone_id + "/messages", "POST", c.es_token, { messaging_product: "whatsapp", recipient_type: "individual", to: ph, type: kind.type, [kind.type]: obj });
+    const id = String((r.messages && r.messages[0] && r.messages[0].id) || "out." + crypto.randomUUID()).slice(0, 200), now = Date.now();
+    const label = kind.type === "image" ? "📷 Foto" + (caption ? ": " + caption : "") : kind.type === "video" ? "🎥 Vídeo" + (caption ? ": " + caption : "") : kind.type === "audio" ? "🎤 Áudio" : "📄 " + fname;
+    await waMediaTable(env);
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO wa_msgs(id,phone,dir,type,body,ts,created_at) VALUES(?,?,?,?,?,?,?)").bind(id, ph, "out", kind.type, label.slice(0, 4000), now, now),
+      env.DB.prepare("INSERT OR IGNORE INTO wa_media(msg_id,media_id,mime,created_at) VALUES(?,?,?,?)").bind(id, obj.id, kind.mime, now),
+      env.DB.prepare("UPDATE wa_threads SET last_ts=?1, last_out_ts=?1, last_body=?2, last_dir='out', unread=0, updated_at=?1 WHERE phone=?3").bind(now, label.slice(0, 300), ph)]);
+    await audit(env, user, "enviou mensagem no WhatsApp", "whatsapp", ph, label.split(":")[0] + " para " + waFmt(ph));
+    return json({ ok: true, id, ts: now, type: kind.type, body: label, media: 1 });
   }
   if ((mm = p.match(/^\/api\/wa\/threads\/(\d+)\/(done|reopen)$/)) && m === "POST") {
     requireUser(user);

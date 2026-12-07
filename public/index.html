@@ -303,6 +303,33 @@ dialog.wa-dlg .wa-b.has-pic small{margin:2px 4px 0 auto}
 .wa-view img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
 .wa-vx{all:unset;position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:1.8rem;color:#fff;background:rgba(255,255,255,.12);cursor:pointer}
 .wa-vx:focus-visible{outline:2px solid #fff}
+/* mídia no chat: áudio, vídeo, documento, anexar e gravar */
+.wa-aud{display:flex;align-items:center;gap:8px;min-width:min(260px,62vw);padding:4px 4px 0}
+.wa-aud button{all:unset;cursor:pointer;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--ai,#fff);font-size:.95rem}
+.wa-aud button.sp{width:auto;min-width:38px;height:26px;padding:0 8px;border-radius:13px;font-size:.78rem;font-weight:700;background:rgba(127,127,127,.25);color:var(--ink)}
+.wa-aud button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wa-aud .sk{flex:1;min-width:60px;margin:0;accent-color:var(--acc);height:28px;padding:0;background:none;border:0}
+.wa-aud .tm{font-size:.75rem;color:var(--mute);min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.wa-aud.bad,.wa-b .na{display:block;padding:8px;font-size:.88rem}.wa-aud.bad small,.wa-b .na small{display:block;color:var(--mute);font-size:.74rem;margin-top:4px;white-space:normal}
+.wa-vid{display:block;width:min(300px,68vw);max-height:360px;border-radius:8px;background:#000}
+.wa-doc{display:flex;align-items:center;gap:10px;min-width:min(240px,62vw);max-width:min(300px,68vw);padding:10px;border-radius:8px;background:rgba(127,127,127,.16);color:inherit;text-decoration:none}
+.wa-doc:hover{background:rgba(127,127,127,.26)}.wa-doc:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wa-doc .ic{flex:none;width:40px;height:48px;border-radius:6px;display:grid;place-items:center;font-size:.66rem;font-weight:800;color:#fff;background:#4a7bd0}
+.wa-doc .ic.pdf{background:#d9453b}
+.wa-doc .nm{min-width:0;overflow-wrap:anywhere;font-size:.88rem;line-height:1.3}.wa-doc .nm small{display:block;color:var(--mute);font-size:.72rem;margin-top:2px}
+.wa-comp{position:relative;flex-wrap:wrap}
+.wa-comp .wa-ib{background:none;box-shadow:none;color:var(--mute);width:40px}
+.wa-comp.can-mic #wa-sendb{display:none}.wa-comp:not(.can-mic) #wa-mic{display:none}
+.wa-comp.sending #wa-mic{opacity:.6;animation:pulse 1s infinite;pointer-events:none}
+.wa-att{flex:1 0 100%;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(127,127,127,.16);font-size:.85rem;min-width:0}
+.wa-att span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wa-att small{color:var(--mute)}
+.wa-comp .wa-att button{width:30px;height:30px;background:none;box-shadow:none;color:var(--ink);font-size:1.2rem}
+.wa-att[hidden],.wa-rec[hidden]{display:none}
+.wa-comp.recording>:not(.wa-rec){display:none!important}
+.wa-rec{flex:1;display:flex;align-items:center;gap:10px;min-height:46px}
+.wa-rec .dot{width:10px;height:10px;border-radius:50%;background:#e53935;animation:pulse 1s infinite}
+.wa-rec #wa-rec-t{font-variant-numeric:tabular-nums;font-weight:700}.wa-rec .lb{flex:1;color:var(--mute);font-size:.88rem}
+.wa-pic.bad{box-sizing:border-box;max-width:100%}.wa-pic.bad span{display:block;white-space:normal}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -1884,10 +1911,35 @@ function waDay(ms){var o={timeZone:TZ},d=new Date(ms).toLocaleDateString("pt-BR"
 function waHM(ms){return new Date(ms).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}
 function waPic(m){if(!m.media||(m.type!=="image"&&m.type!=="sticker"))return"";var cap=String(m.body||"").replace(/^📷 Foto:? ?/,"");
  return{h:'<button type="button" class="wa-pic'+(m.type==="sticker"?" stk":"")+'" data-pic="'+esc(m.id)+'" aria-label="Abrir foto"><img src="/api/wa/media/'+encodeURIComponent(m.id)+'" alt="'+(m.type==="sticker"?"Figurinha":"Foto enviada")+'" loading="lazy" decoding="async"></button>',cap:cap}}
-function waBubble(m){var pic=waPic(m);return'<div class="wa-b '+(m.dir==="out"?"out":"in")+(pic?" has-pic":"")+'" data-id="'+esc(m.id||"")+'">'+(pic?pic.h:"")+(pic&&!pic.cap?"":'<span class="tx">'+esc(pic?pic.cap:(m.body||(m.type&&m.type!=="text"?"["+m.type+"]":"")))+"</span>")+'<small title="'+esc(new Date(m.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"}))+'">'+waHM(m.ts)+(m.dir==="out"?' <i class="tk">✓✓</i>':"")+"</small></div>"}
-function waRenderMsgs(ch,M,stick){var near=stick||ch.scrollHeight-ch.scrollTop-ch.clientHeight<80,h="",last="";
+var WA_UNSUP="⚠️ Tipo de mensagem que o WhatsApp não entrega para sistemas (ex.: figurinha animada com som, enquete, visualização única). Veja no celular da loja.";
+function waMediaUrl(id){return"/api/wa/media/"+encodeURIComponent(id)}
+/* áudio, vídeo e documento (foto fica em waPic) */
+function waMed(m){if(!m.media)return"";var t=m.type,b=String(m.body||"");
+ if(t==="audio"||t==="voice")return{h:'<div class="wa-aud" data-aud="'+esc(m.id)+'"><button type="button" class="pl" aria-label="Tocar áudio">▶</button><input type="range" class="sk" min="0" max="1000" value="0" step="1" aria-label="Posição do áudio"><span class="tm">0:00</span><button type="button" class="sp" aria-label="Velocidade do áudio" title="Velocidade">1x</button></div>',cap:""};
+ if(t==="video")return{h:'<video class="wa-vid" controls preload="metadata" playsinline src="'+waMediaUrl(m.id)+'"></video>',cap:b.replace(/^🎥 Vídeo:? ?/,"")};
+ if(t==="document"){var n=b.replace(/^📄 ?/,"")||"Documento",ext=(n.split(".").length>1?n.split(".").pop():"").toLowerCase().slice(0,4),pdf=ext==="pdf";
+  return{h:'<a class="wa-doc" href="'+waMediaUrl(m.id)+'" target="_blank" rel="noopener noreferrer"'+(pdf?"":" download")+'><span class="ic'+(pdf?" pdf":"")+'">'+esc(ext?ext.toUpperCase():"DOC")+'</span><span class="nm">'+esc(n)+'<small>'+(pdf?"Toque para abrir":"Toque para baixar")+"</small></span></a>",cap:""}}
+ return""}
+function waBubble(m){var pic=waPic(m)||waMed(m);if(m.type==="unsupported"||m.body==="[unsupported]")m={id:m.id,dir:m.dir,ts:m.ts,type:"text",body:WA_UNSUP};return'<div class="wa-b '+(m.dir==="out"?"out":"in")+(pic?" has-pic":"")+'" data-id="'+esc(m.id||"")+'">'+(pic?pic.h:"")+(pic&&!pic.cap?"":'<span class="tx">'+esc(pic?pic.cap:(m.body||(m.type&&m.type!=="text"?"["+m.type+"]":"")))+"</span>")+'<small title="'+esc(new Date(m.ts).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"}))+'">'+waHM(m.ts)+(m.dir==="out"?' <i class="tk">✓✓</i>':"")+"</small></div>"}
+function waRenderMsgs(ch,M,stick){var near=stick||ch.scrollHeight-ch.scrollTop-ch.clientHeight<80,h="",last="",keep={};
+ ch.querySelectorAll(".wa-aud,.wa-vid").forEach(function(x){var b=x.closest(".wa-b");if(b&&(x._a||(x.tagName==="VIDEO"&&x.currentTime)))keep[b.getAttribute("data-id")]=x});
  M.forEach(function(m){var d=waDay(m.ts);if(d!==last){h+='<div class="wa-day"><span>'+esc(d)+"</span></div>";last=d}h+=waBubble(m)});
- ch.innerHTML=M.length?h:'<p class="empty">Sem mensagens.</p>';if(near)ch.scrollTop=ch.scrollHeight}
+ ch.innerHTML=M.length?h:'<p class="empty">Sem mensagens.</p>';
+ Object.keys(keep).forEach(function(id){var b=ch.querySelector('.wa-b[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]'),n=b&&b.querySelector(".wa-aud,.wa-vid");if(n)n.replaceWith(keep[id])});
+ if(near)ch.scrollTop=ch.scrollHeight}
+/* tocador de áudio com velocidade 1x / 1,5x / 2x */
+function waTm(s){s=isFinite(s)&&s>0?Math.floor(s):0;return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
+function waAudio(box,act){var a=box._a,pl=box.querySelector(".pl"),sk=box.querySelector(".sk"),tm=box.querySelector(".tm"),sp=box.querySelector(".sp");
+ if(!a){a=box._a=new Audio();a.preload="auto";a.src=waMediaUrl(box.getAttribute("data-aud"));a.playbackRate=box._r||1;
+  a.addEventListener("timeupdate",function(){var d=a.duration;if(isFinite(d)&&d>0&&!box._drag)sk.value=Math.round(a.currentTime/d*1000);tm.textContent=waTm(a.currentTime||d)});
+  a.addEventListener("loadedmetadata",function(){if(isFinite(a.duration))tm.textContent=waTm(a.duration)});
+  a.addEventListener("play",function(){document.querySelectorAll(".wa-aud").forEach(function(o){if(o!==box&&o._a&&!o._a.paused)o._a.pause()});pl.textContent="❚❚";pl.setAttribute("aria-label","Pausar áudio")});
+  a.addEventListener("pause",function(){pl.textContent="▶";pl.setAttribute("aria-label","Tocar áudio")});
+  a.addEventListener("ended",function(){sk.value=0;pl.textContent="▶"});
+  a.addEventListener("error",function(){box.classList.add("bad");box.innerHTML='<span class="na">🎤 Áudio não disponível<small>A Meta guarda os arquivos por cerca de 30 dias. O original continua no celular da loja.</small></span>'})}
+ if(act==="pl"){if(a.paused)a.play().catch(function(){});else a.pause()}
+ else if(act==="sp"){var r=a.playbackRate===1?1.5:a.playbackRate===1.5?2:1;a.playbackRate=r;box._r=r;sp.textContent=String(r).replace(".",",")+"x"}
+ else if(act==="sk"){var d=a.duration;if(isFinite(d)&&d>0)a.currentTime=sk.value/1000*d}}
 function waMerge(M,list){var ids={};M.forEach(function(m){if(m.id)ids[m.id]=1});var add=0;
  list.forEach(function(m){if(m.id&&ids[m.id])return;ids[m.id]=1;M.push(m);add++});if(add)M.sort(function(x,y){return x.ts-y.ts});return add}
 function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phone})[0];if(!t)return;
@@ -1898,7 +1950,10 @@ function waOpen(phone){var t=WA.threads.filter(function(x){return x.phone===phon
   '<div class="wa-chat" id="wa-chat" aria-live="polite"><p class="empty">Carregando mensagens…</p></div>'+waSendBox(t),
   function(b){var M=[],O={phone:t.phone,M:M,b:b,t:t};WA.open=O;$("dlg").classList.add("wa-dlg");
    var ch=b.querySelector("#wa-chat");b.querySelector("#wa-x").onclick=closeDlg;
-   ch.addEventListener("click",function(e){var p=e.target.closest(".wa-pic");if(p&&!p.classList.contains("bad"))waViewPic(p.getAttribute("data-pic"))});
+   ch.addEventListener("click",function(e){var p=e.target.closest(".wa-pic");if(p&&!p.classList.contains("bad"))waViewPic(p.getAttribute("data-pic"));
+    var au=e.target.closest(".wa-aud button");if(au)waAudio(au.closest(".wa-aud"),au.classList.contains("sp")?"sp":"pl")});
+   ch.addEventListener("input",function(e){if(e.target.classList.contains("sk")){var bx=e.target.closest(".wa-aud");if(!bx._a)waAudio(bx);waAudio(bx,"sk")}});
+   ch.addEventListener("error",function(e){var v=e.target;if(v.tagName==="VIDEO"&&v.classList.contains("wa-vid")){var s=document.createElement("span");s.className="na";s.innerHTML="🎥 Vídeo não disponível<small>A Meta guarda os arquivos por cerca de 30 dias.</small>";v.replaceWith(s)}},true);
    ch.addEventListener("error",function(e){var im=e.target;if(im.tagName!=="IMG")return;var p=im.closest(".wa-pic");if(!p)return;p.classList.add("bad");p.innerHTML='<span>📷 Foto não disponível<small>A Meta guarda as fotos por cerca de 30 dias. A original continua no celular da loja.</small></span>'},true);
    api("/api/wa/threads/"+encodeURIComponent(t.phone)).then(function(r){waMerge(M,r.messages||[]);if(WA.open===O)waRenderMsgs(ch,M,true)},
     function(e){ch.innerHTML='<p class="err">'+esc(e.message)+"</p>"});
@@ -1936,18 +1991,84 @@ var WA_WIN=24*3600*1000;
 function waSendBox(t){if(!WA.can_send)return'<div class="wa-off"><p class="note">Para responder, use o botão <b>💬 WhatsApp</b> (abre o app).</p></div>';
  if(!t.last_in_ts||Date.now()-t.last_in_ts>WA_WIN)return'<div class="wa-off"><p class="note" id="wa-send-off">⏱️ Passaram 24 horas desde a última mensagem do cliente. Pela regra do WhatsApp, agora só dá para mandar um <b>modelo aprovado</b> (ou responder pelo celular).</p><button type="button" id="wa-send-tpl">✉️ Enviar modelo</button></div>';
  return'<div class="wa-comp" id="wa-send"><label for="wa-text" class="sr">Responder pelo Oásis Assist</label><textarea id="wa-text" rows="1" maxlength="4000" placeholder="Responder pelo Oásis Assist…" enterkeyhint="send"></textarea>'+
-  '<button type="button" id="wa-sendb" aria-label="Enviar" title="Enviar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.6 2-12.6 2z"/></svg></button></div>'}
+  '<div class="wa-att" id="wa-att" hidden></div>'+
+  '<button type="button" id="wa-clip" class="wa-ib" aria-label="Anexar foto, PDF ou documento" title="Anexar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16.5 6.5v10a4.5 4.5 0 0 1-9 0V5a3 3 0 0 1 6 0v10.5a1.5 1.5 0 0 1-3 0V6.5H9v9a3 3 0 0 0 6 0V5a4.5 4.5 0 0 0-9 0v11.5a6 6 0 0 0 12 0v-10z"/></svg></button>'+
+  '<input type="file" id="wa-file" hidden accept="image/jpeg,image/png,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,video/mp4,audio/*">'+
+  '<button type="button" id="wa-sendb" aria-label="Enviar" title="Enviar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.6 2-12.6 2z"/></svg></button>'+
+  (window.MediaRecorder&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia?'<button type="button" id="wa-mic" aria-label="Gravar áudio" title="Gravar áudio"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9z"/></svg></button>':"")+
+  '<div class="wa-rec" id="wa-rec" hidden><button type="button" id="wa-rec-x" class="wa-ib" aria-label="Cancelar gravação" title="Cancelar">🗑️</button><span class="dot" aria-hidden="true"></span><span id="wa-rec-t" role="timer">0:00</span><span class="lb">Gravando…</span><button type="button" id="wa-rec-ok" aria-label="Parar e enviar áudio" title="Enviar áudio"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.6 2-12.6 2z"/></svg></button></div></div>'}
 function waSendBind(b,t,O){var st=b.querySelector("#wa-send-tpl");if(st)st.onclick=function(){waStartDlg(t.phone)};
  var sb=b.querySelector("#wa-sendb"),ta=b.querySelector("#wa-text");if(!sb)return;
  function grow(){ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,140)+"px"}
  ta.addEventListener("input",grow);
  ta.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();sb.click()}});
- sb.onclick=function(){var txt=ta.value.trim();if(!txt){toast("Escreva a mensagem.",1);ta.focus();return}if(sb.disabled)return;
+ var clip=b.querySelector("#wa-clip"),fi=b.querySelector("#wa-file"),att=b.querySelector("#wa-att"),mic=b.querySelector("#wa-mic"),comp=b.querySelector("#wa-send");
+ function mode(){if(mic)comp.classList.toggle("can-mic",!ta.value.trim()&&!O.file)}
+ function setAtt(f){O.file=f;if(!f){att.hidden=true;att.innerHTML="";fi.value="";ta.placeholder="Responder pelo Oásis Assist…";mode();return}
+  att.hidden=false;att.innerHTML='<span>'+(/^image\//.test(f.type)?"📷":/^video\//.test(f.type)?"🎥":/^audio\//.test(f.type)?"🎤":"📄")+" "+esc(f.name)+" <small>("+(f.size>1048576?(f.size/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(f.size/1024))+" KB")+')</small></span><button type="button" aria-label="Tirar anexo">×</button>';
+  att.querySelector("button").onclick=function(){setAtt(null);ta.focus()};ta.placeholder="Legenda (opcional)…";mode()}
+ clip.onclick=function(){fi.click()};
+ fi.onchange=function(){var f=fi.files&&fi.files[0];if(!f)return;if(f.size>16*1048576){toast("Arquivo grande demais (máximo 16 MB).",1);fi.value="";return}
+  if(/^image\//.test(f.type)&&f.size>5*1048576){toast("Foto grande demais para o WhatsApp (máximo 5 MB).",1);fi.value="";return}setAtt(f);ta.focus()};
+ ta.addEventListener("input",mode);mode();
+ if(mic)waRecBind(b,t,O);
+ sb.onclick=function(){var txt=ta.value.trim();if(!txt&&!O.file){toast("Escreva a mensagem.",1);ta.focus();return}if(sb.disabled)return;
   sb.disabled=true;sb.classList.add("busy");
+  if(O.file){var f=O.file;waUpload(t,f,txt,f.name).then(function(r){waMerge(O.M,[{id:r.id,dir:"out",type:r.type,body:r.body,ts:r.ts,media:1}]);var ch=b.querySelector("#wa-chat");if(ch&&WA.open===O)waRenderMsgs(ch,O.M,true);
+    ta.value="";grow();setAtt(null);WA.loaded=0;waLoad(true)},function(e){toast(e.message,1)}).then(function(){sb.disabled=false;sb.classList.remove("busy");mode()});return}
   api("/api/wa/threads/"+encodeURIComponent(t.phone)+"/send","POST",{text:txt}).then(function(r){
    waMerge(O.M,[{id:r.id,dir:"out",type:"text",body:txt,ts:r.ts}]);var ch=b.querySelector("#wa-chat");if(ch&&WA.open===O)waRenderMsgs(ch,O.M,true);
-   ta.value="";grow();ta.focus();WA.loaded=0;waLoad(true)},
+   ta.value="";grow();mode();ta.focus();WA.loaded=0;waLoad(true)},
    function(e){toast(e.message,1)}).then(function(){sb.disabled=false;sb.classList.remove("busy")})}}
+/* envia arquivo (foto, documento, vídeo ou áudio) */
+function waUpload(t,blob,caption,name){var fd=new FormData();fd.append("file",blob,name||"arquivo");if(caption)fd.append("caption",caption);
+ return fetch("/api/wa/threads/"+encodeURIComponent(t.phone)+"/media",{method:"POST",credentials:"same-origin",headers:{"X-Oasis":"1"},body:fd})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||("Erro "+r.status));return j})})}
+/* gravar áudio (como no WhatsApp). O Chrome grava em WebM; o WhatsApp só aceita OGG, então convertemos aqui mesmo, sem perder qualidade */
+function waRecBind(b,t,O){var mic=b.querySelector("#wa-mic"),rec=b.querySelector("#wa-rec"),tt=b.querySelector("#wa-rec-t"),comp=b.querySelector("#wa-send"),R=null;
+ function stopAll(){if(!R)return;clearInterval(R.iv);try{R.st.getTracks().forEach(function(x){x.stop()})}catch(e){}comp.classList.remove("recording");rec.hidden=true}
+ mic.onclick=function(){if(R)return;navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(st){
+   var types=["audio/ogg;codecs=opus","audio/webm;codecs=opus","audio/mp4"],ty=types.filter(function(x){return MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(x)})[0];
+   if(!ty){st.getTracks().forEach(function(x){x.stop()});toast("Este navegador não grava áudio. Use o Chrome ou o Safari atualizado.",1);return}
+   var mr=new MediaRecorder(st,{mimeType:ty,audioBitsPerSecond:32000}),parts=[],t0=Date.now();R={mr:mr,st:st,send:false};
+   mr.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
+   mr.onstop=function(){var me=R;stopAll();R=null;if(!me.send)return;var dur=Date.now()-t0;if(dur<1000){toast("Áudio muito curto.",1);return}
+    var raw=new Blob(parts,{type:ty});
+    (/webm/.test(ty)?raw.arrayBuffer().then(function(ab){return new Blob([waWebmToOgg(new Uint8Array(ab))],{type:"audio/ogg"})}):Promise.resolve(raw)).then(function(bl){
+     var name=/mp4/.test(ty)?"audio.m4a":"audio.ogg";comp.classList.add("sending");
+     return waUpload(t,bl,"",name).then(function(r){waMerge(O.M,[{id:r.id,dir:"out",type:"audio",body:r.body,ts:r.ts,media:1}]);var ch=b.querySelector("#wa-chat");if(ch&&WA.open===O)waRenderMsgs(ch,O.M,true);WA.loaded=0;waLoad(true)})})
+     .catch(function(e){toast(e.message||"Não foi possível enviar o áudio.",1)}).then(function(){comp.classList.remove("sending")})};
+   mr.start(1000);comp.classList.add("recording");rec.hidden=false;tt.textContent="0:00";
+   R.iv=setInterval(function(){var s=(Date.now()-t0)/1000;tt.textContent=waTm(s);if(s>=300){R.send=true;mr.stop()}},250)},
+  function(){toast("O microfone foi bloqueado. Libere o microfone para este site nas configurações do navegador.",1)})};
+ b.querySelector("#wa-rec-x").onclick=function(){if(R){R.send=false;R.mr.stop()}};
+ b.querySelector("#wa-rec-ok").onclick=function(){if(R){R.send=true;R.mr.stop()}};
+ $("dlg").addEventListener("close",function(){if(R){R.send=false;try{R.mr.stop()}catch(e){}}},{once:true})}
+/* WebM (Opus) -> Ogg (Opus): copia os mesmos pacotes de áudio para o formato que o WhatsApp aceita */
+function waWebmToOgg(u){var p=0,head=null,pk=[],M={0x18538067:1,0x1F43B675:1,0x1654AE6B:1,0xAE:1,0xA0:1};
+ function vint(keep){var b=u[p],l=1,m=0x80;while(l<=8&&!(b&m)){l++;m>>=1}if(l>8)throw new Error("webm");var v=keep?b:(b&(m-1)),all=(b&(m-1))===m-1;
+  for(var i=1;i<l;i++){v=v*256+u[p+i];if(u[p+i]!==255)all=false}p+=l;return{v:v,unk:all}}
+ while(p<u.length-2){var id=vint(true).v,sz=vint(false),st=p;
+  if(M[id])continue;if(sz.unk)throw new Error("webm");
+  if(id===0x63A2)head=u.slice(st,st+sz.v);
+  else if(id===0xA3||id===0xA1){var q=st;var tb=u[q],tl=1,tm=0x80;while(!(tb&tm)){tl++;tm>>=1}q+=tl+2;var fl=u[q];q++;if(fl&0x06)throw new Error("lacing");pk.push(u.slice(q,st+sz.v))}
+  p=st+sz.v}
+ if(!pk.length)throw new Error("Gravação vazia");
+ if(!head||String.fromCharCode.apply(null,head.slice(0,8))!=="OpusHead")head=new Uint8Array([79,112,117,115,72,101,97,100,1,1,56,1,128,187,0,0,0,0,0]);
+ var T=waCrcT(),out=[],seq=0,serial=(Math.random()*0x7fffffff)|0;
+ function page(packets,gran,flag){var segs=[];packets.forEach(function(x){var n=x.length;while(n>=255){segs.push(255);n-=255}segs.push(n)});
+  var len=27+segs.length,i;packets.forEach(function(x){len+=x.length});var g=new Uint8Array(len),dv=new DataView(g.buffer);
+  g.set([79,103,103,83,0,flag]);dv.setUint32(6,gran%4294967296,true);dv.setUint32(10,Math.floor(gran/4294967296),true);dv.setUint32(14,serial,true);dv.setUint32(18,seq++,true);
+  g[26]=segs.length;g.set(segs,27);var o=27+segs.length;packets.forEach(function(x){g.set(x,o);o+=x.length});
+  var c=0;for(i=0;i<len;i++)c=((c<<8)^T[((c>>>24)^g[i])&255])>>>0;dv.setUint32(22,c,true);out.push(g)}
+ page([head],0,2);
+ var ven=[79,97,115,105,115];page([new Uint8Array([79,112,117,115,84,97,103,115,ven.length,0,0,0].concat(ven,[0,0,0,0]))],0,0);
+ var gran=0,cur=[],cs=0;
+ function dur(x){var c=x[0]>>3,ms=c<12?[10,20,40,60][c&3]:c<16?[10,20][c&1]:[2.5,5,10,20][c&3],n=(x[0]&3)===0?1:(x[0]&3)===3?(x[1]&63):2;return ms*48*n}
+ pk.forEach(function(x,i){var ns=Math.floor(x.length/255)+1;if(cur.length&&(cs+ns>255||cur.length>=50)){page(cur,gran,0);cur=[];cs=0}gran+=dur(x);cur.push(x);cs+=ns});
+ page(cur,gran,4);
+ var tot=0;out.forEach(function(x){tot+=x.length});var r=new Uint8Array(tot),o=0;out.forEach(function(x){r.set(x,o);o+=x.length});return r}
+function waCrcT(){if(waCrcT.t)return waCrcT.t;var t=new Uint32Array(256);for(var i=0;i<256;i++){var r=i<<24;for(var k=0;k<8;k++)r=(r&0x80000000)?((r<<1)^0x04c11db7)>>>0:(r<<1)>>>0;t[i]=r>>>0}return waCrcT.t=t}
 /* ---------- modelos de mensagem ---------- */
 var TPL_ST={APPROVED:"✅ Aprovado",PENDING:"⏳ Em análise na Meta",REJECTED:"❌ Recusado",PAUSED:"⏸️ Pausado",DISABLED:"⛔ Desativado",IN_APPEAL:"⏳ Em recurso"};
 var TPL_CAT={UTILITY:"Utilidade",MARKETING:"Marketing",AUTHENTICATION:"Autenticação"};
