@@ -110,3 +110,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - O leitor entende o serviço escrito de outro jeito ("fazer a manutenção do meu box", "manutenção no box"), desde que as palavras principais do nome apareçam. Pedidos comuns (ex.: "box de vidro 1,60 x 1,90") continuam como antes.
 - A IA recebe a lista dos serviços da loja com prioridade e com as palavras que o cliente usa (ex.: roldana do box → Manutenção de Box).
 - O campo "Outras palavras" explica que é como o cliente escreve, não a descrição.
+
+## Avisos da agenda no celular (notificação)
+- Na Agenda, botão 🔔 **Avisos no celular**: liga os lembretes neste aparelho (cada pessoa liga no seu celular).
+- Opções: avisar 15 min / 30 min / 1 h / 2 h / 1 dia antes (ou não avisar antes); **resumo do dia às 7h**; só os meus compromissos (e os sem responsável) ou todos da equipe.
+- Chega mesmo com o app fechado. Android: Chrome. iPhone: precisa instalar na Tela de Início (iOS 16.4+); o app explica o passo a passo.
+- Um relógio no servidor confere a agenda a cada 5 minutos. Compromisso remarcado gera aviso novo; o mesmo aviso não repete.
+- Segurança: padrão Web Push com criptografia de ponta a ponta (a mensagem só abre no aparelho) e assinatura VAPID; a chave privada fica no servidor, fora da sincronização e do backup. Só envia para serviços oficiais de aviso (Google, Apple, Mozilla, Microsoft). Ao sair, o aparelho para de receber; "Sair de todos os aparelhos" e desativar uma pessoa também desligam os avisos dela.

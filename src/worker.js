@@ -557,6 +557,143 @@ async function waCfgJson(env, url) {
 
 function waPhoneParam(v) { const d = digits(v); if (d.length < 8 || d.length > 20) throw new HttpError(400, "Número inválido"); return d; }
 
+// ---------- Avisos da agenda (notificação no celular / Web Push) ----------
+// Padrão aberto do navegador (RFC 8030/8291/8292). A mensagem vai criptografada de ponta a ponta para o aparelho.
+// A chave privada (VAPID) é criada aqui e guardada em wa_config (fora da sincronização e do backup).
+let PUSH_OK = false;
+async function pushTables(env) {
+  if (PUSH_OK) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS push_subs (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, lead INTEGER NOT NULL DEFAULT 60, morning INTEGER NOT NULL DEFAULT 1, scope TEXT NOT NULL DEFAULT 'mine', created_at INTEGER NOT NULL, last_ok INTEGER, fails INTEGER NOT NULL DEFAULT 0)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs(user_id)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS push_sent (k TEXT PRIMARY KEY, at INTEGER NOT NULL)")]);
+  PUSH_OK = true;
+}
+function b64uDec(s) { s = String(s || "").replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function pCat(...a) { let n = 0; a.forEach(x => n += x.length); const r = new Uint8Array(n); let o = 0; a.forEach(x => { r.set(x, o); o += x.length; }); return r; }
+const pEnc = s => enc.encode(s);
+async function hmac(key, data) { const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return new Uint8Array(await crypto.subtle.sign("HMAC", k, data)); }
+async function vapidKeys(env) {
+  const c = await env.DB.prepare("SELECT v FROM wa_config WHERE k='vapid'").first();
+  let jwk = c && JSON.parse(c.v);
+  if (!jwk) {
+    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+    await env.DB.prepare("INSERT OR IGNORE INTO wa_config(k,v,updated_at) VALUES('vapid',?,?)").bind(JSON.stringify({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d }), Date.now()).run();
+    jwk = JSON.parse((await env.DB.prepare("SELECT v FROM wa_config WHERE k='vapid'").first()).v);
+  }
+  const pub = b64u(pCat(new Uint8Array([4]), b64uDec(jwk.x), b64uDec(jwk.y)));
+  const priv = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, d: jwk.d, ext: true }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  return { pub, priv };
+}
+function pushHostOk(env, ep) {
+  let u; try { u = new URL(ep); } catch { return false; }
+  if (env.PUSH_TEST_ORIGIN && u.origin === env.PUSH_TEST_ORIGIN) return true;
+  if (u.protocol !== "https:" || u.port) return false;
+  const h = u.hostname;
+  return ["fcm.googleapis.com", "android.googleapis.com", "updates.push.services.mozilla.com", "push.services.mozilla.com"].includes(h) || h.endsWith(".push.apple.com") || h.endsWith(".notify.windows.com");
+}
+// envia uma notificação; devolve o status HTTP do serviço de push (201 = entregue para o aparelho)
+async function pushSend(env, sub, payload, origin) {
+  if (!pushHostOk(env, sub.endpoint)) return 400;
+  const V = await vapidKeys(env);
+  const ua = b64uDec(sub.p256dh), auth = b64uDec(sub.auth);
+  const eph = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", ua, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, eph.privateKey, 256));
+  const ikm = await hmac(await hmac(auth, ecdh), pCat(pEnc("WebPush: info\0"), ua, asPub, new Uint8Array([1])));
+  const salt = rand(16), prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, pCat(pEnc("Content-Encoding: aes128gcm\0"), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hmac(prk, pCat(pEnc("Content-Encoding: nonce\0"), new Uint8Array([1])))).slice(0, 12);
+  const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, pCat(pEnc(JSON.stringify(payload)), new Uint8Array([2]))));
+  const head = new Uint8Array(21); head.set(salt, 0); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65;
+  const body = pCat(head, asPub, ct);
+  const aud = new URL(sub.endpoint).origin;
+  const jh = b64u(pEnc(JSON.stringify({ typ: "JWT", alg: "ES256" }))), jc = b64u(pEnc(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: origin || "https://oasis-assist.workers.dev" })));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, V.priv, pEnc(jh + "." + jc)));
+  let r;
+  try { r = await fetch(sub.endpoint, { method: "POST", headers: { Authorization: "vapid t=" + jh + "." + jc + "." + b64u(sig) + ", k=" + V.pub, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high" }, body, signal: AbortSignal.timeout(15000) }); }
+  catch { return 0; }
+  const st = r.status;
+  if (st === 404 || st === 410 || st === 403) await env.DB.prepare("DELETE FROM push_subs WHERE id=?").bind(sub.id).run();
+  else if (st >= 200 && st < 300) await env.DB.prepare("UPDATE push_subs SET last_ok=?, fails=0 WHERE id=?").bind(Date.now(), sub.id).run();
+  else await env.DB.prepare("UPDATE push_subs SET fails=fails+1 WHERE id=?").bind(sub.id).run();
+  return st;
+}
+// horário da Bahia (UTC−3, sem horário de verão)
+function bahia(ms) { const d = new Date(ms - 3 * 3600 * 1000).toISOString(); return { date: d.slice(0, 10), hm: d.slice(11, 16), h: Number(d.slice(11, 13)) }; }
+const EV_LBL = { medicao: "📏 Medição", instalacao: "🔧 Instalação", entrega: "🚚 Entrega", manutencao: "🛠️ Manutenção", visita: "👋 Visita", outro: "📌 Compromisso" };
+function evWho(e) { return String(e.client_name || e.title || "").slice(0, 80); }
+// roda a cada 5 minutos: aviso antes do compromisso + resumo do dia de manhã
+async function pushTick(env, now) {
+  await pushTables(env);
+  now = now || Date.now();
+  const B = bahia(now), tom = bahia(now + 864e5).date;
+  const subs = (await env.DB.prepare("SELECT s.* FROM push_subs s JOIN users u ON u.id=s.user_id WHERE u.active=1 AND EXISTS (SELECT 1 FROM sessions x WHERE x.user_id=s.user_id AND x.expires_at>?)").bind(now).all()).results || [];
+  if (!subs.length) return { sent: 0 };
+  const evs = (await env.DB.prepare("SELECT id,kind,title,client_name,address,date,time,assigned_to FROM events WHERE deleted=0 AND status IN ('agendado','confirmado') AND date IN (?,?)").bind(B.date, tom).all()).results || [];
+  const origin = (await env.DB.prepare("SELECT v FROM wa_config WHERE k='push_origin'").first() || {}).v;
+  const mine = (s, e) => s.scope === "all" || !e.assigned_to || e.assigned_to === s.user_id;
+  let sent = 0;
+  const once = async (k, fn) => { const r = await env.DB.prepare("INSERT OR IGNORE INTO push_sent(k,at) VALUES(?,?)").bind(k, now).run(); if (r.meta && r.meta.changes) { await fn(); sent++; } };
+  for (const s of subs) {
+    if (s.fails > 20) continue;
+    if (s.lead > 0) for (const e of evs) {
+      if (!e.time || !/^\d\d:\d\d$/.test(e.time) || !mine(s, e)) continue;
+      const start = Date.parse(e.date + "T" + e.time + ":00-03:00"), from = start - s.lead * 60000;
+      if (now < from || now >= start) continue;
+      const min = Math.max(1, Math.round((start - now) / 60000));
+      await once("L:" + s.id + ":" + e.id + ":" + e.date + "T" + e.time + ":" + s.lead, () => pushSend(env, s, {
+        title: (EV_LBL[e.kind] || EV_LBL.outro) + " às " + e.time, body: [evWho(e), String(e.address || "").slice(0, 120)].filter(Boolean).join(" · ") + (min >= 60 ? " — em " + Math.round(min / 60) + (Math.round(min / 60) > 1 ? " horas" : " hora") : " — em " + min + " min"),
+        tag: "ev-" + e.id, url: "/#/agenda" }, origin));
+    }
+    if (s.morning && B.h >= 7 && B.h < 12) {
+      const today = evs.filter(e => e.date === B.date && mine(s, e)).sort((a, b) => String(a.time || "99").localeCompare(String(b.time || "99")));
+      await once("M:" + s.id + ":" + B.date, async () => { if (today.length) await pushSend(env, s, {
+        title: "📅 Hoje: " + today.length + (today.length > 1 ? " compromissos" : " compromisso"),
+        body: today.slice(0, 6).map(e => (e.time || "dia todo") + " " + (EV_LBL[e.kind] || EV_LBL.outro).replace(/^\S+ /, "") + (evWho(e) ? " · " + evWho(e) : "")).join("\n") + (today.length > 6 ? "\n+ " + (today.length - 6) + " outros" : ""),
+        tag: "dia-" + B.date, url: "/#/agenda" }, origin); });
+    }
+  }
+  await env.DB.prepare("DELETE FROM push_sent WHERE at<?").bind(now - 3 * 864e5).run();
+  return { sent };
+}
+function pushPrefs(b) {
+  const lead = [0, 15, 30, 60, 120, 1440].includes(Number(b.lead)) ? Number(b.lead) : 60;
+  return { lead, morning: b.morning === false ? 0 : 1, scope: b.scope === "all" ? "all" : "mine" };
+}
+async function pushApi(p, m, req, env, url, user) {
+  requireUser(user);
+  await pushTables(env);
+  const b = m === "POST" ? await body(req) : {};
+  if (p === "/api/push/key" && m === "GET") return json({ key: (await vapidKeys(env)).pub });
+  const ep = str(b.endpoint, 1000, true, "endereço do aparelho");
+  if (p === "/api/push/sub" && m === "POST") {
+    if (!pushHostOk(env, ep)) throw new HttpError(400, "Este navegador usa um serviço de avisos desconhecido.");
+    const k = b.keys || {}, pk = b64uDec(k.p256dh), au = b64uDec(k.auth);
+    if (pk.length !== 65 || pk[0] !== 4 || au.length !== 16) throw new HttpError(400, "Inscrição inválida");
+    const pr = pushPrefs(b), now = Date.now();
+    await env.DB.prepare("INSERT INTO push_subs(id,user_id,endpoint,p256dh,auth,lead,morning,scope,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth,lead=excluded.lead,morning=excluded.morning,scope=excluded.scope,fails=0")
+      .bind(crypto.randomUUID(), user.id, ep, b64u(pk), b64u(au), pr.lead, pr.morning, pr.scope, now).run();
+    await env.DB.prepare("DELETE FROM push_subs WHERE user_id=? AND id NOT IN (SELECT id FROM push_subs WHERE user_id=? ORDER BY created_at DESC LIMIT 10)").bind(user.id, user.id).run();
+    await waSet(env, "push_origin", url.origin);
+    let test = null;
+    if (b.test) { const s = await env.DB.prepare("SELECT * FROM push_subs WHERE endpoint=?").bind(ep).first(); test = await pushSend(env, s, { title: "✅ Avisos da agenda ligados", body: "Este aparelho vai receber os lembretes da agenda do Oásis Assist.", tag: "teste", url: "/#/agenda" }, url.origin); }
+    return json({ ok: true, ...pr, test });
+  }
+  if (p === "/api/push/state" && m === "POST") {
+    const s = await env.DB.prepare("SELECT lead,morning,scope,user_id FROM push_subs WHERE endpoint=?").bind(ep).first();
+    return json(s && s.user_id === user.id ? { on: true, lead: s.lead, morning: !!s.morning, scope: s.scope } : { on: false });
+  }
+  if (p === "/api/push/unsub" && m === "POST") {
+    await env.DB.prepare("DELETE FROM push_subs WHERE endpoint=? AND user_id=?").bind(ep, user.id).run();
+    return json({ ok: true });
+  }
+  throw new HttpError(404, "Não encontrado");
+}
+
 // ---------- rotas ----------
 async function api(req, env, url) {
   const p = url.pathname, m = req.method;
@@ -640,6 +777,7 @@ async function api(req, env, url) {
   if (p === "/api/logout-all" && m === "POST") {
     await rateLimit(env, "lo:" + user.id, 10, 15 * 60e3);
     const r = await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id).run();
+    await pushTables(env); await env.DB.prepare("DELETE FROM push_subs WHERE user_id=?").bind(user.id).run();
     await audit(env, user, "saiu de todos os aparelhos", "users", user.id, "Desconectou " + (r.meta.changes || 0) + " aparelho(s), incluindo este", ip);
     return json({ ok: true, count: r.meta.changes || 0 }, 200, { "Set-Cookie": sessionCookie("", 0) });
   }
@@ -709,6 +847,7 @@ async function api(req, env, url) {
     if (m === "DELETE") { requireOwner(user); const b = await body(req); return json(await softDelete(env, "events", id, Number(b.base_version), user)); }
   }
 
+  if (p.startsWith("/api/push/")) return pushApi(p, m, req, env, url, user);
   if (p === "/api/ai/interpret" && m === "POST") {
     const b = await body(req);
     const text = str(b.text, 3000, true, "mensagem");
@@ -1114,10 +1253,11 @@ async function api(req, env, url) {
     if (b.role !== undefined) { if (!["owner", "member"].includes(b.role)) throw new HttpError(400, "Papel inválido"); await env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(b.role, id).run(); }
     if (b.active !== undefined) {
       await env.DB.prepare("UPDATE users SET active=? WHERE id=?").bind(b.active ? 1 : 0, id).run();
-      if (!b.active) await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+      if (!b.active) { await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run(); await pushTables(env); await env.DB.prepare("DELETE FROM push_subs WHERE user_id=?").bind(id).run(); }
     }
     if (b.logout === true) {
       const r = await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+      await pushTables(env); await env.DB.prepare("DELETE FROM push_subs WHERE user_id=?").bind(id).run();
       await audit(env, user, "desconectou os aparelhos", "users", id, target.name + ": " + (r.meta.changes || 0) + " aparelho(s) desconectado(s). Precisa entrar de novo com a senha.");
     }
     if (b.role !== undefined && b.role !== target.role) await audit(env, user, "alterou", "users", id, target.name + ": " + (b.role === "owner" ? "virou administrador" : "virou membro"));
@@ -1157,6 +1297,7 @@ async function api(req, env, url) {
 }
 
 export default {
+  async scheduled(ev, env, ctx) { ctx.waitUntil(pushTick(env).catch(e => console.error("avisos", e))); },
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/api/wa/hook/")) {
@@ -1205,7 +1346,11 @@ const SW = `const C="oasis-v1";
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.add("/")));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||u.pathname.startsWith("/api/"))return;
-if(u.pathname==="/"||u.pathname==="/index.html"){e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put("/",cp));return r}).catch(()=>caches.match("/")))}});`;
+if(u.pathname==="/"||u.pathname==="/index.html"){e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put("/",cp));return r}).catch(()=>caches.match("/")))}});
+self.addEventListener("push",e=>{let d={};try{d=e.data.json()}catch(x){d={title:"Oásis Assist",body:e.data?e.data.text():""}}
+e.waitUntil(self.registration.showNotification(String(d.title||"Oásis Assist").slice(0,120),{body:String(d.body||"").slice(0,400),tag:d.tag||undefined,renotify:!!d.tag,icon:"/icon.svg",badge:"/icon.svg",data:{url:typeof d.url==="string"&&d.url.startsWith("/")?d.url:"/"}}))});
+self.addEventListener("notificationclick",e=>{e.notification.close();const url=(e.notification.data&&e.notification.data.url)||"/";
+e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>{for(const c of l){if(new URL(c.url).origin===location.origin){c.focus();c.navigate&&c.navigate(url).catch(()=>{});return}}return clients.openWindow(url)}))});`;
 
 // ---------- Política de Privacidade (pública; exigida pela Meta para o modo "Ao vivo") ----------
 const PRIVACY_UPDATED = "6 de dezembro de 2026";

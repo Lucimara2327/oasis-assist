@@ -356,7 +356,7 @@ $("qbar-new").onclick=function(){$("novo").click()};
 $("sdraft").onclick=function(){saveQuote(true)};
 $("cli").addEventListener("change",function(){var v=normS(this.value),c=clientsArr().filter(function(x){return normS(x.name)===v})[0];if(c){if(!$("fone").value)$("fone").value=$("ftel").value=c.phone||c.whatsapp||"";fillFromClient(c)}});
 $("logout").onclick=function(){if(OUT.length&&!confirm("Há "+OUT.length+" alteração(ões) que ainda não foram enviadas. Se sair agora, elas serão perdidas. Sair mesmo assim?"))return;
- api("/api/logout","POST",{}).catch(function(){}).then(function(){clearLocal();location.hash="";location.reload()})};
+ (typeof pushOff==="function"?pushOff():Promise.resolve()).then(function(){return api("/api/logout","POST",{})}).catch(function(){}).then(function(){clearLocal();location.hash="";location.reload()})};
 $("pw-open").onclick=function(){dlg("Trocar senha",'<form id="pwf"><label for="pw-o">Senha atual</label><input id="pw-o" type="password" autocomplete="current-password" required><label for="pw-n">Nova senha (mínimo 8)</label><input id="pw-n" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar nova senha</button><p class="err" id="pw-e"></p></form>',
  function(b){b.querySelector("#pwf").onsubmit=function(e){e.preventDefault();api("/api/password","POST",{old:b.querySelector("#pw-o").value,new:b.querySelector("#pw-n").value}).then(function(){closeDlg();toast("Senha alterada. Os outros aparelhos precisarão entrar de novo.")},function(x){b.querySelector("#pw-e").textContent=x.message})}})};
 $("inv-new").onclick=function(){var b=this;b.disabled=true;api("/api/invites","POST",{role:$("inv-role").value,note:$("inv-note").value}).then(function(r){b.disabled=false;var link=location.origin+"/#convite="+r.code;$("inv-link").textContent=link;$("inv-out").hidden=false;
@@ -370,7 +370,7 @@ window.addEventListener("popstate",function(){var v=(location.hash.match(/^#\/(\
 authSubmit($("f-login"),"/api/login",{email:"l-email",password:"l-pass"},"l-err");
 authSubmit($("f-setup"),"/api/setup",{code:"s-code",name:"s-name",email:"s-email",password:"s-pass"},"s-err");
 authSubmit($("f-reg"),"/api/register",{invite:"r-code",name:"r-name",email:"r-email",password:"r-pass"},"r-err");
-if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("/sw.js").catch(function(){});
+if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("/sw.js").catch(function(){});
 boot();
 
 /* Excluir cliente: o dinheiro recebido é histórico do caixa, então por padrão os pagamentos ficam.

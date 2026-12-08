@@ -310,3 +310,36 @@ function waCfgPost(b,msg){api("/api/wa/config","POST",b).then(function(c){waCfgH
 document.addEventListener("click",function(e){var r=e.target.closest&&e.target.closest("[data-wa]");if(r){waOpen(r.dataset.wa);return}
  var f=e.target.closest&&e.target.closest("[data-waf]");if(f){WA.filter=f.dataset.waf;renderWA()}});
 (function(){var s=$("wa-search");if(s)s.oninput=function(){WA.q=s.value;renderWA()};var rb=$("wa-refresh");if(rb)rb.onclick=function(){waLoad(true).then(function(){toast("Atualizado.")})}})();
+/* ---------- Avisos da agenda no celular (notificação, mesmo com o app fechado) ---------- */
+var PUSH_IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),
+ PUSH_PWA=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+function pushCan(){return"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window}
+function pushSub(){if(!pushCan())return Promise.resolve(null);return navigator.serviceWorker.getRegistration().then(function(r){return r?r.pushManager.getSubscription():null}).catch(function(){return null})}
+function pushOff(){return Promise.race([pushSub().then(function(s){if(!s)return;return api("/api/push/unsub","POST",{endpoint:s.endpoint}).catch(function(){}).then(function(){return s.unsubscribe()})}).catch(function(){}),new Promise(function(r){setTimeout(r,3000)})])}
+function pushKey(b){var s=atob(b.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((b.length+3)%4)),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function pushLabel(){var t=$("a-push-t");if(!t)return;pushSub().then(function(s){if(!s||Notification.permission!=="granted"){t.textContent="Ativar avisos no celular";$("a-push").classList.remove("on");return}
+ api("/api/push/state","POST",{endpoint:s.endpoint}).then(function(r){t.textContent=r.on?"Avisos ligados neste aparelho":"Ativar avisos no celular";$("a-push").classList.toggle("on",!!r.on)},function(){})})}
+function pushDlg(){
+ if(!pushCan()||(PUSH_IOS&&!PUSH_PWA)){dlg("🔔 Avisos no celular",PUSH_IOS&&!PUSH_PWA?
+  '<p>No <b>iPhone</b> os avisos só funcionam com o Oásis Assist <b>instalado na tela de início</b>:</p><ol class="steps"><li>Abra este site no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta ↑).</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Abra pelo <b>ícone novo</b>, entre na Agenda e toque em 🔔 de novo.</li></ol><p class="note">Precisa do iOS 16.4 ou mais novo.</p>':
+  '<p>Este navegador não consegue receber avisos.</p><p class="note">No Android, use o <b>Chrome</b>. No computador, Chrome, Edge ou Firefox.</p>');return}
+ if(Notification.permission==="denied"){dlg("🔔 Avisos no celular",'<p>Os avisos estão <b>bloqueados</b> para este site.</p><p>Para liberar: toque no <b>cadeado 🔒</b> ao lado do endereço do site → <b>Permissões</b> (ou Configurações do site) → <b>Notificações</b> → <b>Permitir</b>. Depois volte aqui.</p>');return}
+ pushSub().then(function(s){return s?api("/api/push/state","POST",{endpoint:s.endpoint}).catch(function(){return{on:false}}):{on:false}}).then(function(st){
+  var lead=st.on?st.lead:60,opt=function(v,t){return'<option value="'+v+'"'+(v===lead?" selected":"")+">"+t+"</option>"};
+  dlg("🔔 Avisos no celular",'<form id="pf"><p class="note" style="margin-top:0">O celular avisa os compromissos da agenda, <b>mesmo com o app fechado</b>. Vale só para este aparelho.</p>'+
+   '<label for="pf-lead">Avisar antes de cada compromisso</label><select id="pf-lead">'+opt(15,"15 minutos antes")+opt(30,"30 minutos antes")+opt(60,"1 hora antes")+opt(120,"2 horas antes")+opt(1440,"1 dia antes")+opt(0,"Não avisar antes")+"</select>"+
+   '<label class="chk"><input type="checkbox" id="pf-morn"'+(st.on&&!st.morning?"":" checked")+'> Resumo do dia às 7h da manhã</label>'+
+   '<label for="pf-scope">Quais compromissos</label><select id="pf-scope"><option value="mine">Os meus e os sem responsável</option><option value="all"'+(st.scope==="all"?" selected":"")+">Todos da equipe</option></select>"+
+   '<button type="submit" id="pf-go">'+(st.on?"Salvar":"🔔 Ativar avisos neste aparelho")+"</button>"+(st.on?'<div class="actions"><button type="button" class="danger" id="pf-off">Desligar avisos neste aparelho</button></div>':"")+
+   '<p class="note">Compromissos sem horário aparecem só no resumo da manhã. Os avisos são enviados criptografados direto para o aparelho.</p><p class="err" id="pf-err"></p></form>',
+   function(b){var go=b.querySelector("#pf-go"),er=b.querySelector("#pf-err");
+    b.querySelector("#pf").onsubmit=function(e){e.preventDefault();if(go.disabled)return;go.disabled=true;er.textContent="";
+     var prefs={lead:+b.querySelector("#pf-lead").value,morning:b.querySelector("#pf-morn").checked,scope:b.querySelector("#pf-scope").value,test:!st.on};
+     Notification.requestPermission().then(function(p){if(p!=="granted")throw new Error(p==="denied"?"Você bloqueou os avisos. Libere em: cadeado 🔒 → Permissões → Notificações.":"É preciso tocar em Permitir para receber os avisos.");
+      return Promise.all([navigator.serviceWorker.ready,api("/api/push/key")])}).then(function(x){var reg=x[0];
+      return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey(x[1].key)})})})
+     .then(function(s){var j=s.toJSON();return api("/api/push/sub","POST",Object.assign({endpoint:j.endpoint,keys:j.keys},prefs))})
+     .then(function(r){closeDlg();toast(st.on?"Avisos atualizados.":r.test&&r.test>=200&&r.test<300?"Avisos ligados! Deve chegar uma notificação de teste agora.":"Avisos ligados neste aparelho.");pushLabel()},
+      function(x){go.disabled=false;er.textContent=x&&x.message&&!/push service|AbortError|NotAllowed/i.test(x.message)?x.message:"Não foi possível ligar os avisos neste navegador. Tente pelo Chrome (Android) ou pelo app instalado (iPhone)."})};
+    var off=b.querySelector("#pf-off");if(off)off.onclick=function(){pushOff().then(function(){closeDlg();toast("Avisos desligados neste aparelho.");pushLabel()})}})})}
+(function(){var a=$("a-push");if(a)a.onclick=pushDlg;var t=0;document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('[data-v="agenda"]')&&!t){t=1;setTimeout(function(){t=0;pushLabel()},300)}});if(ME)pushLabel()})();

@@ -206,6 +206,14 @@ CREATE TABLE IF NOT EXISTS wa_media (
 );
 
 -- Histórico de atividades: quem fez o quê (só administradores veem)
+CREATE TABLE IF NOT EXISTS push_subs (  -- aparelhos que recebem os avisos da agenda (Web Push)
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+  lead INTEGER NOT NULL DEFAULT 60, morning INTEGER NOT NULL DEFAULT 1, scope TEXT NOT NULL DEFAULT 'mine',
+  created_at INTEGER NOT NULL, last_ok INTEGER, fails INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs(user_id);
+CREATE TABLE IF NOT EXISTS push_sent (k TEXT PRIMARY KEY, at INTEGER NOT NULL);  -- evita aviso repetido
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at INTEGER NOT NULL,

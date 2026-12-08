@@ -290,3 +290,8 @@ dialog.wa-dlg .wa-b.has-pic small{margin:2px 4px 0 auto}
 .wa-rec .dot{width:10px;height:10px;border-radius:50%;background:#e53935;animation:pulse 1s infinite}
 .wa-rec #wa-rec-t{font-variant-numeric:tabular-nums;font-weight:700}.wa-rec .lb{flex:1;color:var(--mute);font-size:.88rem}
 .wa-pic.bad{box-sizing:border-box;max-width:100%}.wa-pic.bad span{display:block;white-space:normal}
+/* botão de avisos da agenda */
+.push-cta{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;padding:10px 14px;border-radius:12px;border:1px dashed var(--acc);color:var(--ink);cursor:pointer;font-size:.92rem;min-height:44px}
+.push-cta:hover{background:rgba(127,127,127,.1)}.push-cta:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.push-cta.on{border-style:solid;opacity:.85}.push-cta.on span:first-child::after{content:" ✓"}
+ol.steps{padding-left:1.3em;margin:8px 0}ol.steps li{margin:6px 0}
