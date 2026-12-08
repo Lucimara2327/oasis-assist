@@ -354,6 +354,17 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click('nav [data-v="calc"]'); if (await pa.isChecked("#ai-on")) await pa.click("#ai-on");
   await pa.fill("#msg", "Quero insulfilm 1,00 x 1,50"); await pa.click("#ler");
   ok(await pa.evaluate(() => items.some(i => i.prod === "cx" && cxItem(i.cx).nome === "Película fumê")), "Mensagem com palavra do cliente (insulfilm) vira o serviço");
+  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]'); await pa.click("#svc-add"); await pa.waitForSelector("#sf-nome");
+  await pa.fill("#sf-nome", "Manutenção de Box"); await pa.selectOption("#sf-t", "srv"); await pa.fill("#sf-pr", "80"); await pa.fill("#sf-kw", "regular o box, roldana do box");
+  await pa.click("#sf button[type=submit]"); await pa.waitForFunction(() => document.querySelector("#svc-list").textContent.includes("Manutenção de Box"));
+  await pa.click('nav [data-v="calc"]');
+  for (const [msg, lbl] of [["Quero fazer a manutenção do meu box", "outra forma de escrever"], ["manutenção de box", "nome exato"], ["preciso regular o box", "palavra do cliente"], ["box 1,60 x 1,90 e manutenção no box do outro banheiro", "junto com outro pedido"]]) {
+    await pa.fill("#msg", msg); await pa.click("#ler"); await sleep(150);
+    const r = await pa.evaluate(() => items.filter(i => i.src === "msg").map(i => i.prod === "cx" ? cxItem(i.cx).nome : i.prod));
+    ok(r.includes("Manutenção de Box") && !r.includes("Manutenção / conserto"), "Serviço da equipe tem prioridade sobre o item genérico (" + lbl + "): " + r.join(", "));
+  }
+  await pa.fill("#msg", "Box de vidro 1,60 x 1,90"); await pa.click("#ler"); await sleep(150);
+  ok(await pa.evaluate(() => items.filter(i => i.src === "msg").every(i => i.prod === "box")), "Pedido comum de box continua sendo box");
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
   await pb.evaluate(() => syncNow()); await sleep(1200);
   await pb.click('nav [data-v="pre"]');

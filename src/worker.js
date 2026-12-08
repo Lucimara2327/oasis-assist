@@ -151,7 +151,12 @@ const BUILTIN_IDS = BUILTIN_CATALOG.map(x => x[0]);
 
 function aiSystemPrompt(extra, hidden) {
   const h = new Set(hidden || []);
-  const cat = BUILTIN_CATALOG.filter(x => !h.has(x[0])).map(x => x[1]).concat(extra || []).map(n => "- " + n).join("\n");
+  const one = s => String(s || "").replace(/[\u0000-\u001f"`{}<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  const team = (extra || []).map(x => typeof x === "string" ? { nome: x, kw: [] } : x).filter(x => one(x.nome));
+  const cat = BUILTIN_CATALOG.filter(x => !h.has(x[0])).map(x => "- " + x[1]).join("\n") + (team.length ? `
+
+SERVIÇOS DA PRÓPRIA LOJA (têm PRIORIDADE sobre os itens acima: se o pedido combina com um destes, escreva exatamente este nome — mesmo que também pareça "Manutenção / conserto" ou "Troca de ferragens"):
+` + team.map(x => { const k = (x.kw || []).slice(1).map(one).filter(Boolean).slice(0, 6); return "- " + one(x.nome) + (k.length ? "   (o cliente pode dizer: " + k.join("; ") + ")" : ""); }).join("\n") : "");
   return `Você trabalha numa vidraçaria (Oásis Vidros, Bahia). Sua tarefa: ler a mensagem de um cliente (WhatsApp, informal, com erros) e reescrever CADA pedido como UMA linha num formato padrão. Você NÃO calcula preços.
 
 FORMATO DE CADA LINHA (use só estas palavras; medidas sempre em METROS com vírgula, largura x altura):
@@ -173,7 +178,7 @@ REGRAS:
 4. Ignore cumprimentos, perguntas de preço, prazos e assuntos que não são pedidos.
 5. Janela "de correr com uma parte fixa" = Janela fixa/móvel; "as duas partes correm" = Janela móvel/móvel.
 6. Porta sem dizer se é de abrir ou de correr: escreva "Porta de abrir ..." e coloque em "duvidas": "Confirmar se a porta é de abrir ou de correr".
-7. Peça quebrada (puxador, roldana, fechadura, dobradiça) = "Troca de ferragens".
+7. Peça quebrada (puxador, roldana, fechadura, dobradiça) = "Troca de ferragens", A NÃO SER que um serviço da própria loja cubra isso (ex.: "Manutenção de box" para roldana ou regulagem do box).
 8. Se um pedido não se encaixa em nada da lista, coloque em "duvidas" explicando curto o que não ficou claro.
 9. Responda SOMENTE com JSON: {"itens":["linha 1","linha 2"],"duvidas":["..."]}
 
@@ -713,7 +718,7 @@ async function api(req, env, url) {
     try {
       const st = await env.DB.prepare("SELECT value FROM settings WHERE k='pricing'").first();
       const v = st ? JSON.parse(st.value) : null;
-      if (v && Array.isArray(v.cxc)) extra = v.cxc.filter(x => !x.off).map(x => String(x.nome).slice(0, 80));
+      if (v && Array.isArray(v.cxc)) extra = v.cxc.filter(x => !x.off).slice(0, 40).map(x => ({ nome: String(x.nome).slice(0, 80), kw: Array.isArray(x.kw) ? x.kw.slice(0, 7).map(k => String(k).slice(0, 60)) : [] }));
       if (v && Array.isArray(v.cxh)) hidden = v.cxh;
     } catch { /* sem serviços extras */ }
     let r;

@@ -4,13 +4,29 @@ var SVC_T={m2:"por m²",un:"por unidade",srv:"valor do serviço"};
 function cxHidden(id){return(C.cxh||[]).indexOf(id)>=0}
 function syncCustom(){for(var i=CX.length-1;i>=0;i--)if(CX[i].u)CX.splice(i,1);
  CX.forEach(function(x){if(!x._kw)x._kw=x.kw;x.kw=cxHidden(x.id)?[]:x._kw;x.off=cxHidden(x.id)});
- (C.cxc||[]).forEach(function(x){CX.push({id:x.id,nome:x.nome,g:"Serviços da equipe",t:x.t,ic:x.t==="srv"?"ferragem":"vidro",kw:x.off?[]:(x.kw||[]).filter(Boolean),acr:!!x.acr,off:!!x.off,u:1})});
+ /* serviços da equipe vêm PRIMEIRO: têm prioridade sobre os itens genéricos (ex.: "Manutenção / conserto") */
+ (C.cxc||[]).slice().reverse().forEach(function(x){CX.unshift({id:x.id,nome:x.nome,g:"Serviços da equipe",t:x.t,ic:x.t==="srv"?"ferragem":"vidro",kw:x.off?[]:(x.kw||[]).filter(Boolean),acr:!!x.acr,off:!!x.off,u:1})});
  buildProdSelect()}
 function buildProdSelect(){var s=$("mp");if(!s)return;var v=s.value,cu=CX.filter(function(x){return x.u&&!x.off});
  s.innerHTML=Object.keys(PR).map(function(k){return'<option value="'+k+'">'+PR[k]+"</option>"}).join("")+
   '<optgroup label="Catálogo (sem regra pronta)">'+CX.filter(function(x){return!x.u&&!x.off}).map(function(x){return'<option value="cx:'+x.id+'">'+esc(x.nome)+"</option>"}).join("")+"</optgroup>"+
   (cu.length?'<optgroup label="Serviços da equipe">'+cu.map(function(x){return'<option value="cx:'+x.id+'">'+esc(x.nome)+"</option>"}).join("")+"</optgroup>":"");
  if(v&&s.querySelector('option[value="'+v.replace(/"/g,"")+'"]'))s.value=v}
+/* entende o serviço mesmo escrito de outro jeito: "manutenção no box", "fazer a manutenção do meu box"
+   (todas as palavras principais do nome aparecem na frase, em qualquer ordem) */
+var SVC_STOP={de:1,do:1,da:1,dos:1,das:1,em:1,no:1,na:1,nos:1,nas:1,para:1,pra:1,com:1,uma:1,meu:1,minha:1};
+function svcGen(){return svcGen.v||(svcGen.v=svcStems("box blindex porta portas janela vidro vidros espelho espelhos temperado incolor verde fume jateado basculante fechamento pia correr abrir folha folhas metro metros"))}
+function svcStems(n){return normS(n).split(/[^a-z0-9]+/).filter(function(w){return w.length>=3&&!SVC_STOP[w]}).map(function(w){return w.slice(0,Math.max(3,Math.min(6,w.length-1)))})}
+function svcHit(seg){var t=normS(seg),ws=t.split(/[^a-z0-9]+/).filter(Boolean),hit=null;
+ CX.forEach(function(x){if(hit||!x.u||x.off||!x.kw.length)return;
+  if(x.kw.some(function(k){return t.indexOf(k)>-1})){hit=x;return}
+  [x.nome].concat(x.kw).some(function(ph){var st=svcStems(ph);if(!st.length||st.length>5||st.every(function(w){return svcGen().indexOf(w)>=0}))return false;
+   if(st.every(function(s){return ws.some(function(w){return w.indexOf(s)===0})})){hit=x;return true}return false})});
+ return hit}
+var SVC_SPLIT=/\n+|;|\s+\+\s+|(?:\s+(?:e|mais)\s+|,\s*|[.!?]\s+)(?=(?:\d+|um|uma|dois|duas|tres)?\s*(?:box|portas?\b|espelhos?|janela|fecha[\s-]*pia|fechamento|basculante|seteira|guarda|sacada|divis|fachada|tampo|pivot|maxim|troca|conserto|manuten))/i;
+var _parse0=parse;parse=function(txt){
+ var segs=String(txt||"").split(SVC_SPLIT).map(function(s){var x=s&&svcHit(s);return x&&!x.kw.some(function(k){return normS(s).indexOf(k)>-1})?s+" "+x.kw[0]:s});
+ return _parse0(segs.join("\n"))};
 /* serviço da equipe: sem o aviso "confirmar com o dono" e, se o valor já é o final, sem o acréscimo */
 var _calc0=calc;calc=function(it,c){var o=_calc0(it,c);if(it&&it.prod==="cx"){var ci=cxItem(it.cx);if(ci&&ci.u)o.iss=o.iss.map(function(s){return s.indexOf("sem preço cadastrado")===0?"sem preço cadastrado: "+ci.nome+" — um administrador pode colocar o preço em Preços › Serviços da equipe":s});if(ci&&ci.u&&!o.iss.length){o.pend=false;o.warn=[];if(!ci.acr){o.venda=o.custo;o.acr=0}}}return o};
 
@@ -23,7 +39,7 @@ function svcForm(id){if(!canEditPrices()){toast("Somente administradores adicion
  dlg(id?"Editar serviço":"Adicionar serviço",'<form id="sf"><label for="sf-nome">Nome do serviço *</label><input id="sf-nome" maxlength="80" required placeholder="Ex.: Película fumê, Box de vidro 10 mm, Instalação de espelho" value="'+esc(x.nome||"")+'">'+
   '<div class="f2"><div><label for="sf-t">Como cobra</label><select id="sf-t">'+Object.keys(SVC_T).map(function(k){return'<option value="'+k+'"'+(x.t===k?" selected":"")+">"+({m2:"Por m² (pede largura e altura)",un:"Por unidade",srv:"Valor fixo do serviço"})[k]+"</option>"}).join("")+'</select></div><div><label for="sf-pr">Preço (R$)</label><input id="sf-pr" inputmode="decimal" placeholder="deixe vazio se ainda não sabe" value="'+(pr==null?"":String(pr).replace(".",","))+'"></div></div>'+
   '<label for="sf-acr">Esse preço é</label><select id="sf-acr"><option value="0"'+(x.acr?"":" selected")+'>Preço final para o cliente</option><option value="1"'+(x.acr?" selected":"")+">Preço de custo (o sistema soma "+C.p.acr+"% de acréscimo)</option></select>"+
-  '<label for="sf-kw">Outras palavras que o cliente usa (opcional)</label><input id="sf-kw" maxlength="300" placeholder="Ex.: insulfilm, película escura" value="'+esc((x.kw||[]).slice(1).join(", "))+'">'+
+  '<label for="sf-kw">Outras palavras que o cliente usa (opcional)</label><p class="note" style="margin:0 0 4px">Como o cliente escreve no WhatsApp, separado por vírgula. Não é a descrição do serviço.</p><input id="sf-kw" maxlength="300" placeholder="Ex.: regular o box, roldana do box, box pesado" value="'+esc((x.kw||[]).slice(1).join(", "))+'">'+
   '<p class="note">Depois de salvo, o serviço aparece na aba Manual, é reconhecido na mensagem do cliente e entra nos PDFs. Sem preço, ele aparece no orçamento mas avisa e não soma.</p>'+
   '<button type="submit">Salvar serviço</button>'+(id?'<div class="actions">'+(x.off?'<button type="button" class="s" id="sf-on">Reativar</button>':'<button type="button" class="danger" id="sf-off">Remover da lista</button>')+"</div>":"")+'<p class="err" id="sf-err"></p></form>',
   function(b){var g=function(k){return b.querySelector("#sf-"+k)};

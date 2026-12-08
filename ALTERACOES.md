@@ -104,3 +104,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - **Enviar:** botão 📎 para anexar foto (JPG/PNG até 5 MB), PDF, Word, Excel, vídeo MP4 ou áudio (até 16 MB), com legenda opcional.
 - **Gravar áudio:** com a caixa vazia aparece o 🎤 (como no WhatsApp). Mostra o tempo, botão de cancelar 🗑️ e de enviar. Máximo de 5 minutos. O Chrome grava em WebM; o sistema converte no próprio aparelho para OGG/Opus (formato que o WhatsApp aceita), sem perder qualidade.
 - Segurança: o servidor confere o tipo real do arquivo pelos primeiros bytes (um programa com nome ".jpg" é recusado), respeita a regra das 24 horas, exige login e registra o envio no histórico (sem o conteúdo). O microfone só é liberado para o próprio site. Arquivos abertos vêm isolados (sem scripts).
+
+## Serviços da equipe têm prioridade (IA e leitor)
+- Antes, "manutenção de box" caía no item genérico "Manutenção / conserto" (sem preço). Agora o serviço cadastrado pela loja vem primeiro.
+- O leitor entende o serviço escrito de outro jeito ("fazer a manutenção do meu box", "manutenção no box"), desde que as palavras principais do nome apareçam. Pedidos comuns (ex.: "box de vidro 1,60 x 1,90") continuam como antes.
+- A IA recebe a lista dos serviços da loja com prioridade e com as palavras que o cliente usa (ex.: roldana do box → Manutenção de Box).
+- O campo "Outras palavras" explica que é como o cliente escreve, não a descrição.
