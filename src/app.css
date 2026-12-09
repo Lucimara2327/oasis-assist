@@ -603,3 +603,24 @@ html:not([data-theme="light"]) .q-no.st-enviado b,html:not([data-theme="light"])
 .qd-c{display:flex;align-items:center;gap:10px;min-width:0}.qd-c>div{min-width:0}
 .qd-c .t1{font-weight:700}.qd-c .link{font-weight:700}
 .qd-pay{margin-top:12px}.qd-pay small{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:.74rem;color:var(--mute)}
+/* ===== Ajustes (visual novo) ===== */
+.set-page{padding-bottom:40px}
+.set-gt{font-size:.72rem!important;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:18px 6px 6px!important}
+.set-grp{padding:0!important;overflow:hidden;border-radius:18px!important}
+.set-grp>details.set,.set-grp>.set-link{border:0;border-radius:0;margin:0;box-shadow:none;background:transparent}
+.set-grp>details.set+details.set,.set-grp>details.set+.set-link,.set-grp>details.set[hidden]+details.set{border-top:1px solid var(--line)}
+.set-grp>details.set[hidden]{display:none}
+.set-ic{width:34px!important;height:34px;border-radius:10px;display:grid!important;place-items:center;background:var(--ic,var(--acc));color:#fff;font-size:1rem!important}
+.set-ic svg{width:19px;height:19px}
+.set-link{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px;cursor:pointer;color:var(--ink)}
+.set-link:hover{background:var(--hov)}.set-link:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.set-grp>details.set:not([hidden])~.set-link{border-top:1px solid var(--line)}
+.set-st{flex:none;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:10px}
+.set-st:empty{display:none}
+.set-st.on{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.set-st.off{background:color-mix(in srgb,var(--mute) 18%,transparent);color:var(--mute)}
+.set-me{margin-top:6px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 14%,var(--card)),var(--card))!important}
+.set-me summary{padding:16px!important}
+.set-av.wa-av.lg{width:58px;height:58px;font-size:1.25rem}
+.set-me .set-tx b{font-size:1.12rem}
+.set-ver{text-align:center;color:var(--mute);font-size:.74rem;margin:22px 0 0}

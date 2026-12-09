@@ -131,6 +131,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
   ok(await pa.evaluate(() => [...document.querySelectorAll("#v-settings details.set")].every(d => !d.open)) && !(await pa.isVisible("#inv-new")), "Ajustes abre organizado: só os títulos das seções");
   if (process.env.SHOTS) await pa.screenshot({ path: process.env.SHOTS + "/m-settings.png", fullPage: true });
+  ok(await pa.isVisible("#set-av") && (await pa.textContent("#set-conta-n")).trim().length > 0 && (await pa.locator("#v-settings .set-gt").count()) >= 3 && await pa.isVisible('#v-settings .set-link[data-v="pre"]') && /versão/.test(await pa.textContent("#set-ver")), "Ajustes: perfil no topo, seções agrupadas, atalho de preços e versão do app");
   await pa.click("#set-equipe > summary");
   ok(await pa.isVisible("#inv-new") && !(await pa.isVisible("#backup")), "Tocar em Equipe abre só a Equipe");
   await pa.click("#inv-new"); await pa.waitForSelector("#inv-out:not([hidden])");

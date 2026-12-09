@@ -190,3 +190,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Quem está aguardando mostra "enviado há N dias", para lembrar de cobrar resposta.
 - Pesquisa arredondada, filtros numa linha só; "Novo orçamento" virou botão flutuante (só nesta aba) e continua no Criar.
 - Detalhe do orçamento: valor grande com a situação, cliente com iniciais, barra de "recebido / falta" quando aprovado, atalhos Editar / WhatsApp / Medição ou Instalação / Financeiro / Duplicar; Excluir fica no fim (só para o dono).
+
+## Ajustes com visual novo (só aparência)
+- Cartão de perfil no topo: iniciais, nome, papel e e-mail (toque para abrir Minha conta).
+- Seções agrupadas como no celular: Conta (Segurança), Empresa (Equipe, Cópia de segurança, WhatsApp, Produtos e preços) e Preferências (Este aparelho).
+- Ícones coloridos no lugar dos emojis; WhatsApp mostra "Ligado"/"Desligado" ao lado.
+- Atalho para Produtos e preços dentro de Ajustes.
+- Versão do app no rodapé (ajuda quando precisar de suporte).
