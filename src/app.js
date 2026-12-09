@@ -97,10 +97,12 @@ function status(){var s=$("sync"),i=s.querySelector("span"),cls="",t;
 
 /* ---------- navegação ---------- */
 function show(v,noHash){if(!$("v-"+v))v="home";VIEW=v;
+ /* o card do cliente é um só: vai junto para a página de PDFs e volta para o orçamento */
+ var cc=$("cli-card"),tb=document.querySelector("#v-calc .tabs");if(cc){if(v==="pdf"&&cc.parentNode.id!=="pdf-cli")$("pdf-cli").appendChild(cc);else if(v==="calc"&&tb&&cc.nextElementSibling!==tb)tb.parentNode.insertBefore(cc,tb)}
  document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.id==="v-"+v)});
- document.querySelectorAll(".nav button,.hdr [data-v]").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings"||v==="fin"||v==="wa"))||(b.id==="fab"&&v==="calc"))});
+ document.querySelectorAll(".nav button,.hdr [data-v]").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings"||v==="fin"||v==="wa"))||(b.id==="fab"&&(v==="calc"||v==="pdf")))});
  if(!noHash&&location.hash!=="#/"+v)history.pushState(null,"","#/"+v);
- window.scrollTo(0,0);refresh(true);if(v==="pre")loadHistory();if(v==="settings"&&typeof renderWaCfg==="function")renderWaCfg();if(v==="wa"&&typeof waLoad==="function")waLoad(true)}
+ window.scrollTo(0,0);refresh(true);if(v==="pdf"&&typeof render==="function")render();if(v==="pre")loadHistory();if(v==="settings"&&typeof renderWaCfg==="function")renderWaCfg();if(v==="wa"&&typeof waLoad==="function")waLoad(true)}
 function go(g){var a=g.split(":");
  if(a[0]==="newquote")return newQuote();
  if(a[0]==="newclient")return clientForm(null);
@@ -461,3 +463,19 @@ $("logout-all").onclick=function(){if(!ONLINE){toast("Precisa de internet para i
  if(!confirm("Sair de TODOS os aparelhos, inclusive deste?\n\nUse se perdeu o celular ou entrou num aparelho de outra pessoa. Depois é só entrar de novo com seu e-mail e senha."))return;
  if(OUT.length&&!confirm("Há "+OUT.length+" alteração(ões) ainda não enviadas. Elas serão perdidas. Continuar?"))return;
  api("/api/logout-all","POST",{}).then(function(r){alert("Pronto! "+(r.count||0)+" aparelho(s) desconectado(s). Entre de novo com sua senha.")},function(e){toast(e.message,1);throw e}).then(function(){clearLocal();location.hash="";location.reload()},function(){})};
+
+/* ---------- página própria de PDFs (abre pelo +): usa o mesmo cliente, itens e serviços do orçamento aberto ---------- */
+(function(){var pf=$("p-for"),pp=$("pdf-pane"),tb=document.querySelector('.tabs [data-t="for"]');if(pf&&pp){pp.appendChild(pf);pf.classList.add("on");if($("fx-card"))pf.insertBefore($("fx-card"),pf.firstChild)}if(tb)tb.remove();
+ var t0=tab;tab=function(n){if(n==="for"){show("pdf");return}t0(n);if($("p-for"))$("p-for").classList.add("on")}})();
+function pdfSum(r){var e=$("pdf-sum");if(!e||VIEW!=="pdf"||!r)return;var n=items.length,f=FX.length,h;
+ if(!n&&!f)h='<span>Nenhum item ainda. Escreva abaixo os serviços (e, se quiser, os dados do cliente) e a IA monta o documento.</span>';
+ else h='<span><b>'+(n?n+(n===1?" item calculado":" itens calculados"):"")+(n&&f?" + ":"")+(f?f+(f===1?" serviço":" serviços"):"")+"</b> · Total <b>"+brl(r.T)+"</b></span>"+(n?'<button type="button" class="link" data-v="calc">Ver orçamento</button>':"");
+ if(e._h!==h){e.innerHTML=h;e._h=h}}
+/* ---------- versão nova do app: avisa para atualizar (o app pode ficar aberto por dias no celular) ---------- */
+var APPV="__APPVER__",VCHK=0;
+function verCheck(){if(APPV.indexOf("__")===0||!ME||Date.now()-VCHK<3*60e3)return;VCHK=Date.now();
+ fetch("/version",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==APPV)verBar()}).catch(function(){})}
+function verBar(){if($("upd"))return;var d=document.createElement("div");d.id="upd";d.className="upd";d.setAttribute("role","status");
+ d.innerHTML='<span>✨ Nova versão do app disponível</span><button type="button" id="upd-go">Atualizar</button>';document.body.appendChild(d);
+ $("upd-go").onclick=function(){if((items.length||FX.length)&&!CQ&&!confirm("Há um orçamento aberto que ainda não foi salvo. Se atualizar agora, ele será perdido. Salve como rascunho antes.\n\nAtualizar mesmo assim?"))return;location.reload()}}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)verCheck()});window.addEventListener("focus",verCheck);setInterval(verCheck,10*60e3);

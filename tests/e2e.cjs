@@ -7,6 +7,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Ajustes agora tem seções que abrem e fecham: abre todas para os testes seguintes
 // menu novo: o orçamento abre pelo botão + (continua o que está aberto, se houver)
 const toCalc = async p => { await p.click("#fab"); await p.waitForSelector("#sheet:not([hidden])"); await p.click((await p.isVisible("#sheet-cont")) ? "#sheet-cont" : '#sheet [data-go="newquote"]'); await p.waitForFunction(() => VIEW === "calc"); };
+// PDFs têm página própria (+ → Documento em PDF)
+const toPdf = async p => { await p.click("#fab"); await p.waitForSelector("#sheet:not([hidden])"); await p.click('#sheet [data-v="pdf"]'); await p.waitForFunction(() => VIEW === "pdf"); };
+const toTxt = async p => { if (await p.evaluate(() => VIEW !== "calc")) await p.evaluate(() => show("calc")); await p.click('.tabs [data-t="txt"]'); };
 const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings details.set").forEach(d => { if (!d.hidden) d.open = true; }));
 
 (async () => {
@@ -50,19 +53,30 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok((await pa.isVisible("#mc")) && !(await pa.isVisible("#me")) && !(await pa.isVisible("#mj")), "Box no manual: só cor do vidro (sem espessura e sem jateado)");
   await pa.selectOption("#mp", "abrir"); ok(await pa.isVisible("#me"), "Porta de abrir continua com espessura");
   await pa.fill("#sloc", "Banheiro da suíte"); await pa.fill("#sobs", "Instalar pela manhã");
-  await pa.click('.tabs [data-t="for"]');
+  await toPdf(pa);
   await pa.fill("#cli", "Maria Souza"); await pa.fill("#fone", "(75) 98888-1111");
-  await pa.click('.tabs [data-t="txt"]');
+  await toTxt(pa);
   await pa.click("#ger");
   await pa.waitForSelector("#out", { state: "visible" });
   ok((await pa.textContent("#wt")).includes("Maria Souza"), "Mensagem de WhatsApp gerada");
+  await toPdf(pa);
+  ok(await pa.evaluate(() => $("cli-card").parentNode.id === "pdf-cli" && $("cli").value === "Maria Souza" && !document.querySelector('.tabs [data-t="for"]')), "Página própria de PDFs: abre pelo +, com o mesmo cliente");
+  ok(/itens? calculados?/.test(await pa.textContent("#pdf-sum")) && /Total/.test(await pa.textContent("#pdf-sum")), "Página de PDFs mostra os itens e o total do orçamento aberto");
+  await pa.screenshot({ path: SHOTS + "/pdf-pagina.png" });
+  await pa.click('#pdf-sum [data-v="calc"]'); ok(await pa.evaluate(() => VIEW === "calc" && $("cli-card").nextElementSibling.classList.contains("tabs")), "Ver orçamento volta com o cliente no lugar");
+  const vv = await (await pa.request.get(BASE + "/version")).json();
+  ok(/^[0-9a-f]{12}$/.test(vv.v) && vv.v === await pa.evaluate(() => APPV), "Versão do app confere com o servidor (" + vv.v + ")");
+  await pa.route("**/version", r => r.fulfill({ status: 200, contentType: "application/json", body: '{"v":"000000000000"}' }));
+  await pa.evaluate(() => { VCHK = 0; verCheck(); }); await pa.waitForSelector("#upd");
+  ok(/Nova versão/.test(await pa.textContent("#upd")), "Quando sai versão nova, o app avisa para atualizar");
+  await pa.evaluate(() => $("upd").remove()); await pa.unroute("**/version");
   ok((await pa.textContent("#wt")).includes("Local de instalação: Banheiro da suíte") && (await pa.textContent("#wt")).includes("Observações: Instalar pela manhã"), "Local de instalação e observações vão na mensagem");
   await pa.click("#sv");
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
   ok(await pa.isVisible("#qbar"), "Barra 'editando orçamento #' aparece");
   ok(/#1/.test(await pa.textContent("#qbar-t")), "Número 1 atribuído: " + (await pa.textContent("#qbar-t")));
   // PDF
-  const [dl] = await Promise.all([pa.waitForEvent("download"), pa.click('.tabs [data-t="for"]').then(() => pa.click("#gsimples"))]);
+  const [dl] = await Promise.all([pa.waitForEvent("download"), toPdf(pa).then(() => pa.click("#gsimples"))]);
   ok(/\.pdf$/.test(dl.suggestedFilename()), "PDF simples gerado: " + dl.suggestedFilename());
   const [dl2] = await Promise.all([pa.waitForEvent("download"), pa.click("#dform summary").then(() => pa.click("#gformal"))]);
   ok(/\.pdf$/.test(dl2.suggestedFilename()), "PDF formal gerado: " + dl2.suggestedFilename());
@@ -454,11 +468,11 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     const wt = await pa.textContent("#wt");
     ok(/Subtotal: R\$/.test(wt) && /Desconto \(10%\): - R\$/.test(wt) && wt.includes("*Total: " + (await pa.textContent("#tt")) + "*"), "Mensagem do WhatsApp mostra subtotal, desconto e total final");
     const fs = require("fs"), rd = async d => fs.readFileSync(await d.path()).toString("latin1");
-    const [ds] = await Promise.all([pa.waitForEvent("download"), pa.click('.tabs [data-t="for"]').then(() => pa.click("#gsimples"))]);
+    const [ds] = await Promise.all([pa.waitForEvent("download"), toPdf(pa).then(() => pa.click("#gsimples"))]);
     ok(/Desconto \\?\(10%\\?\)/.test(await rd(ds)) && /-101,25/.test(await rd(ds)), "PDF simples tem a linha do desconto");
     const [df] = await Promise.all([pa.waitForEvent("download"), pa.click("#dform summary").then(() => pa.click("#gformal"))]);
     ok(/DESCONTO/.test(await rd(df)) && /TOTAL SEM DESCONTO/.test(await rd(df)), "PDF formal tem as caixas de desconto e total sem desconto");
-    await pa.click('.tabs [data-t="txt"]');
+    await toTxt(pa);
     await pa.fill("#cli", "Cliente Desconto"); await pa.click("#sdraft"); await sleep(300);
     const sq = await pa.evaluate(() => { const q = Object.values(DB.quotes).filter(x => x.client_name === "Cliente Desconto")[0]; return { id: q.id, total: q.total }; });
     ok(Math.abs(sq.total - Math.round(T0 * 90) / 100) < 0.01, "Orçamento salvo guarda o total com desconto (" + sq.total + ")");
@@ -474,7 +488,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     const fs = require("fs"), rd = async d => fs.readFileSync(await d.path()).toString("latin1");
     const lp = await pa.evaluate(() => fxParse("Instalação de box 450\n2 espelhos redondos 300 cada\nTroca de roldanas R$ 80\n3 puxadores por 90\nBox 1,20 x 1,90\n- Película fumê: 1.250,50"));
     ok(JSON.stringify(lp) === JSON.stringify([{ d: "Instalação de box", q: 1, v: 450 }, { d: "Espelhos redondos", q: 2, v: 300 }, { d: "Troca de roldanas", q: 1, v: 80 }, { d: "Puxadores", q: 3, v: 30 }, { d: "Box 1,20 x 1,90", q: 1, v: 0 }, { d: "Película fumê", q: 1, v: 1250.5 }]), "Sem IA: entende quantidade e valor de cada linha (" + JSON.stringify(lp) + ")");
-    await pa.click('.tabs [data-t="for"]');
+    await toPdf(pa);
     ok(await pa.isVisible("#fx-card"), "Card Serviços para o PDF aparece na aba PDFs");
     let sent = null;
     await pa.route("**/api/ai/lines", r => { sent = r.request().postDataJSON(); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ linhas: [{ d: "Instalação de box frontal", q: 1, v: 450 }, { d: "Espelho redondo 60 cm <b>", q: 2, v: 150 }] }) }); });
@@ -493,7 +507,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     await pa.evaluate(() => { $("dform").open = true; });
     const [df] = await Promise.all([pa.waitForEvent("download"), pa.click("#gformal")]);
     const tf = await rd(df); ok(/Espelho redondo 60 cm/.test(tf) && /770,00/.test(tf) && /160,00/.test(tf), "PDF formal tem os serviços com valor de cada e total");
-    await pa.click('.tabs [data-t="txt"]');
+    await toTxt(pa);
     ok((await pa.textContent("#its")).includes("Instalação de box frontal") && (await pa.textContent("#its")).includes("sem cálculo"), "Serviços aparecem na lista de itens do orçamento");
     await pa.click("#ger"); await pa.waitForSelector("#out", { state: "visible" });
     const wt = await pa.textContent("#wt");
@@ -507,7 +521,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     ok((await pa.locator("#fx-list .fx-row").count()) === 2 && money(await pa.textContent("#tt")) === 770, "Ao abrir o orçamento salvo, os serviços voltam");
     await pa.unroute("**/api/ai/lines");
     await pa.route("**/api/ai/lines", r => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "IA indisponível" }) }));
-    await pa.click('.tabs [data-t="for"]'); await pa.fill("#fx-txt", "Troca de vedação R$ 60"); await pa.click("#fx-ai");
+    await toPdf(pa); await pa.fill("#fx-txt", "Troca de vedação R$ 60"); await pa.click("#fx-ai");
     await pa.waitForFunction(() => document.querySelectorAll("#fx-list .fx-row").length === 3);
     ok(/jeito simples/.test(await pa.textContent("#fx-msg")) && money(await pa.textContent("#tt")) === 830, "Se a IA falhar, organiza sem IA e avisa");
     await pa.unroute("**/api/ai/lines");
@@ -535,7 +549,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     const ra = await pa.request.post(BASE + "/api/ai/lines", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { text: "box 450" } });
     const nc = await b.newContext(), rn = await nc.request.post(BASE + "/api/ai/lines", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { text: "box 450" } }); await nc.close();
     ok(ra.status() === 503 && (rn.status() === 401 || rn.status() === 403), "Rota da IA exige login (" + rn.status() + ") e responde sem IA ligada (" + ra.status() + ")");
-    await pa.click('.tabs [data-t="txt"]'); await pa.click("#novo"); await sleep(200);
+    await toTxt(pa); await pa.click("#novo"); await sleep(200);
   }
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
   await pb.evaluate(() => syncNow()); await sleep(1200);

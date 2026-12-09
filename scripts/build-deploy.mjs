@@ -11,7 +11,13 @@ const mj = (await esbuild.transform(js, { minify: true, loader: "js", target: "e
 const mc = (await esbuild.transform(css, { minify: true, loader: "css" })).code.trim();
 if (mj.includes("</script")) throw new Error("script minificado contém </script");
 html = html.replace(js, () => "\n" + mj + "\n").replace(css, () => mc);
+// versão do app: o app aberto no celular compara com /version e avisa quando há uma nova
+const ver = createHash("sha256").update(html).digest("hex").slice(0, 12);
+if (html.split("__APPVER__").length !== 2) throw new Error("marcador __APPVER__ deve aparecer 1 vez na página");
+html = html.replace("__APPVER__", ver);
 let w = readFileSync(root + "src/worker.js", "utf8");
+if (w.split('const APP_VER = "__APPVER__";').length !== 2) throw new Error("APP_VER não encontrado no worker");
+w = w.replace('const APP_VER = "__APPVER__";', () => 'const APP_VER = "' + ver + '";');
 const from = 'import APP_HTML from "../public/index.html";\nasync function getHtml() { return APP_HTML; } // BUILD:HTML';
 if (!w.includes(from)) throw new Error("marcador BUILD:HTML não encontrado");
 w = w.replace(from, () => "const APP_HTML = " + JSON.stringify(html) + ";\nasync function getHtml() { return APP_HTML; }");

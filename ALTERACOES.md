@@ -141,3 +141,7 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - A IA só organiza o texto: **não inventa preço**. Linha sem valor fica destacada em amarelo. Se a IA não responder, o sistema organiza do jeito simples e avisa.
 - **A IA também preenche os dados do documento**: nome do cliente, telefone, endereço, bairro, cidade, condições (ex.: "Cartão de crédito em 4x", "50% de entrada e o restante na entrega"), forma de pagamento e se é **orçamento, pedido concluído ou recibo**. O card ganhou os botões **Gerar PDF formal** e **Gerar PDF simples**. O PDF simples passou a mostrar as condições de pagamento.
 - Sem IA, o sistema entende dados com rótulo ("Cliente: Maria", "Endereço: ...") e parcelas ("4x no cartão").
+
+## PDFs com página própria
+- Os PDFs saíram da tela do orçamento e ganharam uma **página própria**: botão **+ → Documento em PDF**. Tudo continua ligado: o mesmo cliente, os itens calculados e os serviços do orçamento aberto. O card da IA fica no alto da página.
+- **Aviso de versão nova:** quando o sistema é atualizado, o app aberto no celular mostra "✨ Nova versão do app disponível" com o botão **Atualizar** (avisa se houver orçamento aberto sem salvar).

@@ -424,6 +424,14 @@ body.noscroll{overflow:hidden}
 .fx-t{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 2px 12px;min-width:84px;text-align:right}
 .fx-sum{margin-top:4px}
 .fx-tag{font-size:.68rem;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:0 6px;white-space:nowrap}
+/* página de PDFs e aviso de versão nova */
+#v-pdf .pane{display:block}
+.tabs{grid-template-columns:1fr 1fr!important}
+.pdf-sum{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:.88rem;color:var(--mute)}
+.pdf-sum b{color:var(--ink)}.pdf-sum:empty{display:none}
+.upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:55;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card2);border:1px solid var(--acc);border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:.9rem;max-width:520px;margin:0 auto}
+.upd button{margin:0;width:auto;padding:8px 14px}
+@media (min-width:960px){.upd{bottom:20px}}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -556,6 +564,13 @@ body.noscroll{overflow:hidden}
 <div class="card" id="svc" style="display:none"><h2 style="margin-top:0">Salvos só neste aparelho (versão antiga)</h2><div id="sl"></div></div></div>
 </main></section>
 
+<section class="view" id="v-pdf"><main class="wrap">
+ <h1 class="h1">Documentos em PDF</h1><p class="sub">Orçamento, pedido concluído ou recibo. Usa o mesmo cliente e os mesmos itens do orçamento aberto.</p>
+ <div id="pdf-cli"></div>
+ <div class="pdf-sum" id="pdf-sum" aria-live="polite"></div>
+ <div id="pdf-pane"></div>
+</main></section>
+
 <section class="view" id="v-quotes"><main class="wrap wide">
  <h1 class="h1">Orçamentos</h1><p class="sub">Todos os orçamentos salvos, compartilhados entre os aparelhos.</p>
  <div class="tools"><input id="q-search" type="search" placeholder="Buscar por cliente, telefone ou número" aria-label="Buscar orçamentos"><button class="btn-inline" data-go="newquote">+ Novo</button></div>
@@ -641,6 +656,7 @@ body.noscroll{overflow:hidden}
 <div id="sheet" class="sheet-bg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h"><div class="grab" aria-hidden="true"></div><h2 id="sheet-h">Criar</h2>
  <button class="opt" data-v="calc" id="sheet-cont" hidden><span class="oi p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><span><b>Continuar orçamento</b><small id="sheet-cont-s"></small></span></button>
  <button class="opt" data-go="newquote"><span class="oi p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span><span><b>Novo orçamento</b><small>Cole a mensagem do cliente ou monte na mão</small></span></button>
+ <button class="opt" data-v="pdf"><span class="oi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 15h6M12 12v6"/></svg></span><span><b>Documento em PDF</b><small>Orçamento, pedido concluído ou recibo: a IA preenche</small></span></button>
  <button class="opt" data-go="newevent"><span class="oi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span><b>Agendar</b><small>Medição, instalação, entrega ou visita</small></span></button>
  <button class="opt" data-go="newclient"><span class="oi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.5 3.4-5.5 6.5-5.5 1.4 0 2.7.4 3.8 1.2M19 14v6M16 17h6"/></svg></span><span><b>Novo cliente</b><small>Nome, telefone e endereço</small></span></button>
  <button class="opt" data-go="newpay"><span class="oi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12.5" rx="2"/><circle cx="12" cy="12.25" r="2.6"/></svg></span><span><b>Registrar pagamento</b><small>Entrada, parcela ou recibo</small></span></button>
@@ -1141,6 +1157,7 @@ var _render0=render;render=function(){var r=_render0(),v=nm($("dsv").value),pc=d
  card.classList.toggle("has",d>0);
  info.className="dsc-info"+(msg?" err":"");
  info.innerHTML=msg?esc(msg):d>0?'<span>Sem desconto: <s>'+brl(sub)+'</s></span><span class="dsc-v">− '+brl(d)+(pc?"":" ("+fm(R2(d/sub*100))+"%)")+"</span>":"";
+ if(typeof pdfSum==="function")pdfSum(r);
  return r};
 (function(){var i=$("dsv");if(!i)return;
  i.addEventListener("input",function(){var v=i.value.replace(/[^\d.,]/g,"");if(v!==i.value)i.value=v;render()});
@@ -1322,10 +1339,12 @@ function status(){var s=$("sync"),i=s.querySelector("span"),cls="",t;
 
 /* ---------- navegação ---------- */
 function show(v,noHash){if(!$("v-"+v))v="home";VIEW=v;
+ /* o card do cliente é um só: vai junto para a página de PDFs e volta para o orçamento */
+ var cc=$("cli-card"),tb=document.querySelector("#v-calc .tabs");if(cc){if(v==="pdf"&&cc.parentNode.id!=="pdf-cli")$("pdf-cli").appendChild(cc);else if(v==="calc"&&tb&&cc.nextElementSibling!==tb)tb.parentNode.insertBefore(cc,tb)}
  document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.id==="v-"+v)});
- document.querySelectorAll(".nav button,.hdr [data-v]").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings"||v==="fin"||v==="wa"))||(b.id==="fab"&&v==="calc"))});
+ document.querySelectorAll(".nav button,.hdr [data-v]").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings"||v==="fin"||v==="wa"))||(b.id==="fab"&&(v==="calc"||v==="pdf")))});
  if(!noHash&&location.hash!=="#/"+v)history.pushState(null,"","#/"+v);
- window.scrollTo(0,0);refresh(true);if(v==="pre")loadHistory();if(v==="settings"&&typeof renderWaCfg==="function")renderWaCfg();if(v==="wa"&&typeof waLoad==="function")waLoad(true)}
+ window.scrollTo(0,0);refresh(true);if(v==="pdf"&&typeof render==="function")render();if(v==="pre")loadHistory();if(v==="settings"&&typeof renderWaCfg==="function")renderWaCfg();if(v==="wa"&&typeof waLoad==="function")waLoad(true)}
 function go(g){var a=g.split(":");
  if(a[0]==="newquote")return newQuote();
  if(a[0]==="newclient")return clientForm(null);
@@ -1686,6 +1705,22 @@ $("logout-all").onclick=function(){if(!ONLINE){toast("Precisa de internet para i
  if(!confirm("Sair de TODOS os aparelhos, inclusive deste?\n\nUse se perdeu o celular ou entrou num aparelho de outra pessoa. Depois é só entrar de novo com seu e-mail e senha."))return;
  if(OUT.length&&!confirm("Há "+OUT.length+" alteração(ões) ainda não enviadas. Elas serão perdidas. Continuar?"))return;
  api("/api/logout-all","POST",{}).then(function(r){alert("Pronto! "+(r.count||0)+" aparelho(s) desconectado(s). Entre de novo com sua senha.")},function(e){toast(e.message,1);throw e}).then(function(){clearLocal();location.hash="";location.reload()},function(){})};
+
+/* ---------- página própria de PDFs (abre pelo +): usa o mesmo cliente, itens e serviços do orçamento aberto ---------- */
+(function(){var pf=$("p-for"),pp=$("pdf-pane"),tb=document.querySelector('.tabs [data-t="for"]');if(pf&&pp){pp.appendChild(pf);pf.classList.add("on");if($("fx-card"))pf.insertBefore($("fx-card"),pf.firstChild)}if(tb)tb.remove();
+ var t0=tab;tab=function(n){if(n==="for"){show("pdf");return}t0(n);if($("p-for"))$("p-for").classList.add("on")}})();
+function pdfSum(r){var e=$("pdf-sum");if(!e||VIEW!=="pdf"||!r)return;var n=items.length,f=FX.length,h;
+ if(!n&&!f)h='<span>Nenhum item ainda. Escreva abaixo os serviços (e, se quiser, os dados do cliente) e a IA monta o documento.</span>';
+ else h='<span><b>'+(n?n+(n===1?" item calculado":" itens calculados"):"")+(n&&f?" + ":"")+(f?f+(f===1?" serviço":" serviços"):"")+"</b> · Total <b>"+brl(r.T)+"</b></span>"+(n?'<button type="button" class="link" data-v="calc">Ver orçamento</button>':"");
+ if(e._h!==h){e.innerHTML=h;e._h=h}}
+/* ---------- versão nova do app: avisa para atualizar (o app pode ficar aberto por dias no celular) ---------- */
+var APPV="__APPVER__",VCHK=0;
+function verCheck(){if(APPV.indexOf("__")===0||!ME||Date.now()-VCHK<3*60e3)return;VCHK=Date.now();
+ fetch("/version",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==APPV)verBar()}).catch(function(){})}
+function verBar(){if($("upd"))return;var d=document.createElement("div");d.id="upd";d.className="upd";d.setAttribute("role","status");
+ d.innerHTML='<span>✨ Nova versão do app disponível</span><button type="button" id="upd-go">Atualizar</button>';document.body.appendChild(d);
+ $("upd-go").onclick=function(){if((items.length||FX.length)&&!CQ&&!confirm("Há um orçamento aberto que ainda não foi salvo. Se atualizar agora, ele será perdido. Salve como rascunho antes.\n\nAtualizar mesmo assim?"))return;location.reload()}}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)verCheck()});window.addEventListener("focus",verCheck);setInterval(verCheck,10*60e3);
 
 /* ===================== Financeiro: entradas, parcelas, recebimentos e recibos ===================== */
 var FFILTER="receber";

@@ -165,6 +165,7 @@ var _render0=render;render=function(){var r=_render0(),v=nm($("dsv").value),pc=d
  card.classList.toggle("has",d>0);
  info.className="dsc-info"+(msg?" err":"");
  info.innerHTML=msg?esc(msg):d>0?'<span>Sem desconto: <s>'+brl(sub)+'</s></span><span class="dsc-v">− '+brl(d)+(pc?"":" ("+fm(R2(d/sub*100))+"%)")+"</span>":"";
+ if(typeof pdfSum==="function")pdfSum(r);
  return r};
 (function(){var i=$("dsv");if(!i)return;
  i.addEventListener("input",function(){var v=i.value.replace(/[^\d.,]/g,"");if(v!==i.value)i.value=v;render()});
