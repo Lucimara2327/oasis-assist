@@ -5,6 +5,8 @@ let fails = 0;
 function ok(c, m) { console.log((c ? "✅ " : "❌ ") + m); if (!c) fails++; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Ajustes agora tem seções que abrem e fecham: abre todas para os testes seguintes
+// menu novo: o orçamento abre pelo botão + (continua o que está aberto, se houver)
+const toCalc = async p => { await p.click("#fab"); await p.waitForSelector("#sheet:not([hidden])"); await p.click((await p.isVisible("#sheet-cont")) ? "#sheet-cont" : '#sheet [data-go="newquote"]'); await p.waitForFunction(() => VIEW === "calc"); };
 const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings details.set").forEach(d => { if (!d.hidden) d.open = true; }));
 
 (async () => {
@@ -28,14 +30,14 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.screenshot({ path: SHOTS + "/m-home.png", fullPage: true });
 
   // testes de conferência
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
   await pa.click("#tst");
   const tr = await pa.textContent("#tr");
   ok(!tr.includes("❌") && (tr.match(/✅/g) || []).length >= 12, "Testes de conferência da calculadora: todos ✅ (" + (tr.match(/✅/g) || []).length + ")");
   ok(!(await pa.isDisabled("#k_acr")), "Dono pode editar preços");
 
   // orçamento pela mensagem
-  await pa.click('nav [data-v="calc"]');
+  await toCalc(pa);
   await pa.fill("#msg", "Box 1,60 x 1,90 e uma porta de abrir 80x210 de 2 folhas. Janela fixa/móvel 1,50 x 1,10 verde.");
   ok(await pa.isChecked("#ai-on"), "Opção Usar a IA vem ligada");
   await pa.click("#ler"); await pa.waitForFunction(() => !document.querySelector("#ler").disabled && items.length > 0, null, { timeout: 15000 });
@@ -99,7 +101,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click("#dlg-x");
 
   // convite
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="settings"]');
   ok(await pa.evaluate(() => [...document.querySelectorAll("#v-settings details.set")].every(d => !d.open)) && !(await pa.isVisible("#inv-new")), "Ajustes abre organizado: só os títulos das seções");
   if (process.env.SHOTS) await pa.screenshot({ path: process.env.SHOTS + "/m-settings.png", fullPage: true });
   await pa.click("#set-equipe > summary");
@@ -135,7 +137,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok(anon.status() === 401, "API recusa quem não está logado (" + anon.status() + ")");
 
   // dono altera preço -> membro recebe
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
   await pa.fill("#k_pux", "45"); await pa.press("#k_pux", "Tab");
   await sleep(1500);
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
@@ -149,7 +151,18 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pb.selectOption("#qd-st", "aprovado"); await sleep(1500); await pb.click("#dlg-x");
   await pa.evaluate(() => syncNow()); await sleep(1500);
   await pa.click('nav [data-v="home"]');
-  ok((await pa.textContent("#kpis")).includes("1Aprovados"), "Status aprovado feito no aparelho 2 aparece no aparelho 1");
+  ok((await pa.textContent("#kpis")).includes("1 orçamento aprovado"), "Status aprovado feito no aparelho 2 aparece no aparelho 1");
+  ok(/^(Bom dia|Boa tarde|Boa noite), Equipe Oásis!$/.test(await pa.textContent("#hi")), "Saudação da equipe no Início");
+  ok(await pa.isVisible("#h-need") && await pa.isVisible("#h-agenda") && !(await pa.isVisible('nav [data-v="calc"]')), "Início novo: Hoje + Precisa de você, menu com botão +");
+  await pa.screenshot({ path: SHOTS + "/m-home-novo.png" });
+  await pa.click("#fab"); await pa.waitForSelector("#sheet:not([hidden])");
+  ok(await pa.locator("#sheet .opt:visible").count() >= 4, "Botão + abre o menu Criar com as opções");
+  await pa.screenshot({ path: SHOTS + "/m-criar.png" });
+  await pa.keyboard.press("Escape"); ok(await pa.isHidden("#sheet"), "Esc fecha o menu Criar");
+  await pa.click("#fab"); await pa.click('#sheet [data-go="newevent"]'); await sleep(200);
+  ok(await pa.isHidden("#sheet") && await pa.evaluate(() => $("dlg").open), "Criar → Agendar abre o formulário");
+  await pa.evaluate(() => closeDlg());
+  await pa.click('.hdr [data-v="more"]'); ok(await pa.evaluate(() => VIEW === "more"), "Menu ☰ no topo abre Mais"); await pa.click('nav [data-v="home"]');
 
   // conflito: os dois editam o mesmo cliente
   const cid = await pa.evaluate(() => clientsArr()[0].id);
@@ -182,7 +195,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok((await pa.evaluate(() => quotesArr().length)) === 2, "Cópia salva como orçamento novo");
 
   // convite como administrador (ex.: irmã / sócia)
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]'); await openSets(pa);
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="settings"]'); await openSets(pa);
   await pa.selectOption("#inv-role", "owner"); await pa.click("#inv-new"); await sleep(800);
   const link2 = (await pa.textContent("#inv-link")).trim();
   const Cx = await b.newContext({ viewport: { width: 1280, height: 860 } });
@@ -197,7 +210,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok((await pc.textContent("#me-kv")).includes("Administrador"), "Papel aparece como Administrador");
   await Cx.close();
   // login/logout
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="settings"]'); await openSets(pa);
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="settings"]'); await openSets(pa);
   await pa.click("#logout"); await pa.waitForSelector("#f-login:not([hidden])");
   ok(true, "Saiu da conta");
   for (let i = 0; i < 2; i++) { await pa.fill("#l-email", "dono@teste.com"); await pa.fill("#l-pass", "errada123"); await pa.click("#f-login button[type=submit]"); await sleep(400); }
@@ -302,7 +315,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pb.screenshot({ path: SHOTS + "/d-agenda.png" }); await pb.click("#dlg-x");
   await pb.click('nav [data-v="home"]');
   ok((await pb.textContent("#h-agenda")).includes("09:30"), "Início mostra os próximos compromissos");
-  await pa.click('nav [data-v="calc"]'); await pa.screenshot({ path: SHOTS + "/m-calc.png", fullPage: true });
+  await toCalc(pa); await pa.screenshot({ path: SHOTS + "/m-calc.png", fullPage: true });
   await pb.click('nav [data-v="clients"]'); await pb.click("#c-list [data-c]"); await sleep(300); await pb.screenshot({ path: SHOTS + "/d-client.png" });
 
   // ===== Financeiro =====
@@ -310,7 +323,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.evaluate(() => closeDlg());
   const qa = await pa.evaluate(() => { let q = quotesArr().filter(x => x.status === "aprovado")[0] || quotesArr()[0]; if (q.status !== "aprovado") setStatus(q.id, "aprovado"); return { id: q.id, total: q.total }; });
   await pa.evaluate(() => syncNow()); await sleep(800);
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="fin"]');
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="fin"]');
   await pa.waitForSelector("#f-kpis .kpi");
   ok((await pa.textContent("#f-kpis")).includes("sem parcela definida"), "Tela Financeiro abre com os indicadores");
   await pa.click('[data-ff="pedidos"]');
@@ -388,10 +401,10 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   const rmt = await pb.request.put(BASE + "/api/payments/22222222-2222-4222-8222-222222222222", { ...H, data: { amount: 10, method: "bitcoin", due_date: "2026-01-10" } });
   ok(rz.status() === 400 && rnd.status() === 400 && rmt.status() === 400, "API recusa lançamento inválido (valor zero, pago sem data, forma inválida)");
   await pb.click('nav [data-v="home"]');
-  ok((await pb.textContent("#h-fin")).length > 0, "Início mostra o card A receber");
+  ok((await pb.textContent("#kpis")).includes("A receber em 7 dias"), "Início mostra o card A receber");
 
   // ===== Serviços da equipe =====
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
   await pa.waitForSelector("#svc-add:not([hidden])");
   ok(true, "Dono vê o botão Adicionar serviço");
   await pa.click("#svc-add"); await pa.waitForSelector("#sf-nome");
@@ -408,13 +421,13 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     var r1 = calc({ prod: "cx", cx: a.id, l: 1, h: 2, q: 1 }, C), r2 = calc({ prod: "cx", cx: b.id, l: 0, h: 0, q: 1 }, C); return { v1: r1.venda, p1: r1.pend, v2: r2.venda, acr: C.p.acr } });
   ok(sv.v1 === 160 && sv.p1 === false, "Preço final: 2 m² × R$ 80 = R$ 160, sem aviso (" + sv.v1 + ")");
   ok(Math.abs(sv.v2 - 100 * (1 + sv.acr / 100)) < 0.01, "Preço de custo soma o acréscimo de " + sv.acr + "% (" + sv.v2 + ")");
-  await pa.click('nav [data-v="calc"]'); if (await pa.isChecked("#ai-on")) await pa.click("#ai-on");
+  await toCalc(pa); if (await pa.isChecked("#ai-on")) await pa.click("#ai-on");
   await pa.fill("#msg", "Quero insulfilm 1,00 x 1,50"); await pa.click("#ler");
   ok(await pa.evaluate(() => items.some(i => i.prod === "cx" && cxItem(i.cx).nome === "Película fumê")), "Mensagem com palavra do cliente (insulfilm) vira o serviço");
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]'); await pa.click("#svc-add"); await pa.waitForSelector("#sf-nome");
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="pre"]'); await pa.click("#svc-add"); await pa.waitForSelector("#sf-nome");
   await pa.fill("#sf-nome", "Manutenção de Box"); await pa.selectOption("#sf-t", "srv"); await pa.fill("#sf-pr", "80"); await pa.fill("#sf-kw", "regular o box, roldana do box");
   await pa.click("#sf button[type=submit]"); await pa.waitForFunction(() => document.querySelector("#svc-list").textContent.includes("Manutenção de Box"));
-  await pa.click('nav [data-v="calc"]');
+  await toCalc(pa);
   for (const [msg, lbl] of [["Quero fazer a manutenção do meu box", "outra forma de escrever"], ["manutenção de box", "nome exato"], ["preciso regular o box", "palavra do cliente"], ["box 1,60 x 1,90 e manutenção no box do outro banheiro", "junto com outro pedido"]]) {
     await pa.fill("#msg", msg); await pa.click("#ler"); await sleep(150);
     const r = await pa.evaluate(() => items.filter(i => i.src === "msg").map(i => i.prod === "cx" ? cxItem(i.cx).nome : i.prod));
@@ -465,14 +478,14 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     var r = await fetch("/api/settings/pricing", { method: "PUT", headers: { "x-oasis": "1", "content-type": "application/json" }, body: JSON.stringify({ base_version: DB.settings.pricing.version, value: v }) }); return r.status });
   ok(bad === 400, "API recusa serviço com dados inválidos (" + bad + ")");
   // remover mantém orçamentos antigos
-  await pa.click('nav [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
+  await pa.click('.hdr [data-v="more"]'); await pa.click('#v-more [data-go="pre"]');
   await pa.click('#svc-list [data-svc]:has-text("Película fumê")'); await pa.click("#sf-off");
   await pa.waitForFunction(() => document.querySelector("#svc-list").textContent.includes("(removido)"));
   ok(await pa.evaluate(() => ![...document.querySelectorAll("#mp option")].some(o => o.textContent === "Película fumê") && !!cxItem(CX.filter(x => x.nome === "Película fumê")[0].id)), "Serviço removido some da lista, mas orçamentos antigos continuam abrindo");
   await pa.screenshot({ path: SHOTS + "/m-svc.png", fullPage: true });
 
   // ===== IA para entender a mensagem =====
-  await pa.click('nav [data-v="calc"]'); if (!(await pa.isChecked("#ai-on"))) await pa.click("#ai-on");
+  await toCalc(pa); if (!(await pa.isChecked("#ai-on"))) await pa.click("#ai-on");
   await pa.route("**/api/ai/interpret", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ itens: ["Box 1,60 x 1,90", "Espelho 1,00 x 0,60 com botões"], duvidas: ["Box: qual a cor"] }) }));
   await pa.fill("#msg", "oi queria um blindex 1 metro e sessenta por 1,90 e um espelho 1x0,60 com botão");
   await pa.click("#ler"); await pa.waitForSelector("#ai-box:not([hidden])");
@@ -552,8 +565,8 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click('[data-waf="all"]'); await pa.click('#wa-list [data-wa="5575999990000"]'); await pa.waitForSelector("#wa-chat .wa-b.out");
   await pa.click("#wa-quote"); await pa.waitForFunction(() => VIEW === "calc" && items.length > 0 && !$("ler").disabled, null, { timeout: 15000 });
   ok(await pa.evaluate(() => items.some(i => i.prod === "box" && i.l === 1.4) && $("cli").value === "Carla Souza"), "Fazer orçamento a partir da conversa (box 1,40 × 1,85 para Carla Souza)");
-  await pa.evaluate(() => go("home")); await pa.waitForSelector("#h-wa-card:not([hidden])");
-  ok(true, "Início mostra o card do WhatsApp");
+  await pa.evaluate(() => go("home")); await pa.waitForFunction(() => /no WhatsApp/.test($("h-need").textContent));
+  ok(true, "Início mostra as conversas do WhatsApp em Precisa de você");
   const rmc = await pb.request.get(BASE + "/api/wa/config"), rmt2 = await pb.request.get(BASE + "/api/wa/threads");
   ok(rmc.status() === 403 && rmt2.status() === 200, "Membro vê as conversas mas não vê o endereço secreto (" + rmc.status() + "/" + rmt2.status() + ")");
 
@@ -839,8 +852,8 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.evaluate(() => { const p = paymentsArr().filter(p => p.client_name === "Cliente Atrasado")[0]; const o = payPayload(p); o.phone = "(75) 98888-2222"; queue("payments", p.id, o); });
   await pa.evaluate(() => syncNow()); await sleep(1200);
   await pa.evaluate(() => go("home")); await sleep(300);
-  ok(/parcelas? atrasadas?/.test(await pa.textContent("#banners")) && await pa.isVisible('#banners [data-gofin]'), "Início avisa as parcelas atrasadas com atalho para cobrar");
-  await pa.click('#banners [data-gofin]'); await sleep(300);
+  ok(/pagamentos? atrasados?/.test(await pa.textContent("#h-need")) && await pa.isVisible('#h-need [data-ff="atr"]'), "Início avisa os pagamentos atrasados com atalho para cobrar");
+  await pa.click('#h-need [data-ff="atr"]'); await sleep(300);
   ok(await pa.evaluate(() => VIEW === "fin" && FFILTER === "atr"), "O atalho abre o Financeiro já em Atrasados");
   const chId = await pa.evaluate(() => paymentsArr().filter(p => p.client_name === "Cliente Atrasado")[0].id);
   await pa.evaluate(() => { window._wo = window.open; window._opened = []; window.open = (u) => { window._opened.push(u); return null; }; });

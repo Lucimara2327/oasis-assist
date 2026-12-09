@@ -98,7 +98,7 @@ function status(){var s=$("sync"),i=s.querySelector("span"),cls="",t;
 /* ---------- navegação ---------- */
 function show(v,noHash){if(!$("v-"+v))v="home";VIEW=v;
  document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.id==="v-"+v)});
- document.querySelectorAll(".nav button").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings"||v==="fin"||v==="wa")&&innerWidth<960))});
+ document.querySelectorAll(".nav button,.hdr [data-v]").forEach(function(b){var d=b.dataset.v;b.classList.toggle("on",d===v||(d==="more"&&(v==="pre"||v==="settings"||v==="fin"||v==="wa"))||(b.id==="fab"&&v==="calc"))});
  if(!noHash&&location.hash!=="#/"+v)history.pushState(null,"","#/"+v);
  window.scrollTo(0,0);refresh(true);if(v==="pre")loadHistory();if(v==="settings"&&typeof renderWaCfg==="function")renderWaCfg();if(v==="wa"&&typeof waLoad==="function")waLoad(true)}
 function go(g){var a=g.split(":");
@@ -113,7 +113,7 @@ function go(g){var a=g.split(":");
 /* ---------- atualização das telas ---------- */
 var RF=0;function refresh(now){if(!DB)return;if(now){RF=0;doRefresh();return}if(RF)return;RF=requestAnimationFrame(function(){RF=0;doRefresh()})}
 function doRefresh(){status();fillDatalist();qbar();
- if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="fin")renderFin();if(VIEW==="wa"&&typeof renderWA==="function")renderWA();if(VIEW==="home"&&typeof renderHomeWA==="function")renderHomeWA();if(typeof waTick==="function")waTick();if(VIEW==="settings")renderSettings();if(VIEW==="more"&&$("more-me"))$("more-me").textContent="Conectado(a) como "+ME.name+(ME.role==="owner"?" (administrador)":" (membro)")+". Para trocar de pessoa: Ajustes → Sair.";if(VIEW==="pre"&&typeof renderSvc==="function")renderSvc();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
+ if(VIEW==="home")renderHome();if(VIEW==="quotes")renderQuotes();if(VIEW==="clients")renderClients();if(VIEW==="agenda")renderAgenda();if(VIEW==="fin")renderFin();if(VIEW==="wa"&&typeof renderWA==="function")renderWA();if(typeof waTick==="function")waTick();if(VIEW==="settings")renderSettings();if(VIEW==="more"&&$("more-me"))$("more-me").textContent="Conectado(a) como "+ME.name+(ME.role==="owner"?" (administrador)":" (membro)")+". Para trocar de pessoa: Ajustes → Sair.";if(VIEW==="pre"&&typeof renderSvc==="function")renderSvc();if(VIEW==="pre")$("pre-role").textContent=canEditPrices()?"Você é administrador(a): as alterações valem para todos os aparelhos e ficam no histórico.":"Somente administradores alteram os preços. Você pode consultar e rodar os testes de conferência."}
 
 function banners(){var h="";
  CONFLICTS.forEach(function(c,i){var o=c.op,nm=o.t==="clients"?((o.payload&&o.payload.name)||"cliente"):o.t==="events"?"compromisso "+((o.payload&&o.payload.client_name)||""):o.t==="payments"?"pagamento "+((o.payload&&o.payload.client_name)||""):o.t==="quotes"?"orçamento "+((o.payload&&o.payload.client_name)||""):"tabela de preços";
@@ -129,19 +129,40 @@ function approvedAt(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x)
 
 function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false}).format(new Date());
  $("hi").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", Equipe Oásis!";
- $("today").textContent=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"});
- $("banners").innerHTML=banners()+lateBanner()+bkBanner();
- var Q=quotesArr(),mo=ym(Date.now()),ap=Q.filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===mo}),env=Q.filter(function(q){return q.status==="enviado"}),rs=Q.filter(function(q){return q.status==="rascunho"});
- var sold=ap.reduce(function(s,q){return s+(q.total||0)},0);
- $("kpis").innerHTML='<button class="kpi" data-go="quotes:enviado"><b>'+env.length+"</b><span>Aguardando aprovação</span></button>"+
-  '<button class="kpi" data-go="quotes:aprovado"><b>'+ap.length+"</b><span>Aprovados no mês</span></button>"+
-  '<button class="kpi money" data-go="quotes:aprovado"><b>'+brl(sold)+"</b><span>Vendido no mês (orçamentos aprovados, não é lucro)</span></button>"+
-  '<button class="kpi" data-go="quotes:rascunho"><b>'+rs.length+"</b><span>Rascunhos</span></button>";
- var up=eventsArr().filter(function(e){return e.date>=todayISO()&&(e.status==="agendado"||e.status==="confirmado")}).slice(0,5);
- var fin=paymentsArr().filter(function(p){return p.status==="pendente"&&p.due_date<=addDays(todayISO(),7)}).sort(function(a,b){return a.due_date<b.due_date?-1:1}).slice(0,5);
- $("h-fin").innerHTML=fin.length?fin.map(pRow).join(""):'<p class="empty">Nada vencendo nos próximos 7 dias.</p>';
- $("h-agenda").innerHTML=up.length?eventList(up):'<p class="empty">Nada agendado.</p>';
- $("recent").innerHTML=Q.slice(0,6).map(qRow).join("")||'<p class="empty">Nenhum orçamento salvo ainda.</p>'}
+ $("banners").innerHTML=banners()+bkBanner();
+ var Q=quotesArr(),mo=ym(Date.now()),td=todayISO(),ap=Q.filter(function(q){return q.status==="aprovado"&&ym(approvedAt(q))===mo}),env=Q.filter(function(q){return q.status==="enviado"}),rs=Q.filter(function(q){return q.status==="rascunho"});
+ var sold=ap.reduce(function(s,q){return s+(q.total||0)},0),P=typeof paymentsArr==="function"?paymentsArr():[],sum=function(L){return L.reduce(function(a,p){return a+(p.amount||0)},0)};
+ var rec=P.filter(function(p){return p.status==="pendente"&&p.due_date>=td&&p.due_date<=addDays(td,7)}),late=P.filter(function(p){return payState(p)==="atrasado"});
+ var mes=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,month:"long"});
+ $("kpis").innerHTML='<button class="hk" data-go="quotes:aprovado"><b>'+brl(sold)+"</b><span>Vendido em "+esc(mes)+"</span><small>"+ap.length+(ap.length===1?" orçamento aprovado":" orçamentos aprovados")+"</small></button>"+
+  '<button class="hk" data-ff="receber" data-gofin="1"><b class="w">'+brl(sum(rec))+"</b><span>A receber em 7 dias</span><small>"+rec.length+(rec.length===1?" parcela":" parcelas")+"</small></button>";
+ /* agenda: hoje; se não houver nada hoje, os próximos */
+ var open=function(e){return e.status==="agendado"||e.status==="confirmado"},E=eventsArr().filter(open),hj=E.filter(function(e){return e.date===td}),nx=hj.concat(E.filter(function(e){return e.date>td}).slice(0,Math.max(0,3-hj.length)));
+ $("h-ag-t").textContent=hj.length?"Hoje":"Próximos compromissos";
+ $("h-agenda").innerHTML=nx.length?nx.map(function(e){var who=e.assigned_to&&DB.users[e.assigned_to];
+  return'<div class="row hr" data-e="'+esc(e.id)+'"><span class="tm">'+(e.date===td?esc(e.time||"—"):'<small>'+esc(fDay(e.date))+"</small>"+esc(e.time||""))+'</span><div class="main"><div class="t1">'+esc(EK[e.kind]+(e.client_name?" · "+e.client_name:e.title?" · "+e.title:""))+'</div><div class="t2">'+esc([e.address,who].filter(Boolean).join(" · ")||"sem endereço")+'</div></div><span class="chev" aria-hidden="true">›</span></div>'}).join(""):'<p class="empty">Nada agendado. Toque em <b>+</b> para agendar.</p>';
+ /* precisa de você */
+ var N=[],ic=function(k){return'<span class="hic '+k+'" aria-hidden="true">'+{wa:"💬",q:"⏳",pay:"💰",rs:"📝",ev:"📅"}[k]+"</span>"},row=function(attr,k,t1,t2,pill,pc){N.push('<div class="row hr" '+attr+">"+ic(k)+'<div class="main"><div class="t1">'+t1+'</div><div class="t2">'+t2+'</div></div><span class="hpl '+(pc||"")+'">'+pill+"</span></div>")};
+ if(typeof WA!=="undefined"&&WA.connected){var W=WA.threads.filter(waPend);if(W.length)row('data-v="wa"',"wa",W.length+(W.length===1?" conversa":" conversas")+" no WhatsApp",esc(waName(W[0]))+": “"+esc((W[0].last_body||"").slice(0,60))+"”",W.length)}
+ if(late.length)row('data-ff="atr" data-gofin="1"',"pay",late.length+(late.length===1?" pagamento atrasado":" pagamentos atrasados"),esc(late[0].client_name||"Sem cliente")+(late.length>1?" e mais "+(late.length-1):"")+" · "+brl(sum(late)),"Cobrar","r");
+ var lt=E.filter(isLate);if(lt.length)row('data-v="agenda"',"ev",lt.length+(lt.length===1?" compromisso ficou para trás":" compromissos ficaram para trás"),"Marque como concluído ou remarque",lt.length,"w");
+ if(env.length){var old=Math.min.apply(null,env.map(function(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x){if(x.s==="enviado")t=x.at});return t||q.updated_at||Date.now()})),dd=Math.floor((Date.now()-old)/864e5);
+  row('data-go="quotes:enviado"',"q",env.length+(env.length===1?" orçamento aguardando":" orçamentos aguardando")+" resposta",dd<1?"Enviado hoje":"O mais antigo há "+dd+(dd===1?" dia":" dias"),env.length,"w")}
+ if(rs.length)row('data-go="quotes:rascunho"',"rs",rs.length+(rs.length===1?" rascunho para terminar":" rascunhos para terminar"),"Orçamentos salvos sem enviar",rs.length);
+ $("h-need").innerHTML=N.join("")||'<p class="empty">Tudo em dia! 👍</p>';
+ $("today").textContent=new Date().toLocaleDateString("pt-BR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})+(N.length?" · "+N.length+(N.length===1?" coisa pede":" coisas pedem")+" atenção":"");
+ $("recent").innerHTML=Q.slice(0,4).map(qRow).join("")||'<p class="empty">Nenhum orçamento salvo ainda.</p>'}
+
+/* botão + (Criar) */
+var SHEET_RET=null;
+function sheetOpen(){var s=$("sheet"),n=items.length,c=$("sheet-cont");c.hidden=!(n||CQ);
+ if(!c.hidden){var q=CQ&&DB.quotes[CQ.id],nm=(q&&q.client_name)||$("cli").value;$("sheet-cont-s").textContent=(nm?nm+" · ":"")+n+(n===1?" item":" itens")}
+ SHEET_RET=document.activeElement;s.hidden=false;document.body.classList.add("noscroll");setTimeout(function(){var f=s.querySelector(".opt:not([hidden])");if(f)f.focus()},40)}
+function sheetClose(){var s=$("sheet");if(s.hidden)return;s.hidden=true;document.body.classList.remove("noscroll");if(SHEET_RET&&SHEET_RET.focus)try{SHEET_RET.focus({preventScroll:true})}catch(e){}}
+$("fab").onclick=sheetOpen;
+$("sheet").addEventListener("click",function(e){if(e.target===this||e.target.closest(".opt"))sheetClose()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")sheetClose()});
+$("bell").onclick=function(){if(typeof pushDlg==="function")pushDlg()};
 
 function renderQuotes(){var Q=quotesArr(),cnt={todos:Q.length};Q.forEach(function(q){cnt[q.status]=(cnt[q.status]||0)+1});
  $("q-chips").innerHTML=["todos","rascunho","enviado","aprovado","recusado","cancelado"].map(function(s){return'<button data-qf="'+s+'" class="'+(QFILTER===s?"on":"")+'">'+(s==="todos"?"Todos":ST[s])+" ("+(cnt[s]||0)+")</button>"}).join("");

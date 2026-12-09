@@ -127,3 +127,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 
 ## Ícone da notificação
 - O ícone pequeno da notificação (barra de status do Android) agora é um PNG em silhueta (/badge.png), em vez do quadrado vazio. O ícone grande e o ícone do app instalado também ganharam versões PNG (192 e 512 px).
+
+## Visual novo: Início "Hoje" e botão +
+
+- **Início** mais limpo: saudação "Bom dia/Boa tarde/Boa noite, Equipe Oásis!", dois números (vendido no mês e a receber em 7 dias), a agenda de **hoje** (com os próximos logo abaixo) e **Precisa de você** (WhatsApp aguardando, pagamentos atrasados com "Cobrar", compromissos que ficaram para trás, orçamentos aguardando resposta e rascunhos). Linhas sem nada somem sozinhas.
+- **Menu de baixo** (celular): Início, Orçamentos, **+**, Agenda, Clientes. O **+** abre "Criar": novo orçamento, agendar, novo cliente e registrar pagamento. Se houver um orçamento aberto, aparece "Continuar orçamento".
+- No topo: 🔔 abre os avisos no celular e ☰ abre o resto (WhatsApp, Financeiro, Preços, Ajustes).
+- No computador, o menu lateral continua com tudo e ganhou o botão **Criar** no alto.

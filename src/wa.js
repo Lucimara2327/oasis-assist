@@ -26,8 +26,7 @@ function renderWA(){var el=$("wa-list");if(!el)return;
  $("wa-status").textContent=WA.last_event?"Última mensagem recebida: "+new Date(WA.last_event).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"}):"Ligado. Aguardando a primeira mensagem…";
  el.innerHTML=L.length?L.map(waRow).join(""):'<p class="empty">'+(WA.filter==="pend"?"Nenhuma conversa aguardando resposta. 🎉":"Nenhuma conversa ainda.")+"</p>"}
 function waRow(t){var p=waPend(t);return'<div class="row wa-row" data-wa="'+esc(t.phone)+'">'+waAv(t,"sm")+'<div class="main"><div class="t1">'+esc(waName(t))+(p&&t.unread?' <span class="nbadge">'+t.unread+"</span>":"")+'</div><div class="t2">'+(t.last_dir==="out"?"Você: ":"")+esc((t.last_body||"").slice(0,90))+'</div></div><div style="text-align:right;flex:none"><div class="t2">'+waWhen(t.last_ts)+"</div>"+(p?'<span class="badge b-pendente">Aguardando</span>':"")+"</div></div>"}
-function renderHomeWA(){var c=$("h-wa-card");if(!c)return;c.hidden=!WA.connected;if(!WA.connected)return;
- var P=WA.threads.filter(waPend).slice(0,5);$("h-wa").innerHTML=P.length?P.map(waRow).join(""):'<p class="empty">Nenhuma conversa aguardando resposta.</p>'}
+function renderHomeWA(){if(VIEW==="home")renderHome()}
 
 /* ---------- conversa (estilo WhatsApp) ---------- */
 function waIni(t){var n=waName(t).replace(/[^A-Za-zÀ-ÿ0-9 ]/g," ").trim().split(/\s+/);return /^\d/.test(n[0]||"")?"#":((n[0]||"?")[0]+(n.length>1?n[n.length-1][0]:"")).toUpperCase()}
