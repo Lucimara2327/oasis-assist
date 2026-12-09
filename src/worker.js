@@ -615,9 +615,13 @@ async function pushSend(env, sub, payload, origin) {
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, V.priv, pEnc(jh + "." + jc)));
   let r;
   try { r = await fetch(sub.endpoint, { method: "POST", headers: { Authorization: "vapid t=" + jh + "." + jc + "." + b64u(sig) + ", k=" + V.pub, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high" }, body, signal: AbortSignal.timeout(15000) }); }
-  catch { return 0; }
+  catch (e) { await waSet(env, "push_last", JSON.stringify({ at: Date.now(), st: 0, host: new URL(sub.endpoint).host, err: String(e && e.message || e).slice(0, 200) })); return 0; }
   const st = r.status;
-  if (st === 404 || st === 410 || st === 403) await env.DB.prepare("DELETE FROM push_subs WHERE id=?").bind(sub.id).run();
+  // diagnóstico: guarda a última resposta do serviço de avisos (sem dados do cliente)
+  const why = st >= 200 && st < 300 ? "" : (await r.text().catch(() => "")).replace(/[A-Za-z0-9_-]{60,}/g, "…").slice(0, 300);
+  await waSet(env, "push_last", JSON.stringify({ at: Date.now(), st, host: new URL(sub.endpoint).host, why }));
+  if (st >= 300) console.error("aviso recusado", st, new URL(sub.endpoint).host, why);
+  if (st === 404 || st === 410) await env.DB.prepare("DELETE FROM push_subs WHERE id=?").bind(sub.id).run();
   else if (st >= 200 && st < 300) await env.DB.prepare("UPDATE push_subs SET last_ok=?, fails=0 WHERE id=?").bind(Date.now(), sub.id).run();
   else await env.DB.prepare("UPDATE push_subs SET fails=fails+1 WHERE id=?").bind(sub.id).run();
   return st;
@@ -643,10 +647,10 @@ async function pushTick(env, now) {
     if (s.lead > 0) for (const e of evs) {
       if (!e.time || !/^\d\d:\d\d$/.test(e.time) || !mine(s, e)) continue;
       const start = Date.parse(e.date + "T" + e.time + ":00-03:00"), from = start - s.lead * 60000;
-      if (now < from || now >= start) continue;
-      const min = Math.max(1, Math.round((start - now) / 60000));
+      if (now < from || now >= start + 5 * 60000) continue; // até 5 min depois (o relógio roda de 5 em 5)
+      const min = Math.round((start - now) / 60000);
       await once("L:" + s.id + ":" + e.id + ":" + e.date + "T" + e.time + ":" + s.lead, () => pushSend(env, s, {
-        title: (EV_LBL[e.kind] || EV_LBL.outro) + " às " + e.time, body: [evWho(e), String(e.address || "").slice(0, 120)].filter(Boolean).join(" · ") + (min >= 60 ? " — em " + Math.round(min / 60) + (Math.round(min / 60) > 1 ? " horas" : " hora") : " — em " + min + " min"),
+        title: (EV_LBL[e.kind] || EV_LBL.outro) + " às " + e.time, body: [evWho(e), String(e.address || "").slice(0, 120)].filter(Boolean).join(" · ") + (min >= 60 ? " — em " + Math.round(min / 60) + (Math.round(min / 60) > 1 ? " horas" : " hora") : min >= 1 ? " — em " + min + " min" : " — agora"),
         tag: "ev-" + e.id, url: "/#/agenda" }, origin));
     }
     if (s.morning && B.h >= 7 && B.h < 12) {

@@ -2268,7 +2268,7 @@ function pushDlg(){
       return Promise.all([navigator.serviceWorker.ready,api("/api/push/key")])}).then(function(x){var reg=x[0];
       return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey(x[1].key)})})})
      .then(function(s){var j=s.toJSON();return api("/api/push/sub","POST",Object.assign({endpoint:j.endpoint,keys:j.keys},prefs))})
-     .then(function(r){closeDlg();toast(st.on?"Avisos atualizados.":r.test&&r.test>=200&&r.test<300?"Avisos ligados! Deve chegar uma notificação de teste agora.":"Avisos ligados neste aparelho.");pushLabel()},
+     .then(function(r){closeDlg();if(st.on)toast("Avisos atualizados.");else if(r.test>=200&&r.test<300)toast("Avisos ligados! Deve chegar uma notificação de teste agora.");else toast("Avisos ligados, mas o serviço de avisos do celular não confirmou o teste (código "+(r.test||"sem resposta")+"). Me avise se não chegar.",1);pushLabel()},
       function(x){go.disabled=false;er.textContent=x&&x.message&&!/push service|AbortError|NotAllowed/i.test(x.message)?x.message:"Não foi possível ligar os avisos neste navegador. Tente pelo Chrome (Android) ou pelo app instalado (iPhone)."})};
     var off=b.querySelector("#pf-off");if(off)off.onclick=function(){pushOff().then(function(){closeDlg();toast("Avisos desligados neste aparelho.");pushLabel()})}})})}
 (function(){var a=$("a-push");if(a)a.onclick=pushDlg;var t=0;document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('[data-v="agenda"]')&&!t){t=1;setTimeout(function(){t=0;pushLabel()},300)}});if(ME)pushLabel()})();

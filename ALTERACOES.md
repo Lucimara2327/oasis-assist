@@ -123,3 +123,4 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Não deixa passar de 100% nem ficar maior que o total (avisa em vermelho).
 - Entra em tudo: mensagem do WhatsApp (Subtotal, Desconto e Total), PDF simples, PDF formal (caixas DESCONTO e TOTAL SEM DESCONTO), documento de cálculo e impressão. O "preço à vista" é calculado em cima do valor já com desconto.
 - Fica salvo junto com o orçamento (o total salvo já é com desconto) e volta ao abrir. "Novo orçamento" começa sem desconto.
+- Avisos: o aviso também sai se o compromisso foi marcado em cima da hora (até 5 min depois do horário, como "agora"). O servidor guarda a última resposta do serviço de avisos para diagnóstico e só apaga o aparelho quando o serviço diz que ele não existe mais (404/410). Se o teste não for confirmado, o app avisa.
