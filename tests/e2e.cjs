@@ -54,6 +54,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok(/R\$/.test(tt) && tt !== "R$ 0,00", "Mensagem interpretada, total: " + tt.replace(/\s/g, " "));
   ok((await pa.textContent("#its")).includes("vidro do box incolor"), "Box mostra a cor do vidro na descrição");
   ok(!(await pa.textContent("#notas")).includes("pergunte o modelo"), "Box não pede mais o tipo de abertura");
+  ok(await pa.evaluate(() => { const u = new URL(waLink("(75) 98888-1111", "Olá! 😊 Tudo certo 🙏")); return u.host === "api.whatsapp.com" && u.searchParams.get("phone") === "5575988881111" && u.searchParams.get("text") === "Olá! 😊 Tudo certo 🙏"; }), "Link do WhatsApp mantém os emojis (endereço direto, sem redirecionar)");
   ok(/Entendi 3 itens/.test(await pa.textContent("#notas .c3-ok summary")) && (await pa.textContent("#notas")).includes("✅ Box de banheiro") && /assumi/.test(await pa.textContent("#notas .c3-sup")), "Leitura resumida: 'Entendi 3 itens' + o que foi suposto (detalhes completos continuam lá)");
   ok((await pa.locator("#its .c3-it .c3-ic").count()) === 3 && (await pa.locator("#its .c3-cf").count()) >= 1 && /Novo orçamento/.test(await pa.textContent(".c3-hd h1")) && /Rascunho/.test(await pa.textContent("#c3-st")), "Calculadora: título com situação, itens com ícone e aviso 'confirmar'");
   ok(await pa.evaluate(() => { const b = document.querySelector(".c3-bar"), r = b.getBoundingClientRect(); return getComputedStyle(b).position === "fixed" && r.bottom < innerHeight - 60 && /3 itens/.test(b.textContent); }) && await pa.isVisible("#c3-qwa") && /perguntas? para o cliente/.test(await pa.textContent("#c3-qn")), "Total fixo embaixo com 'Gerar' sempre à mão; perguntas com 'Enviar no WhatsApp'");
@@ -682,7 +683,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok((await pa.textContent("#wa-chips")).includes("Aguardando resposta (2)"), "Tela WhatsApp: 2 aguardando resposta");
   ok((await pa.locator("#wa-list .wa-un").count()) === 2, "Conversas aguardando têm a bolinha verde, como no WhatsApp");
   await pa.click('#wa-list [data-wa="5571933334444"]'); await pa.waitForSelector("#wa-chat .wa-b");
-  ok((await pa.textContent("#wa-chat")).includes("Vocês fazem espelho?") && /wa\.me\/5571933334444/.test(await pa.getAttribute("#wa-reply", "href")), "Abre a conversa e o botão Responder abre o WhatsApp no número certo");
+  ok((await pa.textContent("#wa-chat")).includes("Vocês fazem espelho?") && /api\.whatsapp\.com\/send\?phone=5571933334444&/.test(await pa.getAttribute("#wa-reply", "href")), "Abre a conversa e o botão Responder abre o WhatsApp no número certo");
   await pa.screenshot({ path: SHOTS + "/m-wa.png", fullPage: true });
   await pa.click("#wa-done"); await pa.waitForFunction(() => /Aguardando resposta \(1\)/.test(document.querySelector("#wa-chips").textContent));
   ok(true, "Marcar como resolvida");
@@ -963,7 +964,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   const [shd] = await Promise.all([pa.waitForEvent("download"), pa.click("#pd-share")]);
   await pa.waitForSelector("#sf-open");
   const sfh = await pa.getAttribute("#sf-open", "href");
-  ok(/^Recibo-\d{4}-Cliente-Misto/.test(shd.suggestedFilename()) && /^https:\/\/wa\.me\//.test(sfh) && decodeURIComponent(sfh).includes("Segue o recibo"), "Computador: baixa o recibo e abre a conversa com a mensagem pronta");
+  ok(/^Recibo-\d{4}-Cliente-Misto/.test(shd.suggestedFilename()) && /^https:\/\/api\.whatsapp\.com\/send\?/.test(sfh) && decodeURIComponent(sfh).includes("Segue o recibo"), "Computador: baixa o recibo e abre a conversa com a mensagem pronta");
   await pa.click("#sf-back"); await pa.waitForSelector("#pd-share");
   const shr = await pa.evaluate(async () => { let got = null; navigator.canShare = (d) => !!(d && d.files); navigator.share = (d) => { got = { n: d.files[0].name, t: d.files[0].type, s: d.files[0].size, tx: d.text }; return Promise.resolve(); };
     document.querySelector("#pd-share").click(); await new Promise(r => setTimeout(r, 300)); return got; });
@@ -987,7 +988,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click('#f-list [data-charge="' + chId + '"]');
   const chUrl = decodeURIComponent(await pa.evaluate(() => window._opened[0] || ""));
   await pa.evaluate(() => { window.open = window._wo; });
-  ok(/wa\.me\/5575988882222/.test(chUrl) && /venceu em/.test(chUrl) && !(await pa.isVisible("#dlg[open]")), "Botão Cobrar abre o WhatsApp do cliente com a mensagem (sem abrir o diálogo)");
+  ok(/api\.whatsapp\.com\/send\?phone=5575988882222&/.test(chUrl) && /venceu em/.test(chUrl) && !(await pa.isVisible("#dlg[open]")), "Botão Cobrar abre o WhatsApp do cliente com a mensagem (sem abrir o diálogo)");
   await pa.evaluate(() => syncNow()); await sleep(1200);
   ok(await pa.evaluate((id) => DB.payments[id].last_charge === todayISO() && !DB.payments[id]._p, chId) && /cobrado hoje/.test(await pa.textContent("#f-list")), "Fica registrado \"cobrado hoje\" (para a equipe não cobrar duas vezes)");
   await pa.click('[data-ff="todos"]'); await sleep(200);

@@ -219,3 +219,6 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - "Local e observações" e "Desconto" como linhas de um cartão.
 - Perguntas para o cliente: título com a quantidade, mensagem recolhida em "Ver a mensagem" e botão novo "Enviar no WhatsApp".
 - No celular, a barra do total fica fixa embaixo com "Gerar" e "Salvar" sempre à mão.
+
+## Emojis no WhatsApp
+- Os botões que abrem o WhatsApp (enviar orçamento, cobrar, recibo, responder, perguntas) agora usam o endereço direto do WhatsApp (api.whatsapp.com/send) no lugar do atalho wa.me. No Android, o atalho wa.me trocava os emojis (😊 🙏) por "�" ao redirecionar.

@@ -18,7 +18,7 @@ function fDT(ms){return new Date(ms).toLocaleString("pt-BR",{timeZone:TZ,day:"2-
 function ym(ms){return new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit"}).format(new Date(ms))}
 function todayISO(){return new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date())}
 function uid(){return crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,function(c){return(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)})}
-function waLink(phone,text){var d=dig(phone);if(d.length===10||d.length===11)d="55"+d;return"https://wa.me/"+(d.length>=12?d:"")+"?text="+encodeURIComponent(text||"")}
+function waLink(phone,text){var d=dig(phone);if(d.length===10||d.length===11)d="55"+d;return"https://api.whatsapp.com/send?"+(d.length>=12?"phone="+d+"&":"")+"text="+encodeURIComponent(text||"")}
 function toast(m,err){var t=$("toast");t.textContent=m;t.className="toast on"+(err?" err":"");clearTimeout(t._h);t._h=setTimeout(function(){t.className="toast"},err?5000:2600)}
 
 /* ---------- API ---------- */
