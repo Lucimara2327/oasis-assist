@@ -115,7 +115,7 @@ const page = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04292c">
 <script id="theme0">try{(function(){var t=localStorage.getItem("oa_theme")||"dark";if(t==="light"||(t==="auto"&&matchMedia("(prefers-color-scheme: light)").matches)){document.documentElement.dataset.theme="light";document.querySelector('meta[name="theme-color"]').content="#eef6f5"}})()}catch(e){}</script><meta name="robots" content="noindex, nofollow">
-<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Oásis">
 <title>Oásis Assist — Oásis Vidros</title>
 <style>${css}

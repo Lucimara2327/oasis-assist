@@ -124,3 +124,6 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Entra em tudo: mensagem do WhatsApp (Subtotal, Desconto e Total), PDF simples, PDF formal (caixas DESCONTO e TOTAL SEM DESCONTO), documento de cálculo e impressão. O "preço à vista" é calculado em cima do valor já com desconto.
 - Fica salvo junto com o orçamento (o total salvo já é com desconto) e volta ao abrir. "Novo orçamento" começa sem desconto.
 - Avisos: o aviso também sai se o compromisso foi marcado em cima da hora (até 5 min depois do horário, como "agora"). O servidor guarda a última resposta do serviço de avisos para diagnóstico e só apaga o aparelho quando o serviço diz que ele não existe mais (404/410). Se o teste não for confirmado, o app avisa.
+
+## Ícone da notificação
+- O ícone pequeno da notificação (barra de status do Android) agora é um PNG em silhueta (/badge.png), em vez do quadrado vazio. O ícone grande e o ícone do app instalado também ganharam versões PNG (192 e 512 px).

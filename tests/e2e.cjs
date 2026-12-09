@@ -246,6 +246,8 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
       const key = ncrypto.createPublicKey({ key: { kty: "EC", crv: "P-256", x: raw.subarray(1, 33).toString("base64url"), y: raw.subarray(33).toString("base64url") }, format: "jwk" });
       const cl = JSON.parse(Buffer.from(c, "base64url")); return cl.aud === "http://127.0.0.1:8791" && cl.exp > Date.now() / 1000 && ncrypto.verify("sha256", Buffer.from(h + "." + c), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(sg2, "base64url")); };
     const subBody = { endpoint: "http://127.0.0.1:8791/push/aparelho1", keys: { p256dh: dev.getPublicKey().toString("base64url"), auth: authS.toString("base64url") }, lead: 60, morning: false, scope: "mine", test: true };
+    const bdg = await fetch(BASE + "/badge.png"), bb = Buffer.from(await bdg.arrayBuffer());
+    ok(bdg.status === 200 && bdg.headers.get("content-type") === "image/png" && bb.subarray(1, 4).toString() === "PNG", "Ícone pequeno da notificação (PNG) disponível");
     const anonKey = await fetch(BASE + "/api/push/key"); ok(anonKey.status === 401, "Sem login não dá para ligar avisos (" + anonKey.status + ")");
     const evil = await pa.evaluate(b => api("/api/push/sub", "POST", Object.assign({}, b, { endpoint: "https://site-malicioso.example.com/x" })).then(() => "ok", e => e.status), subBody);
     ok(evil === 400, "Endereço de aviso desconhecido é recusado (" + evil + ")");
