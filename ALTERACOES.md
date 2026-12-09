@@ -204,3 +204,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - "Demais preços" agora separado em grupos: Box, Porta de abrir, Porta de correr e alumínio, Janelas e pia, Espelho, Margem e acabamento — com "R$", "m" ou "%" dentro do campo.
 - Catálogo, Conferência (testes e restaurar tabela), Serviços da equipe e Histórico em cartões próprios com ícones.
 - Os campos continuam os mesmos (mesmos nomes internos); a calculadora não foi mexida e os testes de conferência continuam todos ✅.
+
+## PDF com visual novo (só aparência — campos e geração dos PDFs iguais)
+- Tipo de documento em três botões grandes no topo: Orçamento, Pedido concluído e Recibo.
+- Card da IA com ícone e texto mais curto.
+- "Dados do PDF formal" e "Opções do PDF simples" agrupados, com os campos lado a lado (dá menos rolagem no celular).
+- Cartão "Gerar PDF" no fim com os dois botões juntos (formal e simples), sempre à vista, cada um com uma linha explicando a diferença.

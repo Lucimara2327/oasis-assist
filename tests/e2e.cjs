@@ -73,7 +73,10 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await toPdf(pa);
   ok(await pa.evaluate(() => $("cli-card").parentNode.id === "pdf-cli" && $("cli").value === "Maria Souza" && !document.querySelector('.tabs [data-t="for"]')), "Página própria de PDFs: abre pelo +, com o mesmo cliente");
   ok(/itens? calculados?/.test(await pa.textContent("#pdf-sum")) && /Total/.test(await pa.textContent("#pdf-sum")), "Página de PDFs mostra os itens e o total do orçamento aberto");
-  await pa.screenshot({ path: SHOTS + "/pdf-pagina.png" });
+  ok(await pa.evaluate(() => { const ids = ["dtipo","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","pg","av","gformal","gsimples","fx-txt","fx-ai","fx-add"]; return ids.every(i => document.getElementById(i)) && document.querySelectorAll(".pdf-seg [data-dt]").length === 3; }), "Tela de PDF reorganizada sem perder nenhum campo");
+  await pa.click('.pdf-seg [data-dt="rec"]'); ok((await pa.inputValue("#dtipo")) === "rec" && await pa.evaluate(() => DOCT().n === "Recibo"), "Botão Recibo muda o tipo do documento");
+  await pa.click('.pdf-seg [data-dt="orc"]'); ok((await pa.inputValue("#dtipo")) === "orc" && await pa.isVisible("#gformal") && await pa.isVisible("#gsimples"), "Botões Gerar PDF formal e simples sempre à vista");
+  await pa.evaluate(() => scrollTo(0, 0)); await pa.screenshot({ path: SHOTS + "/pdf-pagina.png" });
   await pa.click('#pdf-sum [data-v="calc"]'); ok(await pa.evaluate(() => VIEW === "calc" && $("cli-card").nextElementSibling.classList.contains("tabs")), "Ver orçamento volta com o cliente no lugar");
   const vv = await (await pa.request.get(BASE + "/version")).json();
   ok(/^[0-9a-f]{12}$/.test(vv.v) && vv.v === await pa.evaluate(() => APPV), "Versão do app confere com o servidor (" + vv.v + ")");
