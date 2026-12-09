@@ -145,3 +145,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 ## PDFs com página própria
 - Os PDFs saíram da tela do orçamento e ganharam uma **página própria**: botão **+ → Documento em PDF**. Tudo continua ligado: o mesmo cliente, os itens calculados e os serviços do orçamento aberto. O card da IA fica no alto da página.
 - **Aviso de versão nova:** quando o sistema é atualizado, o app aberto no celular mostra "✨ Nova versão do app disponível" com o botão **Atualizar** (avisa se houver orçamento aberto sem salvar).
+
+## Orçamento mais curto
+- Cliente e telefone numa linha só; abas **Mensagem / Manual** com ícone; "Usar a IA" e "Entender" na mesma linha.
+- Cada item mostra só o resumo (nome, medidas e preço). A conta completa abre em **Ver cálculo**; Editar e Remover ficam ao lado.
+- **+ Adicionar item** abre o modo Manual. **Local de instalação e observações** ficam recolhidos (abrem sozinhos quando têm algo).
+- Total grande (com o valor sem desconto riscado quando há desconto) e os botões **Gerar orçamento**, 💾 salvar rascunho e 🗑️ novo orçamento.
+- O cálculo não mudou: o build confere que o motor é idêntico ao original.

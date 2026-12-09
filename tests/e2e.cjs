@@ -52,6 +52,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click('.tabs [data-t="man"]'); await pa.selectOption("#mp", "box");
   ok((await pa.isVisible("#mc")) && !(await pa.isVisible("#me")) && !(await pa.isVisible("#mj")), "Box no manual: só cor do vidro (sem espessura e sem jateado)");
   await pa.selectOption("#mp", "abrir"); ok(await pa.isVisible("#me"), "Porta de abrir continua com espessura");
+  ok(!(await pa.isVisible("#sloc")), "Local e observações começam recolhidos"); await pa.click("#c2-more summary");
   await pa.fill("#sloc", "Banheiro da suíte"); await pa.fill("#sobs", "Instalar pela manhã");
   await toPdf(pa);
   await pa.fill("#cli", "Maria Souza"); await pa.fill("#fone", "(75) 98888-1111");
@@ -59,6 +60,11 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.click("#ger");
   await pa.waitForSelector("#out", { state: "visible" });
   ok((await pa.textContent("#wt")).includes("Maria Souza"), "Mensagem de WhatsApp gerada");
+  ok(!(await pa.isVisible("#its .it .calc")) && await pa.isVisible("#its .it .it-tg"), "Itens mostram só o resumo; o cálculo fica recolhido");
+  await pa.click("#its .it .it-tg"); ok(await pa.isVisible("#its .it .calc") && (await pa.getAttribute("#its .it .it-tg", "aria-expanded")) === "true", "Ver cálculo abre a conta completa do item");
+  await pa.screenshot({ path: SHOTS + "/orc-curto.png", fullPage: true });
+  ok(await pa.evaluate(() => { const b = $("sdraft"), n = $("novo"); return b.getAttribute("aria-label") === "Salvar rascunho" && /limpar tudo/.test(n.getAttribute("aria-label")) && document.documentElement.scrollWidth <= 390; }), "Botões com ícone têm nome para leitor de tela e a tela não passa da largura do celular");
+  await pa.click("#c2-add"); ok(await pa.isVisible("#mp"), "+ Adicionar item abre o modo Manual"); await toTxt(pa);
   await toPdf(pa);
   ok(await pa.evaluate(() => $("cli-card").parentNode.id === "pdf-cli" && $("cli").value === "Maria Souza" && !document.querySelector('.tabs [data-t="for"]')), "Página própria de PDFs: abre pelo +, com o mesmo cliente");
   ok(/itens? calculados?/.test(await pa.textContent("#pdf-sum")) && /Total/.test(await pa.textContent("#pdf-sum")), "Página de PDFs mostra os itens e o total do orçamento aberto");
