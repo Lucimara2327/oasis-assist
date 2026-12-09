@@ -123,7 +123,7 @@ function banners(){var h="";
  if(!ONLINE)h+='<div class="banner">Sem internet. Você pode continuar trabalhando: '+(OUT.length?OUT.length+" alteração(ões) serão enviadas":"as alterações serão enviadas")+" quando a conexão voltar.</div>";
  return h}
 
-function qRow(q){var n=(q.data&&q.data.items||[]).length;
+function qRow(q){var n=(q.data&&q.data.items||[]).length+(q.data&&q.data.fx||[]).length;
  return'<div class="row" data-q="'+esc(q.id)+'"><div class="main"><div class="t1">'+(q.number?"#"+q.number+" · ":"")+esc(q.client_name||"Sem nome")+'</div><div class="t2">'+fD(q.created_at)+" · "+n+(n===1?" item":" itens")+(q.created_by&&DB.users[q.created_by]?" · "+esc(DB.users[q.created_by]):"")+(q._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div style="text-align:right"><div class="val">'+brl(q.total||0)+'</div><span class="badge b-'+esc(q.status)+'">'+esc(ST[q.status]||q.status)+"</span></div></div>"}
 function approvedAt(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x){if(x.s==="aprovado")t=x.at});return t||q.updated_at}
 
@@ -155,7 +155,7 @@ function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:
 
 /* botão + (Criar) */
 var SHEET_RET=null;
-function sheetOpen(){var s=$("sheet"),n=items.length,c=$("sheet-cont");c.hidden=!(n||CQ);
+function sheetOpen(){var s=$("sheet"),n=items.length+FX.length,c=$("sheet-cont");c.hidden=!(n||CQ);
  if(!c.hidden){var q=CQ&&DB.quotes[CQ.id],nm=(q&&q.client_name)||$("cli").value;$("sheet-cont-s").textContent=(nm?nm+" · ":"")+n+(n===1?" item":" itens")}
  SHEET_RET=document.activeElement;s.hidden=false;document.body.classList.add("noscroll");setTimeout(function(){var f=s.querySelector(".opt:not([hidden])");if(f)f.focus()},40)}
 function sheetClose(){var s=$("sheet");if(s.hidden)return;s.hidden=true;document.body.classList.remove("noscroll");if(SHEET_RET&&SHEET_RET.focus)try{SHEET_RET.focus({preventScroll:true})}catch(e){}}
@@ -195,7 +195,7 @@ function linkClient(name,ph){var d=dig(ph),L=clientsArr(),m=null;
  var id=uid();queue("clients",id,{name:name,phone:ph,whatsapp:ph,email:$("fmail").value.trim(),doc:"",address:$("fend").value.trim(),district:$("fbai").value.trim(),city:$("fcid").value.trim(),cep:$("fcep").value.trim(),notes:"",first_contact:todayISO()});
  toast("Cliente "+name+" cadastrado.");return id}
 function saveQuote(draft){if(!ME)return;var r=render();
- if(!items.length){toast("Adicione pelo menos um item antes de salvar.",1);return}
+ if(!items.length&&!FX.length){toast("Adicione pelo menos um item (ou um serviço no card Serviços para o PDF) antes de salvar.",1);return}
  if(!draft){if(r.iss.length){alert("Há itens incompletos. Corrija antes de salvar, ou use Salvar rascunho.");return}var keepT=lastTxt;lastTxt="";gerar();if(!lastTxt){lastTxt=keepT;return}r=render()}
  var cl=$("cli").value.trim(),ph=$("fone").value.trim();
  if(!cl&&!confirm("O orçamento está sem nome de cliente. Salvar assim mesmo?"))return;
@@ -203,17 +203,17 @@ function saveQuote(draft){if(!ME)return;var r=render();
  var cost=0;items.forEach(function(it){var o=calc(it,C);if(!o.iss.length)cost+=o.custo});
  var id=CQ?CQ.id:uid(),prev=DB.quotes[id],hist=(prev&&prev.data&&prev.data.hist)||[];
  if(!prev||prev.status!==st)hist=hist.concat([{s:st,at:Date.now(),by:ME.name}]);
- var data={items:clone(items),nid:nid,fields:quoteFields(),extraQ:extraQ,qOff:qOff,pricing:clone(C),hist:hist,wa:lastWa,incompleto:r.iss.length>0};
+ var data={items:clone(items),nid:nid,fields:quoteFields(),extraQ:extraQ,qOff:qOff,fx:clone(FX),pricing:clone(C),hist:hist,wa:lastWa,incompleto:r.iss.length>0};
  queue("quotes",id,{client_id:cid,client_name:cl,phone:ph,status:st,data:data,total:r.T,cost_total:R2(cost),text:lastTxt||""});
  CQ={id:id,status:st,client_id:cid};qbar();toast(draft?"Rascunho salvo.":"Orçamento salvo.")}
-function onNovo(){CQ=null;$("sloc").value=$("sobs").value="";$("q-status").value="enviado";$("dtipo").value="orc";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
+function onNovo(){CQ=null;FX=[];if($("fx-txt"))$("fx-txt").value="";fxRender();fxMsg("");render();$("sloc").value=$("sobs").value="";$("q-status").value="enviado";$("dtipo").value="orc";HOJE=new Date().toLocaleDateString("pt-BR",{timeZone:TZ});qbar()}
 function newQuote(c){show("calc");
- if(items.length||CQ){$("novo").click();if(items.length)return}else onNovo();
+ if(items.length||CQ||FX.length){$("novo").click();if(items.length||FX.length)return}else onNovo();
  tab("txt");if(c){$("cli").value=$("fcli").value=c.name;$("fone").value=$("ftel").value=c.phone||c.whatsapp||"";fillFromClient(c)}}
 function fillFromClient(c){$("fend").value=c.address||"";$("fbai").value=c.district||"";$("fcid").value=c.city||"";$("fcep").value=c.cep||"";$("fmail").value=c.email||""}
 function openQuote(id,dup){var q=DB.quotes[id];if(!q)return;var d=q.data||{};closeDlg();
  if(items.length&&!(CQ&&CQ.id===id)&&!confirm("Abrir este orçamento vai substituir os itens que estão na calculadora agora. Continuar?"))return;
- items=clone(d.items||[]);nid=Math.max(d.nid||1,items.reduce(function(m,i){return Math.max(m,(i.id||0)+1)},1));extraQ=d.extraQ||[];qOff=!!d.qOff;edId=null;
+ items=clone(d.items||[]);nid=Math.max(d.nid||1,items.reduce(function(m,i){return Math.max(m,(i.id||0)+1)},1));extraQ=d.extraQ||[];qOff=!!d.qOff;FX=fxClean(d.fx);fxRender();edId=null;
  QF.forEach(function(k){if($(k))$(k).value=d.fields&&d.fields[k]!==undefined?d.fields[k]:""});if(!$("dtipo").value)$("dtipo").value="orc";
  lastTxt=lastWa="";$("out").style.display="none";$("notas").innerHTML="";$("eb").classList.add("hid");$("addm").textContent="Adicionar item";
  CQ=dup?null:{id:id,status:q.status,client_id:q.client_id};$("q-status").value=dup?"enviado":q.status;

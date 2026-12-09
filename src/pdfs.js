@@ -17,6 +17,7 @@ function pdfSimples(r){
  d.fill(28,y,364,20,FL,LN,1);["Quantidade","Produto","Cód","Total R$"].forEach(function(t,i){d.text(t,xs[i]+cw[i]/2,y+13.5,8.5,1,BL,"c")});
  y+=20;
  items.forEach(function(it){rows.push([String(it.q),desc(it).replace(/ — qtd \d+$/,""),calc(it,C).venda,icoOf(it)])});
+ FX.forEach(function(x){rows.push([String(x.q),x.d,fxT(x)])});
  if(r.tp)rows.push(["","Transporte",r.tp]);if(r.dsc)rows.push(["",dscLbl(r),-r.dsc]);
  rows.forEach(function(x){var ic=x[3],L=wrap(x[1],cw[1]-10-(ic?30:0),8.5,0),h=Math.max(ic?30:22,L.length*10+8),k;
   for(k=0;k<4;k++)d.fill(xs[k],y,cw[k],h,null,LN,1);
@@ -57,6 +58,7 @@ function pdfFormal(r){
  trow(c1,["PRODUTOS E SERVIÇOS","DESCRIÇÃO","Qt","VALOR\nUNITÁRIO","VALOR TOTAL"],["l","l","l","l","l"],{b:1,col:SL,sz:9.5,h:40});
  items.forEach(function(it){var o=calc(it,C),p=desc(it).replace(/ — qtd \d+$/,"").split(" — "),q=String(it.q);sum+=o.venda;
   trow(c1,[p[0],p.slice(1).join("\n"),q.length<2?"0"+q:q,brl(R2(o.venda/it.q)),brl(o.venda)],["l","l","c","r","r"],{ic:icoOf(it),h:40})});
+ FX.forEach(function(x){var q=String(x.q),p=x.d.split(" — ");sum+=fxT(x);trow(c1,[p[0],p.slice(1).join("\n"),q.length<2?"0"+q:q,brl(x.v),brl(fxT(x))],["l","l","c","r","r"],{h:34})});
  if(r.tp){sum+=r.tp;trow(c1,["Transporte","","","",brl(r.tp)],["l","l","c","r","r"],{h:34})}
  sum=R2(sum);y+=28;
  var fre=nm(V("ffre")),out=nm(V("fouv")),ts=R2(sum+fre+out),od=r.dsc||0,base=R2(ts-od),dsc=pi.av?R2(base*C.p.avista/100):0,tf=R2(base-dsc);
@@ -79,6 +81,51 @@ function pdfFormal(r){
  if(dt.k==="ped"){y+=22;para("Declaro que recebi os produtos e serviços descritos acima, instalados e em perfeito estado.");
   y+=36;ens(30);d.ln(M+120,y,M+W-120,y,"#8a8a8a",0.7);d.text("Assinatura do cliente"+(V("cli")?" — "+V("cli"):""),M+W/2,y+12,8.5,0,IK,"c");y+=20}
  foot();return d.finish()}
+/* ---------- Serviços para o PDF (sem cálculo): linhas livres com descrição, quantidade e valor ---------- */
+var FX=[];
+function fxT(x){return R2((x.q||1)*(x.v||0))}
+function fxSum(){return R2(FX.reduce(function(s,x){return s+fxT(x)},0))}
+function fxNum(v){v=String(v==null?"":v).replace(/[^\d.,]/g,"");if(v.indexOf(",")>-1)v=v.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,"");var n=parseFloat(v);return isNaN(n)||n<0?0:Math.min(R2(n),1e6)}
+function fxVal(v){return v?v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):""}
+function fxTxt(b){var n=items.length;return FX.map(function(x,i){return(n+i+1)+") "+x.d+(x.q>1?" — "+x.q+" × "+brl(x.v):"")+"\n   "+(b?"*":"")+brl(fxT(x))+(b?"*":"")+"\n"}).join("")}
+function fxClean(L){return(L||[]).map(function(x){return{d:String(x.d||"").replace(/\s+/g," ").trim().slice(0,160),q:Math.max(1,Math.min(999,Math.round(+x.q)||1)),v:fxNum(typeof x.v==="number"?String(x.v).replace(".",","):x.v)}}).filter(function(x){return x.d}).slice(0,40)}
+/* sem IA: uma linha por serviço; quantidade no começo ("2 espelhos") e valor no fim ou com R$ */
+function fxParse(txt){var out=[];String(txt||"").split(/\n|;/).forEach(function(s){s=s.replace(/\s+/g," ").trim();if(!s)return;var q=1,v=0,m,cada=/\bcada\b/i.test(s);
+  m=s.match(/R\$\s*(\d[\d.]*(?:,\d{1,2})?)/i);
+  if(!m){m=s.match(/(\d[\d.]*(?:,\d{1,2})?)\s*(?:reais|cada|a unidade|unid\.?)?\s*$/i);var pre=m?s.slice(0,m.index):"";if(m&&(!/\S\s*$/.test(pre)||/(^|\s)[x×]\s*$/i.test(pre)||/[\d.,x×]$/i.test(pre)||fxNum(m[1])<5))m=null}
+  if(m){v=fxNum(m[1]);s=s.slice(0,m.index)+" "+s.slice(m.index+m[0].length)}
+  m=s.match(/^(\d{1,3})\s*(?:x|un\.?|unid\w*|p[cç]\w*)?\s+(?=[^\d\s])/i);if(m){q=+m[1]||1;s=s.slice(m[0].length)}
+  s=s.replace(/\bcada\b/ig," ").replace(/\b(por|=)\s*$/i,"").replace(/[\s\-–:=,]+$/,"").replace(/^[\s\-–•*:]+/,"").replace(/\s+/g," ").trim();
+  if(!s)return;if(q>1&&v&&!cada)v=R2(v/q);out.push({d:s.charAt(0).toUpperCase()+s.slice(1),q:q,v:v})});return out}
+function fxMsg(t,err){var e=$("fx-msg");if(!e)return;e.textContent=t||"";e.className="note"+(err?" fx-err":"")}
+function fxRender(){var el=$("fx-list");if(!el)return;
+ el.innerHTML=FX.length?FX.map(function(x,i){return'<div class="fx-row'+(x.v?"":" nov")+'" data-fx="'+i+'"><div class="fx-top"><span class="fx-n">'+(i+1)+'</span><input class="fx-d" value="'+esc(x.d)+'" maxlength="160" aria-label="Descrição do serviço '+(i+1)+'"><button type="button" class="fx-x" aria-label="Remover serviço '+(i+1)+'" title="Remover">×</button></div>'+
+  '<div class="fx-nums"><label>Qtd<input class="fx-q" inputmode="numeric" value="'+x.q+'"></label><label>Valor de cada (R$)<input class="fx-v" inputmode="decimal" placeholder="0,00" value="'+fxVal(x.v)+'"></label><span class="fx-t">'+brl(fxT(x))+"</span></div></div>"}).join("")+'<div class="tot fx-sum"><span>Total dos serviços</span><span id="fx-sum">'+brl(fxSum())+"</span></div>":"";
+ fxWarn()}
+function fxWarn(){var z=FX.filter(function(x){return!x.v}).length;if(z)fxMsg("⚠️ "+(z===1?"1 linha está":z+" linhas estão")+" sem valor. Preencha o valor de cada serviço.",1);else if($("fx-msg")&&/sem valor/.test($("fx-msg").textContent))fxMsg("")}
+function fxAdd(L,how){L=fxClean(L);if(!L.length)return 0;FX=FX.concat(L).slice(0,40);$("fx-txt").value="";fxRender();render();
+ var z=L.filter(function(x){return!x.v}).length;if(!z)fxMsg("✅ "+L.length+(L.length===1?" serviço adicionado":" serviços adicionados")+how+". Confira e gere o PDF.");return L.length}
+var _renderFx=render;render=function(){var r=_renderFx(),f=fxSum();r.fx=f;
+ if(FX.length){r.T=R2(r.T+f);$("tt").textContent=brl(r.T);var n=items.length,h=FX.map(function(x,i){return'<div class="it fx-it"><div class="r"><span>'+(n+i+1)+". "+esc(x.d)+(x.q>1?" — "+x.q+" × "+esc(brl(x.v)):"")+' <small class="fx-tag">sem cálculo</small></span><span>'+brl(fxT(x))+"</span></div></div>"}).join("");
+  $("its").innerHTML=(n?$("its").innerHTML:"")+h}
+ return r};
+(function(){var L=$("fx-list");if(!L)return;
+ L.addEventListener("input",function(e){var row=e.target.closest("[data-fx]");if(!row)return;var x=FX[+row.getAttribute("data-fx")];if(!x)return;
+  if(e.target.classList.contains("fx-d"))x.d=e.target.value.slice(0,160);
+  if(e.target.classList.contains("fx-q")){var q=e.target.value.replace(/\D/g,"").slice(0,3);if(q!==e.target.value)e.target.value=q;x.q=Math.max(1,+q||1)}
+  if(e.target.classList.contains("fx-v")){var v=e.target.value.replace(/[^\d.,]/g,"");if(v!==e.target.value)e.target.value=v;x.v=fxNum(v)}
+  row.querySelector(".fx-t").textContent=brl(fxT(x));row.classList.toggle("nov",!x.v);$("fx-sum").textContent=brl(fxSum());fxWarn();render()});
+ L.addEventListener("change",function(e){if(e.target.classList.contains("fx-d")){var i=+e.target.closest("[data-fx]").getAttribute("data-fx");if(FX[i]&&!FX[i].d.trim()){FX.splice(i,1);fxRender();render()}}
+  if(e.target.classList.contains("fx-v")){var x=FX[+e.target.closest("[data-fx]").getAttribute("data-fx")];if(x)e.target.value=fxVal(x.v)}});
+ L.addEventListener("click",function(e){var b=e.target.closest(".fx-x");if(!b)return;var i=+b.closest("[data-fx]").getAttribute("data-fx");FX.splice(i,1);fxRender();render();fxMsg(FX.length?"Serviço removido.":"")});
+ $("fx-add").onclick=function(){var t=$("fx-txt").value.trim();
+  if(!t){FX.push({d:"Serviço",q:1,v:0});fxRender();render();var r=L.querySelectorAll(".fx-d"),i=r[r.length-1];if(i){i.focus();i.select()}return}
+  if(!fxAdd(fxParse(t),""))fxMsg("Não encontrei serviços neste texto.",1)};
+ $("fx-ai").onclick=function(){var t=$("fx-txt").value.trim(),b=this;if(!t){fxMsg("Escreva ou cole os serviços no campo acima.",1);$("fx-txt").focus();return}
+  if(typeof api!=="function"||(typeof ONLINE!=="undefined"&&!ONLINE)){if(!fxAdd(fxParse(t)," (sem internet: organizei do jeito simples)"))fxMsg("Não encontrei serviços neste texto.",1);return}
+  b.disabled=true;var o=b.textContent;b.textContent="⏳ Organizando…";fxMsg("");
+  api("/api/ai/lines","POST",{text:t}).then(function(r){if(!fxAdd(r.linhas," pela IA"))fxMsg("A IA não encontrou serviços neste texto.",1)},
+   function(e){if(!fxAdd(fxParse(t)," (a IA não respondeu: organizei do jeito simples, confira)"))fxMsg((e&&e.message)||"A IA não respondeu.",1)}).then(function(){b.disabled=false;b.textContent=o})}})();
 /* ---------- Desconto do orçamento (card 🏷️): calcula sozinho a cada mudança ---------- */
 function dscLbl(r){return"Desconto"+(r.dscP?" ("+fm(r.dscP)+"%)":"")}
 function dscType(){var t=$("dst").value;return t==="R$"?"R$":"%"}

@@ -365,3 +365,22 @@ body.noscroll{overflow:hidden}
 .hpl{font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
 .hpl.w{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}.hpl.r{background:color-mix(in srgb,var(--err) 15%,transparent);color:var(--err)}
 @media (min-width:900px){.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.hk2{max-width:640px}}
+/* ---------- Serviços para o PDF (sem cálculo) ---------- */
+.fx-card textarea{min-height:84px}
+.fx-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.fx-act button{margin:0}
+@media (max-width:360px){.fx-act{grid-template-columns:1fr}}
+.fx-err{color:var(--warn)!important}
+#fx-list{margin-top:6px}
+.fx-row{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px;background:var(--fld)}
+.fx-row.nov{border-color:var(--warn)}
+.fx-top{display:flex;align-items:center;gap:8px}
+.fx-n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:var(--ai);background:var(--acc)}
+.fx-top .fx-d{flex:1;min-width:0;margin:0}
+.fx-x{all:unset;cursor:pointer;flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:1.4rem;line-height:1;color:var(--mute)}
+.fx-x:hover,.fx-x:focus-visible{color:var(--err);background:var(--hov)}
+.fx-nums{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:end;margin-top:6px}
+.fx-nums label{margin:0;font-size:.74rem}.fx-nums input{margin:2px 0 0}
+.fx-row.nov .fx-v{border-color:var(--warn)}
+.fx-t{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 2px 12px;min-width:84px;text-align:right}
+.fx-sum{margin-top:4px}
+.fx-tag{font-size:.68rem;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:0 6px;white-space:nowrap}

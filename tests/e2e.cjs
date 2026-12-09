@@ -468,6 +468,58 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     ok((await pa.inputValue("#dsv")) === "10" && Math.abs(money(await pa.textContent("#tt")) - sq.total) < 0.01, "Ao abrir o orçamento salvo, o desconto volta junto");
     await pa.click("#novo"); await sleep(200);
   }
+  // ===== Serviços para o PDF (sem cálculo) =====
+  {
+    const money = t => Number(String(t).replace(/[^\d,]/g, "").replace(",", "."));
+    const fs = require("fs"), rd = async d => fs.readFileSync(await d.path()).toString("latin1");
+    const lp = await pa.evaluate(() => fxParse("Instalação de box 450\n2 espelhos redondos 300 cada\nTroca de roldanas R$ 80\n3 puxadores por 90\nBox 1,20 x 1,90\n- Película fumê: 1.250,50"));
+    ok(JSON.stringify(lp) === JSON.stringify([{ d: "Instalação de box", q: 1, v: 450 }, { d: "Espelhos redondos", q: 2, v: 300 }, { d: "Troca de roldanas", q: 1, v: 80 }, { d: "Puxadores", q: 3, v: 30 }, { d: "Box 1,20 x 1,90", q: 1, v: 0 }, { d: "Película fumê", q: 1, v: 1250.5 }]), "Sem IA: entende quantidade e valor de cada linha (" + JSON.stringify(lp) + ")");
+    await pa.click('.tabs [data-t="for"]');
+    ok(await pa.isVisible("#fx-card"), "Card Serviços para o PDF aparece na aba PDFs");
+    let sent = null;
+    await pa.route("**/api/ai/lines", r => { sent = r.request().postDataJSON(); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ linhas: [{ d: "Instalação de box frontal", q: 1, v: 450 }, { d: "Espelho redondo 60 cm <b>", q: 2, v: 150 }] }) }); });
+    await pa.fill("#fx-txt", "instalacao box frontal 450, 2 espelho redondo 60cm 150 cada");
+    await pa.click("#fx-ai"); await pa.waitForFunction(() => document.querySelectorAll("#fx-list .fx-row").length === 2);
+    ok(sent && /espelho redondo/.test(sent.text) && (await pa.inputValue("#fx-txt")) === "", "IA organiza o texto em linhas e limpa o campo");
+    ok(money(await pa.textContent("#tt")) === 750 && (await pa.textContent("#fx-sum")).includes("750,00"), "Serviços somam no total (750)");
+    ok(!(await pa.$("#fx-list b")) && (await pa.inputValue("#fx-list .fx-row:nth-child(2) .fx-d")).includes("<b>"), "Texto da IA aparece como texto (sem HTML)");
+    await pa.fill("#fx-list .fx-row:nth-child(2) .fx-v", "160"); await sleep(100);
+    ok(money(await pa.textContent("#tt")) === 770 && (await pa.textContent("#fx-list .fx-row:nth-child(2) .fx-t")).includes("320,00"), "Editar o valor recalcula na hora (2 × 160 = 320; total 770)");
+    await pa.screenshot({ path: SHOTS + "/servicos-pdf.png", fullPage: true });
+    const box = await pa.evaluate(() => ({ sw: document.documentElement.scrollWidth, r: document.querySelector("#fx-card").getBoundingClientRect().right }));
+    ok(box.sw <= 390 && box.r <= 390, "Card de serviços cabe na tela do celular (" + JSON.stringify(box) + ")");
+    const [ds] = await Promise.all([pa.waitForEvent("download"), pa.click("#gsimples")]);
+    const ts = await rd(ds); ok(/Instala/.test(ts) && /Espelho redondo 60 cm/.test(ts) && /770,00/.test(ts), "PDF simples sai só com os serviços, sem precisar do cálculo");
+    await pa.evaluate(() => { $("dform").open = true; });
+    const [df] = await Promise.all([pa.waitForEvent("download"), pa.click("#gformal")]);
+    const tf = await rd(df); ok(/Espelho redondo 60 cm/.test(tf) && /770,00/.test(tf) && /160,00/.test(tf), "PDF formal tem os serviços com valor de cada e total");
+    await pa.click('.tabs [data-t="txt"]');
+    ok((await pa.textContent("#its")).includes("Instalação de box frontal") && (await pa.textContent("#its")).includes("sem cálculo"), "Serviços aparecem na lista de itens do orçamento");
+    await pa.click("#ger"); await pa.waitForSelector("#out", { state: "visible" });
+    const wt = await pa.textContent("#wt");
+    ok(/1\) Instalação de box frontal/.test(wt) && /2\) Espelho redondo 60 cm <b> — 2 × R\$/.test(wt) && /\*Total: R\$\s770,00\*/.test(wt), "Mensagem do WhatsApp lista os serviços e o total");
+    await pa.fill("#cli", "Cliente Serviços"); await pa.click("#sdraft"); await sleep(300);
+    const sq = await pa.evaluate(() => { const q = Object.values(DB.quotes).filter(x => x.client_name === "Cliente Serviços")[0]; return { id: q.id, total: q.total, n: (q.data.fx || []).length }; });
+    ok(sq.total === 770 && sq.n === 2, "Orçamento salvo guarda os serviços e o total (" + JSON.stringify(sq) + ")");
+    await pa.click("#novo"); await sleep(200);
+    ok(await pa.evaluate(() => FX.length === 0 && !document.querySelector("#fx-list .fx-row")) && money(await pa.textContent("#tt")) === 0, "Novo orçamento começa sem serviços");
+    await pa.evaluate(id => openQuote(id), sq.id); await sleep(200);
+    ok((await pa.locator("#fx-list .fx-row").count()) === 2 && money(await pa.textContent("#tt")) === 770, "Ao abrir o orçamento salvo, os serviços voltam");
+    await pa.unroute("**/api/ai/lines");
+    await pa.route("**/api/ai/lines", r => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "IA indisponível" }) }));
+    await pa.click('.tabs [data-t="for"]'); await pa.fill("#fx-txt", "Troca de vedação R$ 60"); await pa.click("#fx-ai");
+    await pa.waitForFunction(() => document.querySelectorAll("#fx-list .fx-row").length === 3);
+    ok(/jeito simples/.test(await pa.textContent("#fx-msg")) && money(await pa.textContent("#tt")) === 830, "Se a IA falhar, organiza sem IA e avisa");
+    await pa.unroute("**/api/ai/lines");
+    await pa.click("#fx-add"); await sleep(100);
+    ok(await pa.isVisible("#fx-list .fx-row.nov") && /sem valor/.test(await pa.textContent("#fx-msg")), "Linha em branco sem valor fica destacada e avisa");
+    await pa.click("#fx-list .fx-row.nov .fx-x"); await sleep(100);
+    ok((await pa.locator("#fx-list .fx-row").count()) === 3, "Remover linha funciona");
+    const ra = await pa.request.post(BASE + "/api/ai/lines", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { text: "box 450" } });
+    const nc = await b.newContext(), rn = await nc.request.post(BASE + "/api/ai/lines", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { text: "box 450" } }); await nc.close();
+    ok(ra.status() === 503 && (rn.status() === 401 || rn.status() === 403), "Rota da IA exige login (" + rn.status() + ") e responde sem IA ligada (" + ra.status() + ")");
+    await pa.click('.tabs [data-t="txt"]'); await pa.click("#novo"); await sleep(200);
+  }
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
   await pb.evaluate(() => syncNow()); await sleep(1200);
   await pb.click('nav [data-v="pre"]');

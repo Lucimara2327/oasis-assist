@@ -200,6 +200,27 @@ function cleanAiOutput(raw) {
   return { itens, duvidas };
 }
 
+const AI_LINES_PROMPT = `Você ajuda uma vidraçaria (Oásis Vidros, Bahia) a montar um documento (orçamento, pedido ou recibo). Recebe um texto livre, informal e às vezes com erros, com serviços e produtos. Transforme em linhas para o documento.
+Responda SOMENTE com JSON, sem texto antes ou depois, neste formato:
+{"linhas":[{"d":"Instalação de box de vidro temperado 8 mm","q":1,"v":450}]}
+Regras:
+- d: descrição clara e curta do serviço ou produto, como deve aparecer no documento. Corrija a ortografia, primeira letra maiúscula. Mantenha medidas, cores e detalhes que o texto informar. Não coloque preço nem quantidade na descrição.
+- q: quantidade (número inteiro). Se não for dita, use 1.
+- v: valor UNITÁRIO em reais, como número (ex.: 1250.5). Use só valores que estão no texto. Se o texto der o total de várias unidades (ex.: "2 espelhos por 300"), divida pela quantidade. Se não houver valor, use 0. NUNCA invente preço.
+- Cada serviço ou produto vira uma linha. Ignore cumprimentos, telefone, endereço e conversa.
+- No máximo 30 linhas.`;
+function cleanAiLines(raw) {
+  let o = raw;
+  if (typeof o === "string") { const m = o.match(/\{[\s\S]*\}/); try { o = JSON.parse(m ? m[0] : o); } catch { o = {}; } }
+  const L = Array.isArray(o && o.linhas) ? o.linhas : [];
+  return L.slice(0, 30).map(x => {
+    const d = String((x && x.d) || "").replace(/[<>{}\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    let q = Math.round(Number(x && x.q)); if (!(q >= 1 && q <= 999)) q = 1;
+    let v = Number(typeof (x && x.v) === "string" ? x.v.replace(/\./g, "").replace(",", ".") : x && x.v); if (!(v >= 0 && v <= 1e6)) v = 0;
+    return { d, q, v: Math.round(v * 100) / 100 };
+  }).filter(x => x.d);
+}
+
 const PAY_KINDS = ["entrada", "parcela", "pagamento"];
 const PAY_STATUS = ["pendente", "pago", "cancelado"];
 const PAY_METHODS = ["", "pix", "dinheiro", "cartao_credito", "cartao_debito", "transferencia", "boleto", "cheque", "outro"];
@@ -871,6 +892,21 @@ async function api(req, env, url) {
     const out = cleanAiOutput(r && r.response !== undefined ? r.response : r);
     if (!out.itens.length && !out.duvidas.length) throw new HttpError(502, "A IA não conseguiu entender esta mensagem.");
     return json(out);
+  }
+
+  // serviços livres para o PDF: a IA só organiza o texto em linhas (descrição, quantidade, valor informado)
+  if (p === "/api/ai/lines" && m === "POST") {
+    const b = await body(req);
+    const text = str(b.text, 3000, true, "texto");
+    if (!env.AI) throw new HttpError(503, "A IA não está ativada neste servidor.");
+    await rateLimit(env, "ai:" + user.id, 60, 60 * 60 * 1000);
+    let r;
+    try {
+      r = await env.AI.run(AI_MODEL, { messages: [{ role: "system", content: AI_LINES_PROMPT }, { role: "user", content: 'Texto:\n"""\n' + text.replace(/"""/g, '"') + '\n"""' }], max_tokens: 900, temperature: 0.1 });
+    } catch (e) { throw new HttpError(502, "A IA não respondeu agora. Tente de novo ou use sem IA."); }
+    const out = cleanAiLines(r && r.response !== undefined ? r.response : r);
+    if (!out.length) throw new HttpError(502, "A IA não encontrou serviços neste texto.");
+    return json({ linhas: out });
   }
 
   if ((mm = p.match(/^\/api\/payments\/([^/]+)$/))) {

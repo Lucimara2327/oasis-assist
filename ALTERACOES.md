@@ -134,3 +134,8 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - **Menu de baixo** (celular): Início, Orçamentos, **+**, Agenda, Clientes. O **+** abre "Criar": novo orçamento, agendar, novo cliente e registrar pagamento. Se houver um orçamento aberto, aparece "Continuar orçamento".
 - No topo: 🔔 abre os avisos no celular e ☰ abre o resto (WhatsApp, Financeiro, Preços, Ajustes).
 - No computador, o menu lateral continua com tudo e ganhou o botão **Criar** no alto.
+
+## Serviços para o PDF (sem cálculo)
+- Na aba **PDFs** há o card **📝 Serviços para o PDF**: escreva ou cole os serviços (ex.: "Instalação de box 450", "2 espelhos 300 cada") e toque em **✨ Organizar com IA** ou **+ Adicionar sem IA**. Cada serviço vira uma linha com descrição, quantidade e valor de cada, que dá para corrigir na hora.
+- Os serviços saem no PDF formal e no simples, na mensagem do WhatsApp e somam no total (o desconto vale para tudo). Ficam salvos junto com o orçamento.
+- A IA só organiza o texto: **não inventa preço**. Linha sem valor fica destacada em amarelo. Se a IA não responder, o sistema organiza do jeito simples e avisa.
