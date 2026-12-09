@@ -210,3 +210,12 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Card da IA com ícone e texto mais curto.
 - "Dados do PDF formal" e "Opções do PDF simples" agrupados, com os campos lado a lado (dá menos rolagem no celular).
 - Cartão "Gerar PDF" no fim com os dois botões juntos (formal e simples), sempre à vista, cada um com uma linha explicando a diferença.
+
+## Calculadora com visual novo (prévia aprovada — o cálculo não mudou)
+- Título "Novo orçamento" ou "Orçamento #N" com a situação (Rascunho, Aguardando, Aprovado…); lixeira no canto para começar outro.
+- Cliente com as iniciais; Mensagem e Manual em dois botões grandes.
+- Leitura da mensagem resumida: faixa verde "Entendi N itens" (toque para ver os detalhes completos) e faixa amarela com o que o sistema supôs, para confirmar com o cliente.
+- Itens com ícone colorido por tipo (box, porta, janela, espelho…), quantidade, aviso "confirmar" quando algo foi suposto, e links Cálculo / Editar / Remover.
+- "Local e observações" e "Desconto" como linhas de um cartão.
+- Perguntas para o cliente: título com a quantidade, mensagem recolhida em "Ver a mensagem" e botão novo "Enviar no WhatsApp".
+- No celular, a barra do total fica fixa embaixo com "Gerar" e "Salvar" sempre à mão.

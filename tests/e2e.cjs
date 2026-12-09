@@ -54,6 +54,10 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok(/R\$/.test(tt) && tt !== "R$ 0,00", "Mensagem interpretada, total: " + tt.replace(/\s/g, " "));
   ok((await pa.textContent("#its")).includes("vidro do box incolor"), "Box mostra a cor do vidro na descrição");
   ok(!(await pa.textContent("#notas")).includes("pergunte o modelo"), "Box não pede mais o tipo de abertura");
+  ok(/Entendi 3 itens/.test(await pa.textContent("#notas .c3-ok summary")) && (await pa.textContent("#notas")).includes("✅ Box de banheiro") && /assumi/.test(await pa.textContent("#notas .c3-sup")), "Leitura resumida: 'Entendi 3 itens' + o que foi suposto (detalhes completos continuam lá)");
+  ok((await pa.locator("#its .c3-it .c3-ic").count()) === 3 && (await pa.locator("#its .c3-cf").count()) >= 1 && /Novo orçamento/.test(await pa.textContent(".c3-hd h1")) && /Rascunho/.test(await pa.textContent("#c3-st")), "Calculadora: título com situação, itens com ícone e aviso 'confirmar'");
+  ok(await pa.evaluate(() => { const b = document.querySelector(".c3-bar"), r = b.getBoundingClientRect(); return getComputedStyle(b).position === "fixed" && r.bottom < innerHeight - 60 && /3 itens/.test(b.textContent); }) && await pa.isVisible("#c3-qwa") && /perguntas? para o cliente/.test(await pa.textContent("#c3-qn")), "Total fixo embaixo com 'Gerar' sempre à mão; perguntas com 'Enviar no WhatsApp'");
+  await pa.evaluate(() => scrollTo(0, 0)); await pa.screenshot({ path: SHOTS + "/calc-novo.png" });
   await pa.click('.tabs [data-t="man"]'); await pa.selectOption("#mp", "box");
   ok((await pa.isVisible("#mc")) && !(await pa.isVisible("#me")) && !(await pa.isVisible("#mj")), "Box no manual: só cor do vidro (sem espessura e sem jateado)");
   await pa.selectOption("#mp", "abrir"); ok(await pa.isVisible("#me"), "Porta de abrir continua com espessura");
