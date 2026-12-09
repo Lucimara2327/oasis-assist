@@ -515,6 +515,23 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
     ok(await pa.isVisible("#fx-list .fx-row.nov") && /sem valor/.test(await pa.textContent("#fx-msg")), "Linha em branco sem valor fica destacada e avisa");
     await pa.click("#fx-list .fx-row.nov .fx-x"); await sleep(100);
     ok((await pa.locator("#fx-list .fx-row").count()) === 3, "Remover linha funciona");
+    // a IA também preenche os dados do documento
+    await pa.route("**/api/ai/lines", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ linhas: [{ d: "Troca de roldana", q: 4, v: 25 }], doc: { tipo: "rec", cliente: "Joana Recibo", telefone: "(75) 98888-7777", endereco: "Rua das Flores, 10", bairro: "Centro", cidade: "Feira de Santana", cep: "", email: "", condicoes: "Cartão de crédito em 4x", pagamento: "cartao" } }) }));
+    await pa.fill("#fx-txt", "recibo pra joana, rua das flores 10 centro feira, troquei 4 roldanas 25 cada, pagou 4x no cartao"); await pa.click("#fx-ai");
+    await pa.waitForFunction(() => document.querySelectorAll("#fx-list .fx-row").length === 4);
+    const fv = await pa.evaluate(() => ({ cli: $("cli").value, fone: $("fone").value, end: $("fend").value, bai: $("fbai").value, cid: $("fcid").value, con: $("fcon").value, pg: $("pg").value, t: $("dtipo").value }));
+    ok(fv.cli === "Joana Recibo" && fv.fone === "(75) 98888-7777" && fv.end === "Rua das Flores, 10" && fv.bai === "Centro" && fv.cid === "Feira de Santana" && fv.con === "Cartão de crédito em 4x" && fv.pg === "Cartão" && fv.t === "rec", "IA preenche cliente, telefone, endereço, condições, pagamento e tipo (" + JSON.stringify(fv) + ")");
+    ok(/preenchi Cliente, Telefone, Endereço/.test(await pa.textContent("#fx-msg")) && /Tipo: Recibo/.test(await pa.textContent("#fx-msg")), "Mensagem diz o que foi preenchido");
+    ok(await pa.isVisible("#fx-gf") && await pa.isVisible("#fx-gs"), "Botões de gerar PDF aparecem no card");
+    const [dsr] = await Promise.all([pa.waitForEvent("download"), pa.click("#fx-gs")]);
+    const tsr = await rd(dsr); ok(/^Pedido-Joana-Recibo/.test(dsr.suggestedFilename()) || /Recibo/.test(dsr.suggestedFilename()), "PDF simples gerado pelo card: " + dsr.suggestedFilename());
+    ok(/RECIBO/.test(tsr) && /Condi/.test(tsr) && /4x/.test(tsr) && /Joana Recibo/.test(tsr), "PDF simples sai como recibo, com cliente e condições");
+    const [dfr] = await Promise.all([pa.waitForEvent("download"), pa.click("#fx-gf")]);
+    const tfr = await rd(dfr); ok(/RECIBO/.test(tfr) && /Rua das Flores, 10/.test(tfr) && /4x/.test(tfr), "PDF formal sai como recibo, com endereço e condições");
+    await pa.unroute("**/api/ai/lines");
+    const pd = await pa.evaluate(() => fxParseDoc("Cliente: Carlos Lima\nEndereço: Av. Brasil, 200\nInstalação de espelho 300\nPedido concluído\n2x no cartão"));
+    ok(pd.doc.cliente === "Carlos Lima" && pd.doc.endereco === "Av. Brasil, 200" && pd.doc.tipo === "ped" && pd.doc.condicoes === "Cartão de crédito em 2x" && pd.doc.pagamento === "cartao" && /Instalação de espelho 300/.test(pd.rest) && !/Cliente|Pedido/.test(pd.rest), "Sem IA: entende dados com rótulo (Cliente:, Endereço:), tipo e parcelas (" + JSON.stringify(pd) + ")");
+    await pa.evaluate(() => { ["fend", "fbai", "fcid", "fcon"].forEach(i => $(i).value = ""); $("dtipo").value = "orc"; });
     const ra = await pa.request.post(BASE + "/api/ai/lines", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { text: "box 450" } });
     const nc = await b.newContext(), rn = await nc.request.post(BASE + "/api/ai/lines", { headers: { "x-oasis": "1", "content-type": "application/json" }, data: { text: "box 450" } }); await nc.close();
     ok(ra.status() === 503 && (rn.status() === 401 || rn.status() === 403), "Rota da IA exige login (" + rn.status() + ") e responde sem IA ligada (" + ra.status() + ")");

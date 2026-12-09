@@ -200,18 +200,42 @@ function cleanAiOutput(raw) {
   return { itens, duvidas };
 }
 
-const AI_LINES_PROMPT = `Você ajuda uma vidraçaria (Oásis Vidros, Bahia) a montar um documento (orçamento, pedido ou recibo). Recebe um texto livre, informal e às vezes com erros, com serviços e produtos. Transforme em linhas para o documento.
+const AI_LINES_PROMPT = `Você ajuda uma vidraçaria (Oásis Vidros, Bahia) a montar um documento (orçamento, pedido concluído ou recibo). Recebe um texto livre, informal e às vezes com erros, com os dados do cliente e os serviços e produtos. Separe os DADOS DO DOCUMENTO e as LINHAS de serviços.
 Responda SOMENTE com JSON, sem texto antes ou depois, neste formato:
-{"linhas":[{"d":"Instalação de box de vidro temperado 8 mm","q":1,"v":450}]}
-Regras:
-- d: descrição clara e curta do serviço ou produto, como deve aparecer no documento. Corrija a ortografia. Só a primeira letra da descrição é maiúscula (ex.: "Instalação de box fumê 1,40 x 1,90", e não "Instalação De Box Fumê"). Quando o texto conta o que foi feito, descreva o serviço (ex.: "troquei 4 roldanas" → "Troca de roldana"). Mantenha medidas, cores e detalhes que o texto informar. Não coloque preço nem quantidade na descrição.
+{"doc":{"tipo":"rec","cliente":"Maria Souza","telefone":"(75) 98888-1234","endereco":"Rua das Flores, 10","bairro":"Centro","cidade":"Feira de Santana","cep":"","email":"","condicoes":"Cartão de crédito em 4x","pagamento":"cartao"},"linhas":[{"d":"Instalação de box de vidro temperado 8 mm","q":1,"v":450}]}
+Regras do "doc" (use "" quando o texto não disser; NUNCA invente):
+- tipo: "rec" se for recibo (ex.: "recibo", "recebi", "já pagou", "quitado"); "ped" se for pedido concluído (ex.: "pedido concluído", "serviço concluído", "instalado e entregue"); "orc" se pedir orçamento; senão "".
+- cliente: nome da pessoa ou empresa cliente (não é o nome da vidraçaria). Primeiras letras maiúsculas.
+- telefone, endereco (rua e número), bairro, cidade, cep, email: só se estiverem no texto.
+- condicoes: como vai pagar, curto e claro. Ex.: "Cartão de crédito em 4x", "50% de entrada e o restante na entrega", "À vista no PIX", "Pago no dinheiro".
+- pagamento: "pix", "dinheiro" ou "cartao" se o texto disser a forma; senão "".
+Regras das "linhas":
+- d: descrição clara e curta do serviço ou produto, como deve aparecer no documento. Corrija a ortografia. Só a primeira letra da descrição é maiúscula (ex.: "Instalação de box fumê 1,40 x 1,90", e não "Instalação De Box Fumê"). Quando o texto conta o que foi feito, descreva o serviço (ex.: "troquei 4 roldanas" → "Troca de roldana"). Mantenha medidas, cores e detalhes. Não coloque preço nem quantidade na descrição.
 - q: quantidade (número inteiro). Se não for dita, use 1.
-- v: valor UNITÁRIO em reais, como número (ex.: 1250.5). Use só valores que estão no texto. Se o texto der o total de várias unidades (ex.: "2 espelhos por 300"), divida pela quantidade. Se não houver valor, use 0. NUNCA invente preço.
-- Cada serviço ou produto vira uma linha. Ignore cumprimentos, telefone, endereço e conversa.
+- v: valor UNITÁRIO em reais, como número (ex.: 1250.5). Use só valores que estão no texto. Se o texto der o total de várias unidades (ex.: "2 espelhos por 300"), divida pela quantidade. Se não houver valor, use 0. NUNCA invente preço. Parcelas ("4x de 100") não são serviços.
+- Nome, telefone, endereço e forma de pagamento NÃO viram linhas. Ignore cumprimentos e conversa.
 - No máximo 30 linhas.`;
-function cleanAiLines(raw) {
+function aiJson(raw) {
   let o = raw;
   if (typeof o === "string") { const m = o.match(/\{[\s\S]*\}/); try { o = JSON.parse(m ? m[0] : o); } catch { o = {}; } }
+  return o && typeof o === "object" ? o : {};
+}
+function cleanAiDoc(raw) {
+  const d = aiJson(raw).doc || {}, t = (v, n) => String(v == null ? "" : v).replace(/[<>{}\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+  const o = {
+    tipo: ["orc", "ped", "rec"].includes(d.tipo) ? d.tipo : "",
+    cliente: t(d.cliente, 80), telefone: t(d.telefone, 20).replace(/[^\d()+\- ]/g, "").trim(),
+    endereco: t(d.endereco, 120), bairro: t(d.bairro, 60), cidade: t(d.cidade, 60),
+    cep: t(d.cep, 9).replace(/[^\d-]/g, ""), email: t(d.email, 80), condicoes: t(d.condicoes, 120),
+    pagamento: ["pix", "dinheiro", "cartao"].includes(d.pagamento) ? d.pagamento : ""
+  };
+  if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) o.email = "";
+  if (o.telefone.replace(/\D/g, "").length < 8) o.telefone = "";
+  if (o.cep.replace(/\D/g, "").length !== 8) o.cep = "";
+  return o;
+}
+function cleanAiLines(raw) {
+  const o = aiJson(raw);
   const L = Array.isArray(o && o.linhas) ? o.linhas : [];
   return L.slice(0, 30).map(x => {
     let d = String((x && x.d) || "").replace(/[<>{}\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
@@ -903,11 +927,11 @@ async function api(req, env, url) {
     await rateLimit(env, "ai:" + user.id, 60, 60 * 60 * 1000);
     let r;
     try {
-      r = await env.AI.run(AI_MODEL, { messages: [{ role: "system", content: AI_LINES_PROMPT }, { role: "user", content: 'Texto:\n"""\n' + text.replace(/"""/g, '"') + '\n"""' }], max_tokens: 900, temperature: 0.1 });
+      r = await env.AI.run(AI_MODEL, { messages: [{ role: "system", content: AI_LINES_PROMPT }, { role: "user", content: 'Texto:\n"""\n' + text.replace(/"""/g, '"') + '\n"""' }], max_tokens: 1200, temperature: 0.1 });
     } catch (e) { throw new HttpError(502, "A IA não respondeu agora. Tente de novo ou use sem IA."); }
-    const out = cleanAiLines(r && r.response !== undefined ? r.response : r);
-    if (!out.length) throw new HttpError(502, "A IA não encontrou serviços neste texto.");
-    return json({ linhas: out });
+    const raw = r && r.response !== undefined ? r.response : r, out = cleanAiLines(raw), doc = cleanAiDoc(raw);
+    if (!out.length && !Object.values(doc).some(Boolean)) throw new HttpError(502, "A IA não encontrou serviços nem dados neste texto.");
+    return json({ linhas: out, doc });
   }
 
   if ((mm = p.match(/^\/api\/payments\/([^/]+)$/))) {
