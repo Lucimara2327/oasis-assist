@@ -335,6 +335,19 @@ dialog.wa-dlg .wa-b.has-pic small{margin:2px 4px 0 auto}
 .push-cta:hover{background:rgba(127,127,127,.1)}.push-cta:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .push-cta.on{border-style:solid;opacity:.85}.push-cta.on span:first-child::after{content:" ✓"}
 ol.steps{padding-left:1.3em;margin:8px 0}ol.steps li{margin:6px 0}
+/* card de desconto do orçamento */
+.dsc-card{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(127,127,127,.06)}
+.dsc-card.has{border-color:var(--acc)}
+.dsc-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.dsc-row label{margin:0;flex:1 1 auto;font-weight:600;white-space:nowrap}
+.dsc-row input#dsv{width:92px;flex:none;margin:0;text-align:right;min-height:40px}
+.dsc-card .seg{display:flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.dsc-card .seg button{all:unset;cursor:pointer;min-width:40px;min-height:40px;display:grid;place-items:center;font-weight:700;font-size:.9rem;color:var(--mute)}
+.dsc-card .seg button.on{background:var(--acc);color:var(--ai,#fff)}
+.dsc-card .seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.dsc-info{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.85rem;color:var(--mute)}
+.dsc-info:not(:empty){margin-top:6px}.dsc-info.err{color:#e57373}
+.dsc-info .dsc-v{color:var(--acc);font-weight:700}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -465,7 +478,7 @@ ol.steps{padding-left:1.3em;margin:8px 0}ol.steps li{margin:6px 0}
 </div>
 </div><div id="flow"><div class="card"><h2 style="margin-top:0">Itens do orçamento</h2><div id="its"></div><div class="svcd"><label for="sloc">Local de instalação</label><input id="sloc" maxlength="120" autocomplete="off" placeholder="Ex.: banheiro da suíte, 2º andar"><label for="sobs">Observações</label><textarea id="sobs" maxlength="500" style="min-height:64px" placeholder="Ex.: cliente prefere instalação pela manhã"></textarea></div>
 <input id="tp" type="hidden" value="0">
-<div id="avs" style="margin-top:8px"></div>
+<div id="avs" style="margin-top:8px"></div><div class="dsc-card" id="dsc-card"><div class="dsc-row"><label for="dsv">🏷️ Desconto</label><input id="dsv" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="10" aria-describedby="dsc-info"><div class="seg" role="group" aria-label="Tipo de desconto"><button type="button" data-dst="%" aria-pressed="true">%</button><button type="button" data-dst="R$" aria-pressed="false">R$</button></div><input type="hidden" id="dst" value="%"></div><div class="dsc-info" id="dsc-info" aria-live="polite"></div></div>
 <div class="tot"><span>Total</span><span id="tt">R$ 0,00</span></div>
 <button id="ger">📋 Gerar orçamento</button><button class="s" id="sdraft">💾 Salvar rascunho</button><button class="s" id="novo">Novo orçamento (limpar tudo)</button></div>
 <div class="card" id="qc" style="display:none"><h2 style="margin-top:0">❓ Perguntas para o cliente</h2><p class="note">Faltam estas informações para o orçamento ficar certo. Copie e envie no WhatsApp.</p><pre id="qt"></pre><button id="qcp">Copiar perguntas</button><button class="s" id="qclr">Limpar perguntas da mensagem</button></div>
@@ -673,12 +686,12 @@ function gerar(){var r=render();if(!items.length)return;
  if(!qOff&&qs().length&&!confirm("Ainda há perguntas pendentes para o cliente (algum dado foi assumido). Gerar o orçamento mesmo assim?"))return;
  var t="ORÇAMENTO — OÁSIS VIDRAÇARIA\nData: "+HOJE+($("cli").value.trim()?"\nCliente: "+$("cli").value.trim():"")+"\n\n";
  items.forEach(function(it,i){t+=(i+1)+") "+desc(it)+"\n   "+brl(calc(it,C).venda)+"\n"});
- if(r.tp)t+="\nTransporte: "+brl(r.tp);
+ if(r.tp)t+="\nTransporte: "+brl(r.tp);if(r.dsc)t+="\nSubtotal: "+brl(r.sub)+"\n"+dscLbl(r)+": - "+brl(r.dsc);
  var sv0=svcTxt();if(sv0.length)t+="\n"+sv0.join("\n");t+="\n\nTOTAL: "+brl(r.T);var pi=payInfo(r);if(pi.fp)t+="\nForma de pagamento: "+pi.fp;if(pi.av)t+="\nÀ vista ("+C.p.avista+"% de desconto): "+brl(pi.av);
  if(r.pend)t+="\n* Valores sujeitos a confirmação.";
  var cl=$("cli").value.trim(),w="Olá"+(cl?", "+cl:"")+"! 😊 Segue o orçamento da *Oásis Vidraçaria*:\n\n";
  items.forEach(function(it,i){w+=(i+1)+") "+desc(it)+"\n   *"+brl(calc(it,C).venda)+"*\n"});
- if(r.tp)w+="\nTransporte: "+brl(r.tp);
+ if(r.tp)w+="\nTransporte: "+brl(r.tp);if(r.dsc)w+="\nSubtotal: "+brl(r.sub)+"\n"+dscLbl(r)+": - "+brl(r.dsc);
  var sv1=svcTxt();if(sv1.length)w+="\n"+sv1.join("\n")+"\n";w+="\n*Total: "+brl(r.T)+"*";if(pi.fp)w+="\nForma de pagamento: "+pi.fp;if(pi.av)w+="\n*À vista ("+C.p.avista+"% de desconto): "+brl(pi.av)+"*";if(r.pend)w+="\n_Valores sujeitos a confirmação._";
  w+="\n\nQualquer dúvida, estou à disposição! 🙏";lastWa=w;$("wt").textContent=w;
  lastTxt=t;$("ot").textContent=t;$("out").style.display="block";$("out").scrollIntoView({behavior:"smooth",block:"nearest"})}
@@ -804,12 +817,12 @@ function printDoc(kind,auto){var r=render();
    "<tr><td>"+(it.prod==="espelho"?"Sem acréscimo (espelho)":"Acréscimo de "+C.p.acr+"%")+'</td><td class="v">'+brl(o.acr)+"</td></tr>"+
    '<tr class="t"><td>Preço final do item</td><td class="v">'+brl(o.venda)+"</td></tr></table>"+
    o.warn.map(function(w){return'<div class="m">⚠ '+esc(w)+"</div>"}).join("")});
-  b+='<h2>Total</h2><table><tr><td>Soma dos itens</td><td class="v">'+brl(sub)+"</td></tr>"+(tp?'<tr><td>Transporte (sem acréscimo)</td><td class="v">'+brl(tp)+"</td></tr>":"")+'<tr class="t"><td>TOTAL</td><td class="v">'+brl(r.T)+"</td></tr></table>"}
+  b+='<h2>Total</h2><table><tr><td>Soma dos itens</td><td class="v">'+brl(sub)+"</td></tr>"+(tp?'<tr><td>Transporte (sem acréscimo)</td><td class="v">'+brl(tp)+"</td></tr>":"")+(r.dsc?"<tr><td>"+esc(dscLbl(r))+'</td><td class="v">- '+brl(r.dsc)+"</td></tr>":"")+'<tr class="t"><td>TOTAL</td><td class="v">'+brl(r.T)+"</td></tr></table>"}
  else{var f=kind==="formal",cs=f?3:2;
   b+="<table><tr><th>#</th><th>Descrição</th>"+(f?"<th>Qtd</th>":"")+'<th class="v">Valor</th></tr>';
   items.forEach(function(it,i){b+="<tr><td>"+(i+1)+"</td><td>"+esc(f?desc(it).replace(/ — qtd \d+$/,""):desc(it))+"</td>"+(f?"<td>"+it.q+"</td>":"")+'<td class="v">'+brl(os[i].venda)+"</td></tr>"});
   if(tp)b+='<tr><td colspan="'+cs+'">Transporte</td><td class="v">'+brl(tp)+"</td></tr>";
-  b+='<tr class="t"><td colspan="'+cs+'">TOTAL</td><td class="v">'+brl(r.T)+"</td></tr></table>"}
+  if(r.dsc)b+='<tr><td colspan="'+cs+'">'+esc(dscLbl(r))+'</td><td class="v">- '+brl(r.dsc)+"</td></tr>";b+='<tr class="t"><td colspan="'+cs+'">TOTAL</td><td class="v">'+brl(r.T)+"</td></tr></table>"}
  var pi=payInfo(r);if(pi.fp||pi.av)b+='<p class="m">'+(pi.fp?"Forma de pagamento: "+esc(pi.fp)+". ":"")+(pi.av?"À vista ("+C.p.avista+"% de desconto): "+brl(pi.av)+".":"")+"</p>";
  if(r.pend&&kind!=="calc")b+='<p class="m">* Valores sujeitos a confirmação.</p>';
  
@@ -903,7 +916,7 @@ function pdfSimples(r){
  d.fill(28,y,364,20,FL,LN,1);["Quantidade","Produto","Cód","Total R$"].forEach(function(t,i){d.text(t,xs[i]+cw[i]/2,y+13.5,8.5,1,BL,"c")});
  y+=20;
  items.forEach(function(it){rows.push([String(it.q),desc(it).replace(/ — qtd \d+$/,""),calc(it,C).venda,icoOf(it)])});
- if(r.tp)rows.push(["","Transporte",r.tp]);
+ if(r.tp)rows.push(["","Transporte",r.tp]);if(r.dsc)rows.push(["",dscLbl(r),-r.dsc]);
  rows.forEach(function(x){var ic=x[3],L=wrap(x[1],cw[1]-10-(ic?30:0),8.5,0),h=Math.max(ic?30:22,L.length*10+8),k;
   for(k=0;k<4;k++)d.fill(xs[k],y,cw[k],h,null,LN,1);
   d.text(x[0],xs[0]+cw[0]/2,y+h/2+3,8.5,0,IK,"c");L.forEach(function(t,i){d.text(t,xs[1]+5+(ic?30:0),y+(h-L.length*10)/2+8+i*10,8.5,0,IK)});if(ic)ico(d,ic,xs[1]+4,y+(h-24)/2,24,24);d.text(m2(x[2]),xs[3]+cw[3]-6,y+h/2+3,8.5,0,IK,"r");
@@ -945,9 +958,11 @@ function pdfFormal(r){
   trow(c1,[p[0],p.slice(1).join("\n"),q.length<2?"0"+q:q,brl(R2(o.venda/it.q)),brl(o.venda)],["l","l","c","r","r"],{ic:icoOf(it),h:40})});
  if(r.tp){sum+=r.tp;trow(c1,["Transporte","","","",brl(r.tp)],["l","l","c","r","r"],{h:34})}
  sum=R2(sum);y+=28;
- var fre=nm(V("ffre")),out=nm(V("fouv")),ts=R2(sum+fre+out),dsc=pi.av?R2(ts*C.p.avista/100):0,tf=R2(ts-dsc);
+ var fre=nm(V("ffre")),out=nm(V("fouv")),ts=R2(sum+fre+out),od=r.dsc||0,base=R2(ts-od),dsc=pi.av?R2(base*C.p.avista/100):0,tf=R2(base-dsc);
  // só as caixas com valor; TOTAL FINAL sempre aparece
- var B=[];if(fre)B.push(["FRETE",brl(fre)]);if(out)B.push(["OUTROS(CÓD)",brl(out)]);if(dsc){B.push(["DESCONTO","À vista ("+C.p.avista+"%)\n- "+brl(dsc)]);B.push(["TOTAL SEM DESCONTO",brl(ts)])}
+ var B=[];if(fre)B.push(["FRETE",brl(fre)]);if(out)B.push(["OUTROS(CÓD)",brl(out)]);
+ if(od&&dsc)B.push(["DESCONTOS",(r.dscP?fm(r.dscP)+"%":"")+(r.dscP?" + ":"")+"à vista "+C.p.avista+"%\n- "+brl(R2(od+dsc))]);else if(od)B.push(["DESCONTO",(r.dscP?fm(r.dscP)+"%\n":"")+"- "+brl(od)]);else if(dsc)B.push(["DESCONTO","À vista ("+C.p.avista+"%)\n- "+brl(dsc)]);
+ if(od||dsc)B.push(["TOTAL SEM DESCONTO",brl(ts)]);
  B.push([dt.k==="rec"?"VALOR RECEBIDO":"TOTAL FINAL",brl(tf)]);
  var bw=B.length===1?200:W/B.length,bx0=B.length===1?M+W-bw:M,last=B.length-1;
  var LL=B.map(function(b){return wrap(b[0],bw-10,7.5,1)}),VL=B.map(function(b,i){return wrap(b[1],bw-10,9.5,i===last)}),bh=Math.max(54,Math.max.apply(null,LL.map(function(z,i){return z.length*9+VL[i].length*12+22})));
@@ -963,6 +978,25 @@ function pdfFormal(r){
  if(dt.k==="ped"){y+=22;para("Declaro que recebi os produtos e serviços descritos acima, instalados e em perfeito estado.");
   y+=36;ens(30);d.ln(M+120,y,M+W-120,y,"#8a8a8a",0.7);d.text("Assinatura do cliente"+(V("cli")?" — "+V("cli"):""),M+W/2,y+12,8.5,0,IK,"c");y+=20}
  foot();return d.finish()}
+/* ---------- Desconto do orçamento (card 🏷️): calcula sozinho a cada mudança ---------- */
+function dscLbl(r){return"Desconto"+(r.dscP?" ("+fm(r.dscP)+"%)":"")}
+function dscType(){var t=$("dst").value;return t==="R$"?"R$":"%"}
+var _render0=render;render=function(){var r=_render0(),v=nm($("dsv").value),pc=dscType()==="%",sub=r.T,d=0,info=$("dsc-info"),card=$("dsc-card"),msg="";
+ if(!(v>0))v=0;
+ if(pc&&v>100){msg="O desconto não pode passar de 100%.";v=0}
+ if(!pc&&v>sub&&sub>0){msg="O desconto é maior que o total ("+brl(sub)+").";v=0}
+ d=v?R2(pc?sub*v/100:v):0;if(d>sub)d=sub;
+ r.sub=sub;r.dsc=d;r.dscP=pc&&d?v:0;r.T=R2(sub-d);
+ $("tt").textContent=brl(r.T);
+ document.querySelectorAll("#dsc-card [data-dst]").forEach(function(b){var on=b.getAttribute("data-dst")===dscType();b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false")});
+ card.classList.toggle("has",d>0);
+ info.className="dsc-info"+(msg?" err":"");
+ info.innerHTML=msg?esc(msg):d>0?'<span>Sem desconto: <s>'+brl(sub)+'</s></span><span class="dsc-v">− '+brl(d)+(pc?"":" ("+fm(R2(d/sub*100))+"%)")+"</span>":"";
+ return r};
+(function(){var i=$("dsv");if(!i)return;
+ i.addEventListener("input",function(){var v=i.value.replace(/[^\d.,]/g,"");if(v!==i.value)i.value=v;render()});
+ document.querySelectorAll("#dsc-card [data-dst]").forEach(function(b){b.onclick=function(){$("dst").value=b.getAttribute("data-dst");render();i.focus()}});
+ $("novo").addEventListener("click",function(){if(!items.length){i.value="";$("dst").value="%";render()}})})();
 function pdfA4(kind,r){
  var d=Doc(595,842,false),M=40,y=40,pi=payInfo(r),cl=$("cli").value.trim(),fn=$("fone").value.trim(),cal=kind==="calc",BL="#2f5f8f",FL="#cddaea",LN="#2f66a0",IK="#222222",cw=[28,325,52,110];
  function ens(h){if(y+h>800){d.page();y=40}}
@@ -990,7 +1024,7 @@ function pdfA4(kind,r){
  else{trow(["#","Descrição","Qtd","Valor"],["c","l","c","r"],{f:FL,b:1});
   items.forEach(function(it,i){trow([String(i+1),desc(it).replace(/ — qtd \d+$/,""),String(it.q),brl(calc(it,C).venda)],["c","l","c","r"])});
   if(r.tp)trow(["","Transporte","",brl(r.tp)],["c","l","c","r"]);y+=10}
- line("TOTAL",brl(r.T),{b:1,sz:12,fill:FL});y+=6;
+ if(r.dsc)line(dscLbl(r),"- "+brl(r.dsc));line("TOTAL",brl(r.T),{b:1,sz:12,fill:FL});y+=6;
  if(pi.fp)line("Forma de pagamento: "+pi.fp,null,{nl:1});if(pi.av)line("À vista ("+C.p.avista+"% de desconto): "+brl(pi.av),null,{b:1,nl:1});
  svcTxt().forEach(function(s){line(s,null,{nl:1})});if(r.pend&&!cal)line("* Valores sujeitos a confirmação.",null,{sz:8.5,nl:1});
  if(!cal){y+=16;ens(40);d.text("CNPJ: "+EMP.cnpj,M+257,y,10,1,BL,"c");d.text("CONTATO: "+EMP.tel,M+257,y+15,10,1,BL,"c")}
@@ -1006,7 +1040,7 @@ function makePdf(kind,btn){var r=render();
 function printSimples(r){var pi=payInfo(r);function bx(n){return'<span class="bx'+(pi.fp===n?" on":"")+'"></span>'}
  var cl=$("cli").value.trim(),fn=$("fone").value.trim(),tp=r.tp,d=[],i,x,rows="";
  items.forEach(function(it){d.push([it.q,desc(it).replace(/ — qtd \d+$/,""),calc(it,C).venda])});
- if(tp)d.push(["","Transporte",tp]);
+ if(tp)d.push(["","Transporte",tp]);if(r.dsc)d.push(["",dscLbl(r),-r.dsc]);
  var n=Math.max(6,d.length);
  function m2(v){return v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
  for(i=0;i<n;i++){x=d[i];rows+='<tr><td class="c">'+(x?x[0]:"")+"</td><td>"+(x?esc(x[1]):"")+'</td><td></td><td class="v">'+(x?m2(x[2]):"")+"</td></tr>"}
@@ -1043,7 +1077,7 @@ upd();defPux();cfgRows();render();showSaved();
 var TZ="America/Bahia",ME=null,CQ=null,VIEW="home",QFILTER="todos",AFILTER="prox";
 var DB=null,OUT=[],CONFLICTS=[],SYNCING=false,ONLINE=navigator.onLine,LASTSYNC=0,TIMER=null,PRICE_T=null;
 var CACHE_KEY="oa_cache_v1",OUT_KEY="oa_outbox_v1",ME_KEY="oa_me";
-var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg","dtipo"];
+var QF=["sloc","sobs","cli","fone","pg","av","fcli","ftel","fend","fbai","fcid","fcep","fcon","fmail","fven","ffpc","ffre","fouv","fav","tp","msg","dtipo","dsv","dst"];
 var ST={rascunho:"Rascunho",enviado:"Aguardando aprovação",aprovado:"Aprovado",recusado:"Recusado",cancelado:"Cancelado"};
 
 function canEditPrices(){return !!(ME&&ME.role==="owner")}

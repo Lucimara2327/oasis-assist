@@ -17,7 +17,7 @@ function pdfSimples(r){
  d.fill(28,y,364,20,FL,LN,1);["Quantidade","Produto","Cód","Total R$"].forEach(function(t,i){d.text(t,xs[i]+cw[i]/2,y+13.5,8.5,1,BL,"c")});
  y+=20;
  items.forEach(function(it){rows.push([String(it.q),desc(it).replace(/ — qtd \d+$/,""),calc(it,C).venda,icoOf(it)])});
- if(r.tp)rows.push(["","Transporte",r.tp]);
+ if(r.tp)rows.push(["","Transporte",r.tp]);if(r.dsc)rows.push(["",dscLbl(r),-r.dsc]);
  rows.forEach(function(x){var ic=x[3],L=wrap(x[1],cw[1]-10-(ic?30:0),8.5,0),h=Math.max(ic?30:22,L.length*10+8),k;
   for(k=0;k<4;k++)d.fill(xs[k],y,cw[k],h,null,LN,1);
   d.text(x[0],xs[0]+cw[0]/2,y+h/2+3,8.5,0,IK,"c");L.forEach(function(t,i){d.text(t,xs[1]+5+(ic?30:0),y+(h-L.length*10)/2+8+i*10,8.5,0,IK)});if(ic)ico(d,ic,xs[1]+4,y+(h-24)/2,24,24);d.text(m2(x[2]),xs[3]+cw[3]-6,y+h/2+3,8.5,0,IK,"r");
@@ -59,9 +59,11 @@ function pdfFormal(r){
   trow(c1,[p[0],p.slice(1).join("\n"),q.length<2?"0"+q:q,brl(R2(o.venda/it.q)),brl(o.venda)],["l","l","c","r","r"],{ic:icoOf(it),h:40})});
  if(r.tp){sum+=r.tp;trow(c1,["Transporte","","","",brl(r.tp)],["l","l","c","r","r"],{h:34})}
  sum=R2(sum);y+=28;
- var fre=nm(V("ffre")),out=nm(V("fouv")),ts=R2(sum+fre+out),dsc=pi.av?R2(ts*C.p.avista/100):0,tf=R2(ts-dsc);
+ var fre=nm(V("ffre")),out=nm(V("fouv")),ts=R2(sum+fre+out),od=r.dsc||0,base=R2(ts-od),dsc=pi.av?R2(base*C.p.avista/100):0,tf=R2(base-dsc);
  // só as caixas com valor; TOTAL FINAL sempre aparece
- var B=[];if(fre)B.push(["FRETE",brl(fre)]);if(out)B.push(["OUTROS(CÓD)",brl(out)]);if(dsc){B.push(["DESCONTO","À vista ("+C.p.avista+"%)\n- "+brl(dsc)]);B.push(["TOTAL SEM DESCONTO",brl(ts)])}
+ var B=[];if(fre)B.push(["FRETE",brl(fre)]);if(out)B.push(["OUTROS(CÓD)",brl(out)]);
+ if(od&&dsc)B.push(["DESCONTOS",(r.dscP?fm(r.dscP)+"%":"")+(r.dscP?" + ":"")+"à vista "+C.p.avista+"%\n- "+brl(R2(od+dsc))]);else if(od)B.push(["DESCONTO",(r.dscP?fm(r.dscP)+"%\n":"")+"- "+brl(od)]);else if(dsc)B.push(["DESCONTO","À vista ("+C.p.avista+"%)\n- "+brl(dsc)]);
+ if(od||dsc)B.push(["TOTAL SEM DESCONTO",brl(ts)]);
  B.push([dt.k==="rec"?"VALOR RECEBIDO":"TOTAL FINAL",brl(tf)]);
  var bw=B.length===1?200:W/B.length,bx0=B.length===1?M+W-bw:M,last=B.length-1;
  var LL=B.map(function(b){return wrap(b[0],bw-10,7.5,1)}),VL=B.map(function(b,i){return wrap(b[1],bw-10,9.5,i===last)}),bh=Math.max(54,Math.max.apply(null,LL.map(function(z,i){return z.length*9+VL[i].length*12+22})));
@@ -77,3 +79,22 @@ function pdfFormal(r){
  if(dt.k==="ped"){y+=22;para("Declaro que recebi os produtos e serviços descritos acima, instalados e em perfeito estado.");
   y+=36;ens(30);d.ln(M+120,y,M+W-120,y,"#8a8a8a",0.7);d.text("Assinatura do cliente"+(V("cli")?" — "+V("cli"):""),M+W/2,y+12,8.5,0,IK,"c");y+=20}
  foot();return d.finish()}
+/* ---------- Desconto do orçamento (card 🏷️): calcula sozinho a cada mudança ---------- */
+function dscLbl(r){return"Desconto"+(r.dscP?" ("+fm(r.dscP)+"%)":"")}
+function dscType(){var t=$("dst").value;return t==="R$"?"R$":"%"}
+var _render0=render;render=function(){var r=_render0(),v=nm($("dsv").value),pc=dscType()==="%",sub=r.T,d=0,info=$("dsc-info"),card=$("dsc-card"),msg="";
+ if(!(v>0))v=0;
+ if(pc&&v>100){msg="O desconto não pode passar de 100%.";v=0}
+ if(!pc&&v>sub&&sub>0){msg="O desconto é maior que o total ("+brl(sub)+").";v=0}
+ d=v?R2(pc?sub*v/100:v):0;if(d>sub)d=sub;
+ r.sub=sub;r.dsc=d;r.dscP=pc&&d?v:0;r.T=R2(sub-d);
+ $("tt").textContent=brl(r.T);
+ document.querySelectorAll("#dsc-card [data-dst]").forEach(function(b){var on=b.getAttribute("data-dst")===dscType();b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false")});
+ card.classList.toggle("has",d>0);
+ info.className="dsc-info"+(msg?" err":"");
+ info.innerHTML=msg?esc(msg):d>0?'<span>Sem desconto: <s>'+brl(sub)+'</s></span><span class="dsc-v">− '+brl(d)+(pc?"":" ("+fm(R2(d/sub*100))+"%)")+"</span>":"";
+ return r};
+(function(){var i=$("dsv");if(!i)return;
+ i.addEventListener("input",function(){var v=i.value.replace(/[^\d.,]/g,"");if(v!==i.value)i.value=v;render()});
+ document.querySelectorAll("#dsc-card [data-dst]").forEach(function(b){b.onclick=function(){$("dst").value=b.getAttribute("data-dst");render();i.focus()}});
+ $("novo").addEventListener("click",function(){if(!items.length){i.value="";$("dst").value="%";render()}})})();

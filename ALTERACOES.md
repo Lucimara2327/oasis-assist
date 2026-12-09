@@ -117,3 +117,9 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Chega mesmo com o app fechado. Android: Chrome. iPhone: precisa instalar na Tela de Início (iOS 16.4+); o app explica o passo a passo.
 - Um relógio no servidor confere a agenda a cada 5 minutos. Compromisso remarcado gera aviso novo; o mesmo aviso não repete.
 - Segurança: padrão Web Push com criptografia de ponta a ponta (a mensagem só abre no aparelho) e assinatura VAPID; a chave privada fica no servidor, fora da sincronização e do backup. Só envia para serviços oficiais de aviso (Google, Apple, Mozilla, Microsoft). Ao sair, o aparelho para de receber; "Sair de todos os aparelhos" e desativar uma pessoa também desligam os avisos dela.
+
+## Desconto no orçamento
+- Card pequeno **🏷️ Desconto** logo acima do Total: digite o valor e escolha **%** ou **R$**. O total recalcula sozinho e o card mostra o valor sem desconto (riscado) e quanto foi descontado.
+- Não deixa passar de 100% nem ficar maior que o total (avisa em vermelho).
+- Entra em tudo: mensagem do WhatsApp (Subtotal, Desconto e Total), PDF simples, PDF formal (caixas DESCONTO e TOTAL SEM DESCONTO), documento de cálculo e impressão. O "preço à vista" é calculado em cima do valor já com desconto.
+- Fica salvo junto com o orçamento (o total salvo já é com desconto) e volta ao abrir. "Novo orçamento" começa sem desconto.

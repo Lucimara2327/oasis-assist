@@ -88,6 +88,14 @@ markup = rep(markup, '<details class="card" id="dform">', '<div class="card"><la
 // Telefone de contato (vai no texto, WhatsApp e PDFs)
 js = rep(js, 'function cxRows(){$("cC").innerHTML=CX.map(', 'function cxRows(){$("cC").innerHTML=CX.filter(function(x){return!x.u}).map(', "serviços da equipe têm card próprio");
 js = rep(js, 'tel:"(75) 9 8854-8387"', 'tel:"+55 75 8815-9008"', "novo telefone de contato");
+// Desconto do orçamento (card "🏷️ Desconto"): r.dsc / r.sub vêm do render() (ver src/pdfs.js); entra em todos os textos e documentos
+markup = rep(markup, '<div id="avs" style="margin-top:8px"></div>', '<div id="avs" style="margin-top:8px"></div><div class="dsc-card" id="dsc-card"><div class="dsc-row"><label for="dsv">🏷️ Desconto</label><input id="dsv" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="10" aria-describedby="dsc-info"><div class="seg" role="group" aria-label="Tipo de desconto"><button type="button" data-dst="%" aria-pressed="true">%</button><button type="button" data-dst="R$" aria-pressed="false">R$</button></div><input type="hidden" id="dst" value="%"></div><div class="dsc-info" id="dsc-info" aria-live="polite"></div></div>', "card de desconto");
+js = rep(js, 'if(r.tp)t+="\\nTransporte: "+brl(r.tp);', 'if(r.tp)t+="\\nTransporte: "+brl(r.tp);if(r.dsc)t+="\\nSubtotal: "+brl(r.sub)+"\\n"+dscLbl(r)+": - "+brl(r.dsc);', "desconto no texto");
+js = rep(js, 'if(r.tp)w+="\\nTransporte: "+brl(r.tp);', 'if(r.tp)w+="\\nTransporte: "+brl(r.tp);if(r.dsc)w+="\\nSubtotal: "+brl(r.sub)+"\\n"+dscLbl(r)+": - "+brl(r.dsc);', "desconto no WhatsApp");
+js = rep(js, 'line("TOTAL",brl(r.T),{b:1,sz:12,fill:FL});', 'if(r.dsc)line(dscLbl(r),"- "+brl(r.dsc));line("TOTAL",brl(r.T),{b:1,sz:12,fill:FL});', "desconto no PDF de cálculo");
+js = rep(js, '\'<tr class="t"><td>TOTAL</td>', '(r.dsc?"<tr><td>"+esc(dscLbl(r))+\'</td><td class="v">- \'+brl(r.dsc)+"</td></tr>":"")+\'<tr class="t"><td>TOTAL</td>', "desconto no documento de cálculo");
+js = rep(js, 'b+=\'<tr class="t"><td colspan="\'+cs+\'">TOTAL</td>', 'if(r.dsc)b+=\'<tr><td colspan="\'+cs+\'">\'+esc(dscLbl(r))+\'</td><td class="v">- \'+brl(r.dsc)+"</td></tr>";b+=\'<tr class="t"><td colspan="\'+cs+\'">TOTAL</td>', "desconto no documento impresso");
+js = rep(js, 'if(tp)d.push(["","Transporte",tp]);', 'if(tp)d.push(["","Transporte",tp]);if(r.dsc)d.push(["",dscLbl(r),-r.dsc]);', "desconto no pedido impresso");
 // Logo nos PDFs: se existirem assets/logo-400.jpg e assets/logo-256.jpg (JPEG RGB baseline), entram aqui
 {
   const f1 = root + "assets/logo-400.jpg";

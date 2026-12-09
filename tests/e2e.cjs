@@ -420,6 +420,39 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   }
   await pa.fill("#msg", "Box de vidro 1,60 x 1,90"); await pa.click("#ler"); await sleep(150);
   ok(await pa.evaluate(() => items.filter(i => i.src === "msg").every(i => i.prod === "box")), "Pedido comum de box continua sendo box");
+  // ===== Desconto no orçamento =====
+  {
+    const money = t => Number(String(t).replace(/[^\d,]/g, "").replace(",", "."));
+    const T0 = money(await pa.textContent("#tt"));
+    await pa.fill("#dsv", "10"); await sleep(100);
+    ok(Math.abs(money(await pa.textContent("#tt")) - Math.round(T0 * 90) / 100) < 0.01, "Desconto de 10% calcula sozinho: " + T0 + " → " + (await pa.textContent("#tt")).replace(/\s/g, " "));
+    ok(/Sem desconto/.test(await pa.textContent("#dsc-info")) && /−/.test(await pa.textContent("#dsc-info")), "Card mostra o valor sem desconto e quanto foi descontado");
+    await pa.click('#dsc-card [data-dst="R$"]'); await pa.fill("#dsv", "50"); await sleep(100);
+    ok(Math.abs(money(await pa.textContent("#tt")) - (T0 - 50)) < 0.01, "Desconto em R$ (50) também calcula");
+    await pa.fill("#dsv", "99999"); await sleep(100);
+    ok(/maior que o total/.test(await pa.textContent("#dsc-info")) && Math.abs(money(await pa.textContent("#tt")) - T0) < 0.01, "Desconto maior que o total avisa e não deixa o total negativo");
+    await pa.click('#dsc-card [data-dst="%"]'); await pa.fill("#dsv", "10"); await sleep(100);
+    const box = await pa.evaluate(() => ({ sw: document.documentElement.scrollWidth, r: document.querySelector("#dsc-card").getBoundingClientRect().right }));
+    ok(box.sw <= 390 && box.r <= 390, "Card de desconto cabe na tela do celular (" + JSON.stringify(box) + ")");
+    await pa.screenshot({ path: SHOTS + "/desconto.png" });
+    await pa.click("#ger"); await pa.waitForSelector("#out", { state: "visible" });
+    const wt = await pa.textContent("#wt");
+    ok(/Subtotal: R\$/.test(wt) && /Desconto \(10%\): - R\$/.test(wt) && wt.includes("*Total: " + (await pa.textContent("#tt")) + "*"), "Mensagem do WhatsApp mostra subtotal, desconto e total final");
+    const fs = require("fs"), rd = async d => fs.readFileSync(await d.path()).toString("latin1");
+    const [ds] = await Promise.all([pa.waitForEvent("download"), pa.click('.tabs [data-t="for"]').then(() => pa.click("#gsimples"))]);
+    ok(/Desconto \\?\(10%\\?\)/.test(await rd(ds)) && /-101,25/.test(await rd(ds)), "PDF simples tem a linha do desconto");
+    const [df] = await Promise.all([pa.waitForEvent("download"), pa.click("#dform summary").then(() => pa.click("#gformal"))]);
+    ok(/DESCONTO/.test(await rd(df)) && /TOTAL SEM DESCONTO/.test(await rd(df)), "PDF formal tem as caixas de desconto e total sem desconto");
+    await pa.click('.tabs [data-t="txt"]');
+    await pa.fill("#cli", "Cliente Desconto"); await pa.click("#sdraft"); await sleep(300);
+    const sq = await pa.evaluate(() => { const q = Object.values(DB.quotes).filter(x => x.client_name === "Cliente Desconto")[0]; return { id: q.id, total: q.total }; });
+    ok(Math.abs(sq.total - Math.round(T0 * 90) / 100) < 0.01, "Orçamento salvo guarda o total com desconto (" + sq.total + ")");
+    await pa.click("#novo"); await sleep(200);
+    ok((await pa.inputValue("#dsv")) === "" && !(await pa.$("#dsc-card.has")), "Novo orçamento começa sem desconto");
+    await pa.evaluate(id => openQuote(id), sq.id); await sleep(200);
+    ok((await pa.inputValue("#dsv")) === "10" && Math.abs(money(await pa.textContent("#tt")) - sq.total) < 0.01, "Ao abrir o orçamento salvo, o desconto volta junto");
+    await pa.click("#novo"); await sleep(200);
+  }
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
   await pb.evaluate(() => syncNow()); await sleep(1200);
   await pb.click('nav [data-v="pre"]');

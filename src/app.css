@@ -295,3 +295,16 @@ dialog.wa-dlg .wa-b.has-pic small{margin:2px 4px 0 auto}
 .push-cta:hover{background:rgba(127,127,127,.1)}.push-cta:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .push-cta.on{border-style:solid;opacity:.85}.push-cta.on span:first-child::after{content:" ✓"}
 ol.steps{padding-left:1.3em;margin:8px 0}ol.steps li{margin:6px 0}
+/* card de desconto do orçamento */
+.dsc-card{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(127,127,127,.06)}
+.dsc-card.has{border-color:var(--acc)}
+.dsc-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.dsc-row label{margin:0;flex:1 1 auto;font-weight:600;white-space:nowrap}
+.dsc-row input#dsv{width:92px;flex:none;margin:0;text-align:right;min-height:40px}
+.dsc-card .seg{display:flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.dsc-card .seg button{all:unset;cursor:pointer;min-width:40px;min-height:40px;display:grid;place-items:center;font-weight:700;font-size:.9rem;color:var(--mute)}
+.dsc-card .seg button.on{background:var(--acc);color:var(--ai,#fff)}
+.dsc-card .seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.dsc-info{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.85rem;color:var(--mute)}
+.dsc-info:not(:empty){margin-top:6px}.dsc-info.err{color:#e57373}
+.dsc-info .dsc-v{color:var(--acc);font-weight:700}
