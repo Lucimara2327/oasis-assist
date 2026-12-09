@@ -450,3 +450,41 @@ body.noscroll{overflow:hidden}
 .c2-btns button{margin:0!important;height:52px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0}
 .c2-btns button svg{width:20px;height:20px;flex:none}
 .c2-btns #novo:hover{color:var(--err)}
+/* ---------- WhatsApp com cara de WhatsApp ---------- */
+.wa-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px}
+.wa-hd .h1{margin:0}
+.wa-hd-b{display:flex;gap:2px}
+.wa-ib{all:unset;cursor:pointer;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+.wa-ib[hidden]{display:none}
+.wa-ib svg{width:22px;height:22px}.wa-ib:hover{background:var(--hov)}.wa-ib:focus-visible{outline:2px solid var(--acc)}
+.wa-srch{display:flex!important;align-items:center;gap:10px;background:var(--card);border:1px solid transparent;border-radius:24px;padding:0 16px;height:46px;margin:0 0 10px!important;color:var(--mute);cursor:text}
+.wa-srch:focus-within{border-color:var(--acc)}
+.wa-srch svg{width:19px;height:19px;flex:none}
+.wa-srch input{border:0!important;background:transparent!important;margin:0!important;padding:0!important;height:44px;box-shadow:none!important;outline:none}
+.wa-chips{margin:0 0 6px}
+.wa-chips button{border:0!important;background:var(--card)!important;color:var(--mute)!important;border-radius:20px!important;padding:6px 14px!important;font-weight:600}
+.wa-chips button.on{background:color-mix(in srgb,var(--acc) 22%,transparent)!important;color:var(--acc)!important}
+.wa-list{margin:0 -14px}
+.wa-list .row{border:0;padding:10px 14px;gap:14px;border-radius:0}
+.wa-list .row:hover{background:var(--hov)}
+.wa-list .wa-av{width:50px;height:50px;font-size:1rem;margin:0}
+.wa-list .main{min-width:0;border-bottom:1px solid var(--rowl);padding-bottom:10px;margin-bottom:-10px}
+.wa-list .row:last-child .main{border-bottom:0}
+.wa-l1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.wa-l1 .t1{font-size:1rem;font-weight:600}
+.wa-row.pend .t1{font-weight:800}
+.wa-tm{flex:none;font-size:.74rem;color:var(--mute)}.wa-tm.on{color:var(--acc);font-weight:700}
+.wa-l2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px}
+.wa-l2 .t2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.88rem}
+.wa-row.pend .wa-l2 .t2{color:var(--ink)}
+.wa-tick{width:17px;height:12px;vertical-align:-1px;margin-right:4px;color:var(--acc)}
+.wa-un{flex:none;min-width:21px;height:21px;border-radius:11px;background:var(--acc);color:var(--ai);font-size:.72rem;font-weight:800;display:grid;place-items:center;padding:0 6px;box-sizing:border-box}
+.wa-un:empty{min-width:11px;width:11px;height:11px;padding:0}
+.wa-list .empty{padding:28px 14px}
+.wa-st{text-align:center;font-size:.76rem;margin-top:14px}
+.wa-fab{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:35;width:54px!important;height:54px;margin:0!important;padding:0!important;border-radius:16px!important;display:grid;place-items:center;background:var(--acc);color:var(--ai);border:0;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.wa-fab svg{width:24px;height:24px}
+.wa-fab:active{transform:scale(.95)}
+#wa-tplbar[hidden] .wa-fab,#wa-tplbar[hidden]{display:none}
+.wa-page{padding-bottom:90px!important}
+@media (min-width:960px){.wa-list{margin:0;background:var(--card);border-radius:16px;padding:4px 0}.wa-fab{right:32px;bottom:32px}}

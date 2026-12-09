@@ -152,3 +152,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - **+ Adicionar item** abre o modo Manual. **Local de instalação e observações** ficam recolhidos (abrem sozinhos quando têm algo).
 - Total grande (com o valor sem desconto riscado quando há desconto) e os botões **Gerar orçamento**, 💾 salvar rascunho e 🗑️ novo orçamento.
 - O cálculo não mudou: o build confere que o motor é idêntico ao original.
+
+## WhatsApp com cara de WhatsApp
+- O botão **Criar** agora tem a opção **WhatsApp**.
+- Lista de conversas no estilo do WhatsApp: foto/iniciais redondas, nome e horário na mesma linha, ✓✓ nas mensagens enviadas e bolinha verde nas conversas que aguardam resposta.
+- Barra de pesquisa arredondada e filtros "Todas" / "Aguardando resposta".
+- **Iniciar conversa** virou um botão pequeno flutuante no canto direito — aparece só na aba WhatsApp. "Modelos de mensagem" virou o ícone de lápis no topo (só para o dono).
+- Página de PDF: removidos o texto "Nenhum item ainda…" e a nota sobre "Adicionar sem IA".

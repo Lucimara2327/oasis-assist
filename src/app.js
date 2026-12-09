@@ -468,7 +468,7 @@ $("logout-all").onclick=function(){if(!ONLINE){toast("Precisa de internet para i
 (function(){var pf=$("p-for"),pp=$("pdf-pane"),tb=document.querySelector('.tabs [data-t="for"]');if(pf&&pp){pp.appendChild(pf);pf.classList.add("on");if($("fx-card"))pf.insertBefore($("fx-card"),pf.firstChild)}if(tb)tb.remove();
  var t0=tab;tab=function(n){if(n==="for"){show("pdf");return}t0(n);if($("p-for"))$("p-for").classList.add("on")}})();
 function pdfSum(r){var e=$("pdf-sum");if(!e||VIEW!=="pdf"||!r)return;var n=items.length,f=FX.length,h;
- if(!n&&!f)h='<span>Nenhum item ainda. Escreva abaixo os serviços (e, se quiser, os dados do cliente) e a IA monta o documento.</span>';
+ if(!n&&!f)h="";
  else h='<span><b>'+(n?n+(n===1?" item calculado":" itens calculados"):"")+(n&&f?" + ":"")+(f?f+(f===1?" serviço":" serviços"):"")+"</b> · Total <b>"+brl(r.T)+"</b></span>"+(n?'<button type="button" class="link" data-v="calc">Ver orçamento</button>':"");
  if(e._h!==h){e.innerHTML=h;e._h=h}}
 /* ---------- versão nova do app: avisa para atualizar (o app pode ficar aberto por dias no celular) ---------- */

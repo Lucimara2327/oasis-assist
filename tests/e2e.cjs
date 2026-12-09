@@ -172,6 +172,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.evaluate(() => syncNow()); await sleep(1500);
   await pa.click('nav [data-v="home"]');
   ok((await pa.textContent("#kpis")).includes("1 orçamento aprovado"), "Status aprovado feito no aparelho 2 aparece no aparelho 1");
+  await pa.click("#fab"); ok(await pa.isVisible('#sheet [data-v="wa"]') && await pa.isVisible('#sheet [data-v="pdf"]'), "Criar tem WhatsApp e Documento em PDF"); await pa.keyboard.press("Escape");
   ok(/^(Bom dia|Boa tarde|Boa noite), Equipe Oásis!$/.test(await pa.textContent("#hi")), "Saudação da equipe no Início");
   ok(await pa.isVisible("#h-need") && await pa.isVisible("#h-agenda") && !(await pa.isVisible('nav [data-v="calc"]')), "Início novo: Hoje + Precisa de você, menu com botão +");
   await pa.screenshot({ path: SHOTS + "/m-home-novo.png" });
@@ -646,6 +647,7 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   // tela
   await pa.evaluate(() => go("wa")); await pa.waitForSelector("#wa-list [data-wa]");
   ok((await pa.textContent("#wa-chips")).includes("Aguardando resposta (2)"), "Tela WhatsApp: 2 aguardando resposta");
+  ok((await pa.locator("#wa-list .wa-un").count()) === 2, "Conversas aguardando têm a bolinha verde, como no WhatsApp");
   await pa.click('#wa-list [data-wa="5571933334444"]'); await pa.waitForSelector("#wa-chat .wa-b");
   ok((await pa.textContent("#wa-chat")).includes("Vocês fazem espelho?") && /wa\.me\/5571933334444/.test(await pa.getAttribute("#wa-reply", "href")), "Abre a conversa e o botão Responder abre o WhatsApp no número certo");
   await pa.screenshot({ path: SHOTS + "/m-wa.png", fullPage: true });
@@ -840,8 +842,11 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   const esAud2 = await pa.evaluate(() => api("/api/audit").then(r => (Array.isArray(r) ? r : r.rows || []).map(x => x.action).join("|")));
   ok(/enviou mensagem no WhatsApp/.test(esAud2), "Envio aparece no histórico de atividades (sem o texto da mensagem)");
   // ===== Modelos de mensagem e iniciar conversa =====
-  await pa.evaluate(() => go("wa")); await pa.waitForSelector("#wa-tplbar:not([hidden])");
+  await pa.evaluate(() => go("wa")); await pa.waitForSelector("#wa-tplbar:not([hidden]) #wa-start");
   ok(await pa.isVisible("#wa-tpls") && await pa.isVisible("#wa-start"), "Com número ligado aparecem 'Iniciar conversa' e 'Modelos de mensagem'");
+  ok(await pa.evaluate(() => { const f = $("wa-start").getBoundingClientRect(); return getComputedStyle($("wa-start")).position === "fixed" && f.right > 330 && f.width <= 60 && f.bottom < innerHeight - 60; }), "Iniciar conversa é um botão flutuante pequeno no canto direito, acima do menu");
+  await pa.screenshot({ path: SHOTS + "/wa-novo.png" });
+  await pa.evaluate(() => go("home")); ok(!(await pa.isVisible("#wa-start")), "O botão flutuante só aparece na aba WhatsApp"); await pa.evaluate(() => go("wa"));
   await pa.click("#wa-tpls"); await pa.waitForSelector("#wt-list .row");
   ok((await pa.textContent("#wt-list")).includes("Em análise na Meta") && (await pa.textContent("#wt-list")).includes("Aprovado"), "Lista os modelos com a situação na Meta");
   await pa.fill("#wt-name", "Lembrete Parcela Nova"); await pa.fill("#wt-body", "Olá {{1}}! Sua parcela de {{2}} vence amanhã. Oásis Vidros");

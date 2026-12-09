@@ -19,13 +19,13 @@ function waBadges(){var n=WA.threads.filter(waPend).length;document.querySelecto
 function renderWA(){var el=$("wa-list");if(!el)return;
  if(WA.connected===null){el.innerHTML='<p class="empty">Carregando…</p>';waLoad(true);return}
  $("wa-off").hidden=!!WA.connected;$("wa-on").hidden=!WA.connected;
- var tb=$("wa-tplbar");if(tb){tb.hidden=!WA.can_send;var tp=$("wa-tpls");if(tp)tp.hidden=ME.role!=="owner"}
+ var tb=$("wa-tplbar");if(tb)tb.hidden=!WA.can_send;var tp=$("wa-tpls");if(tp)tp.hidden=!WA.can_send||ME.role!=="owner";
  if(!WA.connected){$("wa-off-txt").innerHTML=ME.role==="owner"?'Para ligar, vá em <a href="#/settings" data-v="settings">Ajustes → WhatsApp</a> e siga os passos.':"Um administrador precisa ligar o WhatsApp em Ajustes.";return}
  var q=normS(WA.q),P=WA.threads.filter(waPend),L=(WA.filter==="pend"?P:WA.threads).filter(function(t){return!q||normS(waName(t)+" "+t.phone+" "+(t.last_body||"")).indexOf(q)>=0});
- $("wa-chips").innerHTML=[["pend","Aguardando resposta ("+P.length+")"],["all","Todas ("+WA.threads.length+")"]].map(function(c){return'<button data-waf="'+c[0]+'"'+(WA.filter===c[0]?' class="on"':"")+">"+c[1]+"</button>"}).join("");
+ $("wa-chips").innerHTML=[["all","Todas ("+WA.threads.length+")"],["pend","Aguardando resposta ("+P.length+")"]].map(function(c){return'<button data-waf="'+c[0]+'"'+(WA.filter===c[0]?' class="on"':"")+">"+c[1]+"</button>"}).join("");
  $("wa-status").textContent=WA.last_event?"Última mensagem recebida: "+new Date(WA.last_event).toLocaleString("pt-BR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"}):"Ligado. Aguardando a primeira mensagem…";
  el.innerHTML=L.length?L.map(waRow).join(""):'<p class="empty">'+(WA.filter==="pend"?"Nenhuma conversa aguardando resposta. 🎉":"Nenhuma conversa ainda.")+"</p>"}
-function waRow(t){var p=waPend(t);return'<div class="row wa-row" data-wa="'+esc(t.phone)+'">'+waAv(t,"sm")+'<div class="main"><div class="t1">'+esc(waName(t))+(p&&t.unread?' <span class="nbadge">'+t.unread+"</span>":"")+'</div><div class="t2">'+(t.last_dir==="out"?"Você: ":"")+esc((t.last_body||"").slice(0,90))+'</div></div><div style="text-align:right;flex:none"><div class="t2">'+waWhen(t.last_ts)+"</div>"+(p?'<span class="badge b-pendente">Aguardando</span>':"")+"</div></div>"}
+function waRow(t){var p=waPend(t),out=t.last_dir==="out";return'<div class="row wa-row'+(p?" pend":"")+'" data-wa="'+esc(t.phone)+'">'+waAv(t)+'<div class="main"><div class="wa-l1"><span class="t1">'+esc(waName(t))+'</span><span class="wa-tm'+(p?" on":"")+'">'+waWhen(t.last_ts)+'</span></div><div class="wa-l2"><span class="t2">'+(out?'<svg class="wa-tick" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="enviada"><path d="m1 8 4 4 8-9M9 12l1 1 9-10"/></svg>':"")+esc((t.last_body||"").slice(0,90))+"</span>"+(p?'<span class="wa-un" aria-label="aguardando resposta">'+(t.unread?t.unread:"")+"</span>":"")+"</div></div></div>"}
 function renderHomeWA(){if(VIEW==="home")renderHome()}
 
 /* ---------- conversa (estilo WhatsApp) ---------- */
