@@ -413,9 +413,9 @@ body.noscroll{overflow:hidden}
 #fx-list{margin-top:6px}
 .fx-row{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px;background:var(--fld)}
 .fx-row.nov{border-color:var(--warn)}
-.fx-top{display:flex;align-items:center;gap:8px}
+.fx-top{display:flex;align-items:flex-start;gap:8px}.fx-top .fx-n{margin-top:10px}.fx-top .fx-x{margin-top:2px}
 .fx-n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:var(--ai);background:var(--acc)}
-.fx-top .fx-d{flex:1;min-width:0;margin:0}
+.fx-top .fx-d{flex:1;min-width:0;margin:0;resize:none;overflow:hidden;min-height:0;line-height:1.35;font:inherit}
 .fx-x{all:unset;cursor:pointer;flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:1.4rem;line-height:1;color:var(--mute)}
 .fx-x:hover,.fx-x:focus-visible{color:var(--err);background:var(--hov)}
 .fx-nums{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:end;margin-top:6px}
@@ -1075,9 +1075,10 @@ function fxParse(txt){var out=[];String(txt||"").split(/\n|;/).forEach(function(
   if(!s)return;if(q>1&&v&&!cada)v=R2(v/q);out.push({d:s.charAt(0).toUpperCase()+s.slice(1),q:q,v:v})});return out}
 function fxMsg(t,err){var e=$("fx-msg");if(!e)return;e.textContent=t||"";e.className="note"+(err?" fx-err":"")}
 function fxRender(){var el=$("fx-list");if(!el)return;
- el.innerHTML=FX.length?FX.map(function(x,i){return'<div class="fx-row'+(x.v?"":" nov")+'" data-fx="'+i+'"><div class="fx-top"><span class="fx-n">'+(i+1)+'</span><input class="fx-d" value="'+esc(x.d)+'" maxlength="160" aria-label="Descrição do serviço '+(i+1)+'"><button type="button" class="fx-x" aria-label="Remover serviço '+(i+1)+'" title="Remover">×</button></div>'+
+ el.innerHTML=FX.length?FX.map(function(x,i){return'<div class="fx-row'+(x.v?"":" nov")+'" data-fx="'+i+'"><div class="fx-top"><span class="fx-n">'+(i+1)+'</span><textarea class="fx-d" rows="1" maxlength="160" aria-label="Descrição do serviço '+(i+1)+'">'+esc(x.d)+'</textarea><button type="button" class="fx-x" aria-label="Remover serviço '+(i+1)+'" title="Remover">×</button></div>'+
   '<div class="fx-nums"><label>Qtd<input class="fx-q" inputmode="numeric" value="'+x.q+'"></label><label>Valor de cada (R$)<input class="fx-v" inputmode="decimal" placeholder="0,00" value="'+fxVal(x.v)+'"></label><span class="fx-t">'+brl(fxT(x))+"</span></div></div>"}).join("")+'<div class="tot fx-sum"><span>Total dos serviços</span><span id="fx-sum">'+brl(fxSum())+"</span></div>":"";
- fxWarn()}
+ el.querySelectorAll(".fx-d").forEach(fxGrow);fxWarn()}
+function fxGrow(t){t.style.height="auto";t.style.height=t.scrollHeight+2+"px"}
 function fxWarn(){var z=FX.filter(function(x){return!x.v}).length;if(z)fxMsg("⚠️ "+(z===1?"1 linha está":z+" linhas estão")+" sem valor. Preencha o valor de cada serviço.",1);else if($("fx-msg")&&/sem valor/.test($("fx-msg").textContent))fxMsg("")}
 function fxAdd(L,how){L=fxClean(L);if(!L.length)return 0;FX=FX.concat(L).slice(0,40);$("fx-txt").value="";fxRender();render();
  var z=L.filter(function(x){return!x.v}).length;if(!z)fxMsg("✅ "+L.length+(L.length===1?" serviço adicionado":" serviços adicionados")+how+". Confira e gere o PDF.");return L.length}
@@ -1087,7 +1088,7 @@ var _renderFx=render;render=function(){var r=_renderFx(),f=fxSum();r.fx=f;
  return r};
 (function(){var L=$("fx-list");if(!L)return;
  L.addEventListener("input",function(e){var row=e.target.closest("[data-fx]");if(!row)return;var x=FX[+row.getAttribute("data-fx")];if(!x)return;
-  if(e.target.classList.contains("fx-d"))x.d=e.target.value.slice(0,160);
+  if(e.target.classList.contains("fx-d")){if(/[\r\n]/.test(e.target.value))e.target.value=e.target.value.replace(/[\r\n]+/g," ");x.d=e.target.value.slice(0,160);fxGrow(e.target)}
   if(e.target.classList.contains("fx-q")){var q=e.target.value.replace(/\D/g,"").slice(0,3);if(q!==e.target.value)e.target.value=q;x.q=Math.max(1,+q||1)}
   if(e.target.classList.contains("fx-v")){var v=e.target.value.replace(/[^\d.,]/g,"");if(v!==e.target.value)e.target.value=v;x.v=fxNum(v)}
   row.querySelector(".fx-t").textContent=brl(fxT(x));row.classList.toggle("nov",!x.v);$("fx-sum").textContent=brl(fxSum());fxWarn();render()});
