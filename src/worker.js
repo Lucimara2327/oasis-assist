@@ -204,7 +204,7 @@ const AI_LINES_PROMPT = `Você ajuda uma vidraçaria (Oásis Vidros, Bahia) a mo
 Responda SOMENTE com JSON, sem texto antes ou depois, neste formato:
 {"linhas":[{"d":"Instalação de box de vidro temperado 8 mm","q":1,"v":450}]}
 Regras:
-- d: descrição clara e curta do serviço ou produto, como deve aparecer no documento. Corrija a ortografia, primeira letra maiúscula. Mantenha medidas, cores e detalhes que o texto informar. Não coloque preço nem quantidade na descrição.
+- d: descrição clara e curta do serviço ou produto, como deve aparecer no documento. Corrija a ortografia. Só a primeira letra da descrição é maiúscula (ex.: "Instalação de box fumê 1,40 x 1,90", e não "Instalação De Box Fumê"). Quando o texto conta o que foi feito, descreva o serviço (ex.: "troquei 4 roldanas" → "Troca de roldana"). Mantenha medidas, cores e detalhes que o texto informar. Não coloque preço nem quantidade na descrição.
 - q: quantidade (número inteiro). Se não for dita, use 1.
 - v: valor UNITÁRIO em reais, como número (ex.: 1250.5). Use só valores que estão no texto. Se o texto der o total de várias unidades (ex.: "2 espelhos por 300"), divida pela quantidade. Se não houver valor, use 0. NUNCA invente preço.
 - Cada serviço ou produto vira uma linha. Ignore cumprimentos, telefone, endereço e conversa.
@@ -214,7 +214,8 @@ function cleanAiLines(raw) {
   if (typeof o === "string") { const m = o.match(/\{[\s\S]*\}/); try { o = JSON.parse(m ? m[0] : o); } catch { o = {}; } }
   const L = Array.isArray(o && o.linhas) ? o.linhas : [];
   return L.slice(0, 30).map(x => {
-    const d = String((x && x.d) || "").replace(/[<>{}\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    let d = String((x && x.d) || "").replace(/[<>{}\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    d = d.replace(/ (De|Do|Da|Dos|Das|E|Com|Para|Em|No|Na|Nos|Nas|Sem|Por|A|O|Ao)(?= )/g, w => w.toLowerCase());
     let q = Math.round(Number(x && x.q)); if (!(q >= 1 && q <= 999)) q = 1;
     let v = Number(typeof (x && x.v) === "string" ? x.v.replace(/\./g, "").replace(",", ".") : x && x.v); if (!(v >= 0 && v <= 1e6)) v = 0;
     return { d, q, v: Math.round(v * 100) / 100 };
