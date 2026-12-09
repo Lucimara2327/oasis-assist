@@ -27,31 +27,37 @@ function finTotals(month){var t=todayISO(),m=month||t.slice(0,7),rec=0,pend=0,la
  var free=openOrders().reduce(function(s,x){return s+x.f.free},0);
  return{rec:R2c(rec),pend:R2c(pend),late:R2c(late),nlate:nl,free:R2c(free)}}
 
-function pRow(p){var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],d=st==="pago"?p.paid_date:p.due_date;
- return'<div class="row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><span class="ev-time">'+esc(fISO(d).slice(0,5))+'</span><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),q?"Orçamento "+quoteNo(q):"",payMethodTxt(p),st==="pago"?"pago em "+fISO(p.paid_date):"vence "+fISO(p.due_date)].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+(st==="atrasado"||st==="pendente"?chargeInfo(p):"")+'</div>'+(canCharge(p)?'<button class="s charge" data-charge="'+esc(p.id)+'" aria-label="Cobrar '+esc(p.client_name||"")+' no WhatsApp">📲 Cobrar</button>':"")+'</div><div style="text-align:right"><div class="val">'+brl(p.amount)+'</div><span class="badge b-'+st+'">'+PS[st]+"</span></div></div>"}
+var MAB=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+function dDiff(d){return Math.round((Date.parse(d)-Date.parse(todayISO()))/864e5)}
+function pTag(p,st){if(st==="pago")return'<span class="ftag g">pago ✓</span>';if(st==="cancelado")return'<span class="ftag">cancelado</span>';
+ var n=dDiff(p.due_date);if(st==="atrasado")return'<span class="ftag r">'+(n===-1?"venceu ontem":"atrasado "+(-n)+" dias")+"</span>";
+ return'<span class="ftag">'+(n===0?"vence hoje":n===1?"amanhã":"em "+n+" dias")+"</span>"}
+function pRow(p){var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],d=(st==="pago"?p.paid_date:p.due_date)||"";
+ return'<div class="row f-row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><div class="dt'+(st==="atrasado"?" r":st==="pago"?" g":"")+'"><b>'+esc(d.slice(8,10))+"</b><span>"+(MAB[+d.slice(5,7)-1]||"")+'</span></div><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),payMethodTxt(p),q?"Orçamento "+quoteNo(q):""].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+(st==="atrasado"||st==="pendente"?chargeInfo(p):"")+'</div></div><div class="f-val"><b>'+brl(p.amount)+"</b>"+(canCharge(p)?'<button class="charge" data-charge="'+esc(p.id)+'" aria-label="Cobrar '+esc(p.client_name||"")+' no WhatsApp">Cobrar</button>':pTag(p,st))+"</div></div>"}
 /* cobrança em um toque: atrasadas ou vencendo em até 3 dias, com telefone */
 function canCharge(p){if(p.status!=="pendente"||!p.phone||dig(p.phone).length<10)return false;return p.due_date<=addDays(todayISO(),3)}
 function chargeInfo(p){if(!p.last_charge)return p.status==="pendente"&&!p.phone?' · <span class="t2">sem telefone para cobrar</span>':"";var d=Math.round((Date.parse(todayISO())-Date.parse(p.last_charge))/864e5);
  return' · <span class="charged">cobrado '+(d<=0?"hoje":d===1?"ontem":"há "+d+" dias")+(p.updated_by&&DB.users[p.updated_by]?" por "+esc(String(DB.users[p.updated_by]).split(" ")[0]):"")+"</span>"}
 function chargeNow(id){var p=DB.payments[id];if(!p)return;window.open(waLink(p.phone,chargeText(p)),"_blank");
  if(p.last_charge!==todayISO()){var o=payPayload(p);o.last_charge=todayISO();queue("payments",id,o)}toast("Mensagem de cobrança aberta no WhatsApp.")}
-function oRow(x){var q=x.q,f=x.f;
- return'<div class="row" data-fq="'+esc(q.id)+'"><div class="main"><div class="t1">'+esc(quoteNo(q)+" · "+(q.client_name||"Sem nome"))+'</div><div class="t2">Recebido '+brl(f.paid)+" de "+brl(f.total)+(f.late?' · <span style="color:var(--err)">atrasado '+brl(f.late)+"</span>":"")+(f.free>0.009?" · sem parcela definida: "+brl(f.free):"")+'</div></div><div style="text-align:right"><div class="val">'+brl(f.rest)+'</div><span class="t2">falta</span></div></div>'}
-
+function oRow(x){var q=x.q,f=x.f,pc=f.total>0?Math.min(100,Math.round(f.paid/f.total*100)):0;
+ return'<div class="row f-row" data-fq="'+esc(q.id)+'"><div class="dt"><b>'+pc+'%</b><span>pago</span></div><div class="main"><div class="t1">'+esc((q.client_name||"Sem nome")+" · "+quoteNo(q))+'</div><div class="t2">Recebido '+brl(f.paid)+" de "+brl(f.total)+(f.late?' · <span style="color:var(--err)">atrasado '+brl(f.late)+"</span>":"")+(f.free>0.009?" · sem parcela definida: "+brl(f.free):"")+'</div></div><div class="f-val"><b>'+brl(f.rest)+'</b><span class="ftag">falta</span></div></div>'}
+function fGroup(p){var st=payState(p);return st==="atrasado"?0:st==="pendente"?1:st==="pago"?2:3}
 function renderFin(){if(!$("v-fin"))return;var t=todayISO(),mi=$("f-month");if(!mi.value)mi.value=t.slice(0,7);var m=mi.value,T=finTotals(m),P=paymentsArr();
- $("f-kpis").innerHTML='<button class="kpi money" data-ff="mes"><b>'+brl(T.rec)+"</b><span>Recebido em "+esc(monthName(m))+'</span></button><button class="kpi money" data-ff="receber"><b>'+brl(T.pend)+'</b><span>A receber (parcelas combinadas)</span></button><button class="kpi money'+(T.late?" warn":"")+'" data-ff="atr"><b>'+brl(T.late)+"</b><span>Atrasado ("+T.nlate+')</span></button><button class="kpi money" data-ff="pedidos"><b>'+brl(T.free)+"</b><span>Pedidos aprovados sem parcela definida</span></button>";
+ var mn=monthName(m);$("f-mlab").textContent=mn.charAt(0).toUpperCase()+mn.slice(1);$("f-next").disabled=m>=addMonths(t.slice(0,7)+"-01",12).slice(0,7);
+ var prev=R2c(T.rec+P.reduce(function(a,p){return a+(p.status==="pendente"&&(p.due_date||"").slice(0,7)===m?p.amount:0)},0)),pc=prev>0?Math.min(100,Math.round(T.rec/prev*100)):0;
+ $("f-kpis").innerHTML='<button class="kpi f-hero" data-ff="mes"><span>Recebido em '+esc(mn.split(" de ")[0])+"</span><b>"+brl(T.rec)+"</b>"+(prev>0?'<i class="f-bar"><i style="width:'+pc+'%"></i></i><small><span>'+pc+'% do previsto</span><span>Previsto: '+brl(prev)+"</span></small>":"<small><span>Nada previsto para este mês.</span></small>")+'</button><div class="f-mini"><button class="kpi" data-ff="receber"><b>'+brl(T.pend)+'</b><span>A receber</span></button><button class="kpi'+(T.late?" warn":"")+'" data-ff="atr"><b>'+brl(T.late)+"</b><span>Atrasado ("+T.nlate+')</span></button><button class="kpi" data-ff="pedidos"><b>'+brl(T.free)+"</b><span>Pedidos sem parcela definida</span></button></div>";
  var F={receber:["A receber",function(p){return p.status==="pendente"}],atr:["Atrasados",function(p){return payState(p)==="atrasado"}],mes:["Recebidos no mês",function(p){return p.status==="pago"&&(p.paid_date||"").slice(0,7)===m}],pedidos:["Por pedido",null],todos:["Todos",function(){return true}]};
  var OO=openOrders();
  $("f-chips").innerHTML=Object.keys(F).map(function(k){var n=F[k][1]?P.filter(F[k][1]).length:OO.length;return'<button data-ff="'+k+'" class="'+(FFILTER===k?"on":"")+'">'+F[k][0]+" ("+n+")</button>"}).join("");
- $("f-month-w").hidden=FFILTER!=="mes";
  var s=normS($("f-search").value),h;
  if(FFILTER==="pedidos"){var L2=OO.filter(function(x){return!s||normS([x.q.client_name,x.q.phone,x.q.number].join(" ")).indexOf(s)>-1});
   h=L2.length?L2.map(oRow).join(""):'<p class="empty">'+(s?"Nada encontrado.":"Nenhum pedido aprovado com saldo a receber. 👍")+"</p>"}
  else{var L=P.filter(F[FFILTER][1]).filter(function(p){return!s||normS([p.client_name,p.phone,p.notes,p.number].join(" ")).indexOf(s)>-1});
-  L.sort(function(a,b){var da=FFILTER==="mes"||a.status==="pago"?a.paid_date:a.due_date,db=FFILTER==="mes"||b.status==="pago"?b.paid_date:b.due_date;return da<db?-1:da>db?1:0});
-  if(FFILTER==="mes"||FFILTER==="todos")L.reverse();
-  var tot=L.reduce(function(a,p){return a+(p.status==="cancelado"?0:p.amount)},0);
-  h=L.length?L.map(pRow).join("")+'<div class="tot" style="margin-top:6px"><span>Total</span><span>'+brl(R2c(tot))+"</span></div>":'<p class="empty">'+(s?"Nada encontrado.":FFILTER==="atr"?"Nenhuma parcela atrasada. 👍":FFILTER==="mes"?"Nenhum recebimento neste mês.":"Nada a receber no momento.")+"</p>"}
+  var key=function(p){return(p.status==="pago"?p.paid_date:p.due_date)||""};
+  L.sort(function(a,b){var ga=fGroup(a),gb=fGroup(b);if(ga!==gb)return ga-gb;var da=key(a),db=key(b),r=da<db?-1:da>db?1:0;return ga>=2?-r:r});
+  var tot=L.reduce(function(a,p){return a+(p.status==="cancelado"?0:p.amount)},0),GN=["Atrasado","Próximos","Recebido","Cancelado"],multi=L.length&&fGroup(L[0])!==fGroup(L[L.length-1]),last=-1;
+  h=L.length?L.map(function(p){var g=fGroup(p),x=(multi&&g!==last?'<div class="f-sec">'+GN[g]+"</div>":"")+pRow(p);last=g;return x}).join("")+'<div class="tot f-tot"><span>Total</span><span>'+brl(R2c(tot))+"</span></div>":'<p class="empty f-empty">'+(s?"Nada encontrado.":FFILTER==="atr"?"Nenhuma parcela atrasada. 👍":FFILTER==="mes"?"Nenhum recebimento neste mês.":"Nada a receber no momento. 👍")+"</p>"}
  $("f-list").innerHTML=banners()+h}
 function monthName(m){var d=new Date(m+"-15T12:00:00Z");return d.toLocaleDateString("pt-BR",{timeZone:"UTC",month:"long",year:"numeric"})}
 
@@ -294,4 +300,4 @@ function relDlg(){var t=todayISO().slice(0,7);
 document.addEventListener("click",function(e){var c=e.target.closest("[data-charge]");if(c){e.stopPropagation();chargeNow(c.dataset.charge);return}
  var t=e.target.closest("[data-ff],[data-pay],[data-fq]");if(!t)return;var d=t.dataset;
  if(d.ff){FFILTER=d.ff;if(t.hasAttribute("data-gofin")&&VIEW!=="fin")show("fin");else renderFin()}else if(d.pay&&!t.closest("#dlg"))payDlg(d.pay);else if(d.fq)finQuoteDlg(d.fq)});
-$("f-search").addEventListener("input",renderFin);$("f-rel").addEventListener("click",relDlg);$("f-month").addEventListener("change",renderFin);
+$("f-search").addEventListener("input",renderFin);$("f-rel").addEventListener("click",relDlg);$("f-month").addEventListener("change",renderFin);["f-prev","f-next"].forEach(function(id,k){$(id).addEventListener("click",function(){var mi=$("f-month");mi.value=addMonths(mi.value+"-01",k?1:-1).slice(0,7);renderFin()})});

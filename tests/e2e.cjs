@@ -397,6 +397,9 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.evaluate(() => closeDlg());
   await pa.click('[data-ff="mes"]');
   ok((await pa.textContent("#f-kpis")).includes("Recebido em"), "Recebidos no mês");
+  { const m0 = await pa.textContent("#f-mlab"); await pa.click("#f-prev"); const m1 = await pa.textContent("#f-mlab"); await pa.click("#f-next");
+    ok(m0 !== m1 && (await pa.textContent("#f-mlab")) === m0 && (await pa.inputValue("#f-month")) === (await pa.evaluate(() => todayISO().slice(0, 7))), "Setas ‹ › trocam o mês do Financeiro (" + m1.trim() + ")"); }
+  ok(await pa.evaluate(() => { const f = document.querySelector('#v-fin .wa-fab').getBoundingClientRect(); return getComputedStyle(document.querySelector('#v-fin .wa-fab')).position === "fixed" && f.width <= 60 && f.right > 330; }), "Registrar pagamento é um botão flutuante pequeno no Financeiro");
   // pagamento avulso pelo formulário
   await pa.click('#v-fin [data-go="newpay"]'); await pa.waitForSelector("#pf-amt");
   await pa.fill("#pf-cli", "Cliente Balcão"); await pa.fill("#pf-amt", "150,50"); await pa.selectOption("#pf-met", "dinheiro");
@@ -957,6 +960,9 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   ok(/wa\.me\/5575988882222/.test(chUrl) && /venceu em/.test(chUrl) && !(await pa.isVisible("#dlg[open]")), "Botão Cobrar abre o WhatsApp do cliente com a mensagem (sem abrir o diálogo)");
   await pa.evaluate(() => syncNow()); await sleep(1200);
   ok(await pa.evaluate((id) => DB.payments[id].last_charge === todayISO() && !DB.payments[id]._p, chId) && /cobrado hoje/.test(await pa.textContent("#f-list")), "Fica registrado \"cobrado hoje\" (para a equipe não cobrar duas vezes)");
+  await pa.click('[data-ff="todos"]'); await sleep(200);
+  ok((await pa.locator("#f-list .f-sec").count()) >= 2 && (await pa.locator("#f-list .dt.r").count()) >= 1, "Lista do Financeiro separada em grupos (Atrasado / Próximos / Recebido), atrasado em vermelho");
+  await pa.evaluate(() => scrollTo(0, 0)); await pa.screenshot({ path: SHOTS + "/fin-novo.png" });
   // ===== Cópia de segurança =====
   await pa.evaluate(() => go("home")); await sleep(300);
   ok(/primeira cópia de segurança/.test(await pa.textContent("#banners")), "Início lembra a dona de fazer a primeira cópia");

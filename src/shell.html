@@ -108,12 +108,14 @@
  </div>
 </main></section>
 
-<section class="view" id="v-fin"><main class="wrap wide">
- <h1 class="h1">Financeiro</h1><p class="sub">Entradas, parcelas e recebimentos dos pedidos.</p>
- <div class="grid" id="f-kpis" style="margin-bottom:12px"></div>
- <div class="tools"><input id="f-search" type="search" placeholder="Buscar por cliente, telefone ou nº" aria-label="Buscar no financeiro"><span id="f-month-w" hidden><input id="f-month" type="month" aria-label="Mês" style="width:auto"></span><button class="btn-inline s" id="f-rel">📄 Relatório do mês</button><button class="btn-inline" data-go="newpay">+ Registrar pagamento</button></div>
- <div class="chips" id="f-chips"></div>
- <div class="card"><div id="f-list" class="list"></div></div>
+<section class="view" id="v-fin"><main class="wrap wide wa-page">
+ <div class="wa-hd"><h1 class="h1">Financeiro</h1><div class="wa-hd-b"><button type="button" class="wa-ib" id="f-rel" title="Relatório do mês" aria-label="Relatório do mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></button></div></div>
+ <div class="f-mon"><button type="button" id="f-prev" aria-label="Mês anterior">‹</button><span id="f-mlab"></span><button type="button" id="f-next" aria-label="Próximo mês">›</button><input id="f-month" type="month" aria-label="Mês" hidden></div>
+ <div class="fk" id="f-kpis"></div>
+ <label class="wa-srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="f-search" type="search" placeholder="Buscar cliente, telefone ou nº" aria-label="Buscar no financeiro"></label>
+ <div class="chips wa-chips f-chips" id="f-chips"></div>
+ <div id="f-list" class="list f-list"></div>
+ <button type="button" class="wa-fab" data-go="newpay" title="Registrar pagamento" aria-label="Registrar pagamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M12 9.5v6M9 12.5h6"/></svg></button>
 </main></section>
 
 <section class="view" id="v-clients"><main class="wrap wide">

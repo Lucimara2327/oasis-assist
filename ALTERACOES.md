@@ -159,3 +159,12 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Barra de pesquisa arredondada e filtros "Todas" / "Aguardando resposta".
 - **Iniciar conversa** virou um botão pequeno flutuante no canto direito — aparece só na aba WhatsApp. "Modelos de mensagem" virou o ícone de lápis no topo (só para o dono).
 - Página de PDF: removidos o texto "Nenhum item ainda…" e a nota sobre "Adicionar sem IA".
+
+## Financeiro com visual novo
+- Mês escolhido com setas ‹ › no topo (dá para ver meses anteriores).
+- Cartão principal "Recebido em …" com barra de progresso: quanto já entrou do que estava previsto no mês.
+- Três cartões menores: A receber, Atrasado (fica vermelho) e Pedidos sem parcela definida.
+- Pesquisa arredondada e filtros numa linha só (deslizam para o lado).
+- Lista com a data num quadradinho (vermelho quando atrasado), valor à direita, etiquetas "em 3 dias" / "pago ✓" e grupos Atrasado / Próximos / Recebido.
+- "Relatório do mês" virou ícone no topo; "Registrar pagamento" virou botão flutuante (só nesta aba) e continua no botão Criar.
+- Cálculos, parcelas, recibos e cobrança continuam iguais.

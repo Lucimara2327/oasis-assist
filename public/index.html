@@ -528,6 +528,49 @@ body.noscroll{overflow:hidden}
 #wa-tplbar[hidden] .wa-fab,#wa-tplbar[hidden]{display:none}
 .wa-page{padding-bottom:90px!important}
 @media (min-width:960px){.wa-list{margin:0;background:var(--card);border-radius:16px;padding:4px 0}.wa-fab{right:32px;bottom:32px}}
+/* ===== Financeiro (visual novo) ===== */
+.f-mon{display:flex;align-items:center;gap:8px;margin:-4px 0 14px}
+.f-mon button{all:unset;cursor:pointer;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);font-size:1.2rem;line-height:1}
+.f-mon button:disabled{opacity:.35;cursor:default}.f-mon button:focus-visible{outline:2px solid var(--acc)}
+.f-mon span{font-weight:700;min-width:0}
+.fk{display:block;margin:0 0 14px}
+.fk .kpi{display:block;width:100%}
+.f-hero{border-radius:20px!important;padding:16px 18px!important;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 18%,var(--card)),var(--card))!important;border-color:color-mix(in srgb,var(--acc) 35%,var(--line))!important}
+.f-hero>span{font-size:.85rem}
+.f-hero>b{font-size:1.9rem!important;font-weight:800;margin:2px 0 10px}
+.f-bar{display:block;height:8px;border-radius:9px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.f-bar i{display:block;height:100%;background:var(--acc);border-radius:9px;transition:width .4s}
+.f-hero small{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:7px}
+.f-hero small span{font-size:.74rem}
+.f-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.f-mini .kpi{padding:10px 11px;border-radius:14px}
+.f-mini .kpi b{font-size:.98rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-mini .kpi span{font-size:.72rem;line-height:1.25;display:block;margin-top:2px}
+.f-mini .kpi.warn{border-color:color-mix(in srgb,var(--err) 85%,var(--line));background:color-mix(in srgb,var(--err) 8%,var(--card))}
+.f-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.f-chips::-webkit-scrollbar{display:none}
+.f-chips button{white-space:nowrap;flex:none}
+.f-list{margin-top:4px}
+.f-sec{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:14px 2px 2px}
+.f-row{align-items:center;gap:12px;padding:11px 2px!important;border-bottom:1px solid var(--line)}
+.f-row .main{min-width:0}
+.f-row .t1{font-weight:700}
+.f-row .t2{font-size:.78rem}
+.dt{width:46px;height:46px;flex:none;border-radius:14px;background:var(--card);display:grid;place-content:center;text-align:center;line-height:1.05}
+.dt b{font-size:1.05rem}.dt span{font-size:.62rem;color:var(--mute);text-transform:uppercase}
+.dt.r{background:color-mix(in srgb,var(--err) 22%,var(--card))}.dt.r b,.dt.r span{color:var(--err)}
+.dt.g b{color:var(--ok)}
+.f-val{text-align:right;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.f-val b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ftag{font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:9px;background:var(--card);color:var(--mute);white-space:nowrap}
+.ftag.r{background:color-mix(in srgb,var(--err) 20%,transparent);color:var(--err)}
+.ftag.g{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.f-val .charge{all:unset;cursor:pointer;font-size:.74rem;font-weight:700;padding:5px 12px;border-radius:12px;background:var(--acc);color:var(--ai)}
+.f-val .charge:focus-visible{outline:2px solid var(--ink)}
+.f-tot{margin-top:8px}
+.f-empty{padding:34px 10px!important}
+@media (min-width:720px){.fk{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;align-items:stretch}.f-mini{margin-top:0}.f-mini .kpi{display:flex;flex-direction:column;justify-content:center}}
+@media (min-width:960px){.f-list{background:var(--card);border-radius:16px;padding:4px 14px 10px}.f-list .dt{background:var(--card2)}.f-list .ftag{background:var(--card2)}}
 </style></head><body>
 <div id="auth" hidden><div class="auth">
  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#08403f"/><rect x="14" y="12" width="16" height="40" rx="3" fill="#34d9c3" opacity=".85"/><rect x="34" y="12" width="16" height="40" rx="3" fill="#98d6d2" opacity=".6"/></svg><h1>Oásis Assist</h1><p class="sub" style="margin:0">Oásis Vidros — orçamentos e clientes</p></div>
@@ -693,12 +736,14 @@ body.noscroll{overflow:hidden}
  </div>
 </main></section>
 
-<section class="view" id="v-fin"><main class="wrap wide">
- <h1 class="h1">Financeiro</h1><p class="sub">Entradas, parcelas e recebimentos dos pedidos.</p>
- <div class="grid" id="f-kpis" style="margin-bottom:12px"></div>
- <div class="tools"><input id="f-search" type="search" placeholder="Buscar por cliente, telefone ou nº" aria-label="Buscar no financeiro"><span id="f-month-w" hidden><input id="f-month" type="month" aria-label="Mês" style="width:auto"></span><button class="btn-inline s" id="f-rel">📄 Relatório do mês</button><button class="btn-inline" data-go="newpay">+ Registrar pagamento</button></div>
- <div class="chips" id="f-chips"></div>
- <div class="card"><div id="f-list" class="list"></div></div>
+<section class="view" id="v-fin"><main class="wrap wide wa-page">
+ <div class="wa-hd"><h1 class="h1">Financeiro</h1><div class="wa-hd-b"><button type="button" class="wa-ib" id="f-rel" title="Relatório do mês" aria-label="Relatório do mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></button></div></div>
+ <div class="f-mon"><button type="button" id="f-prev" aria-label="Mês anterior">‹</button><span id="f-mlab"></span><button type="button" id="f-next" aria-label="Próximo mês">›</button><input id="f-month" type="month" aria-label="Mês" hidden></div>
+ <div class="fk" id="f-kpis"></div>
+ <label class="wa-srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="f-search" type="search" placeholder="Buscar cliente, telefone ou nº" aria-label="Buscar no financeiro"></label>
+ <div class="chips wa-chips f-chips" id="f-chips"></div>
+ <div id="f-list" class="list f-list"></div>
+ <button type="button" class="wa-fab" data-go="newpay" title="Registrar pagamento" aria-label="Registrar pagamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M12 9.5v6M9 12.5h6"/></svg></button>
 </main></section>
 
 <section class="view" id="v-clients"><main class="wrap wide">
@@ -1848,31 +1893,37 @@ function finTotals(month){var t=todayISO(),m=month||t.slice(0,7),rec=0,pend=0,la
  var free=openOrders().reduce(function(s,x){return s+x.f.free},0);
  return{rec:R2c(rec),pend:R2c(pend),late:R2c(late),nlate:nl,free:R2c(free)}}
 
-function pRow(p){var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],d=st==="pago"?p.paid_date:p.due_date;
- return'<div class="row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><span class="ev-time">'+esc(fISO(d).slice(0,5))+'</span><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),q?"Orçamento "+quoteNo(q):"",payMethodTxt(p),st==="pago"?"pago em "+fISO(p.paid_date):"vence "+fISO(p.due_date)].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+(st==="atrasado"||st==="pendente"?chargeInfo(p):"")+'</div>'+(canCharge(p)?'<button class="s charge" data-charge="'+esc(p.id)+'" aria-label="Cobrar '+esc(p.client_name||"")+' no WhatsApp">📲 Cobrar</button>':"")+'</div><div style="text-align:right"><div class="val">'+brl(p.amount)+'</div><span class="badge b-'+st+'">'+PS[st]+"</span></div></div>"}
+var MAB=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+function dDiff(d){return Math.round((Date.parse(d)-Date.parse(todayISO()))/864e5)}
+function pTag(p,st){if(st==="pago")return'<span class="ftag g">pago ✓</span>';if(st==="cancelado")return'<span class="ftag">cancelado</span>';
+ var n=dDiff(p.due_date);if(st==="atrasado")return'<span class="ftag r">'+(n===-1?"venceu ontem":"atrasado "+(-n)+" dias")+"</span>";
+ return'<span class="ftag">'+(n===0?"vence hoje":n===1?"amanhã":"em "+n+" dias")+"</span>"}
+function pRow(p){var st=payState(p),q=p.quote_id&&DB.quotes[p.quote_id],d=(st==="pago"?p.paid_date:p.due_date)||"";
+ return'<div class="row f-row'+(st==="cancelado"?" done":"")+'" data-pay="'+esc(p.id)+'"><div class="dt'+(st==="atrasado"?" r":st==="pago"?" g":"")+'"><b>'+esc(d.slice(8,10))+"</b><span>"+(MAB[+d.slice(5,7)-1]||"")+'</span></div><div class="main"><div class="t1">'+esc(p.client_name||"Sem cliente")+'</div><div class="t2">'+esc([payTitle(p),payMethodTxt(p),q?"Orçamento "+quoteNo(q):""].filter(Boolean).join(" · "))+(p._p?' · <span class="badge b-pend">não enviado</span>':"")+(st==="atrasado"||st==="pendente"?chargeInfo(p):"")+'</div></div><div class="f-val"><b>'+brl(p.amount)+"</b>"+(canCharge(p)?'<button class="charge" data-charge="'+esc(p.id)+'" aria-label="Cobrar '+esc(p.client_name||"")+' no WhatsApp">Cobrar</button>':pTag(p,st))+"</div></div>"}
 /* cobrança em um toque: atrasadas ou vencendo em até 3 dias, com telefone */
 function canCharge(p){if(p.status!=="pendente"||!p.phone||dig(p.phone).length<10)return false;return p.due_date<=addDays(todayISO(),3)}
 function chargeInfo(p){if(!p.last_charge)return p.status==="pendente"&&!p.phone?' · <span class="t2">sem telefone para cobrar</span>':"";var d=Math.round((Date.parse(todayISO())-Date.parse(p.last_charge))/864e5);
  return' · <span class="charged">cobrado '+(d<=0?"hoje":d===1?"ontem":"há "+d+" dias")+(p.updated_by&&DB.users[p.updated_by]?" por "+esc(String(DB.users[p.updated_by]).split(" ")[0]):"")+"</span>"}
 function chargeNow(id){var p=DB.payments[id];if(!p)return;window.open(waLink(p.phone,chargeText(p)),"_blank");
  if(p.last_charge!==todayISO()){var o=payPayload(p);o.last_charge=todayISO();queue("payments",id,o)}toast("Mensagem de cobrança aberta no WhatsApp.")}
-function oRow(x){var q=x.q,f=x.f;
- return'<div class="row" data-fq="'+esc(q.id)+'"><div class="main"><div class="t1">'+esc(quoteNo(q)+" · "+(q.client_name||"Sem nome"))+'</div><div class="t2">Recebido '+brl(f.paid)+" de "+brl(f.total)+(f.late?' · <span style="color:var(--err)">atrasado '+brl(f.late)+"</span>":"")+(f.free>0.009?" · sem parcela definida: "+brl(f.free):"")+'</div></div><div style="text-align:right"><div class="val">'+brl(f.rest)+'</div><span class="t2">falta</span></div></div>'}
-
+function oRow(x){var q=x.q,f=x.f,pc=f.total>0?Math.min(100,Math.round(f.paid/f.total*100)):0;
+ return'<div class="row f-row" data-fq="'+esc(q.id)+'"><div class="dt"><b>'+pc+'%</b><span>pago</span></div><div class="main"><div class="t1">'+esc((q.client_name||"Sem nome")+" · "+quoteNo(q))+'</div><div class="t2">Recebido '+brl(f.paid)+" de "+brl(f.total)+(f.late?' · <span style="color:var(--err)">atrasado '+brl(f.late)+"</span>":"")+(f.free>0.009?" · sem parcela definida: "+brl(f.free):"")+'</div></div><div class="f-val"><b>'+brl(f.rest)+'</b><span class="ftag">falta</span></div></div>'}
+function fGroup(p){var st=payState(p);return st==="atrasado"?0:st==="pendente"?1:st==="pago"?2:3}
 function renderFin(){if(!$("v-fin"))return;var t=todayISO(),mi=$("f-month");if(!mi.value)mi.value=t.slice(0,7);var m=mi.value,T=finTotals(m),P=paymentsArr();
- $("f-kpis").innerHTML='<button class="kpi money" data-ff="mes"><b>'+brl(T.rec)+"</b><span>Recebido em "+esc(monthName(m))+'</span></button><button class="kpi money" data-ff="receber"><b>'+brl(T.pend)+'</b><span>A receber (parcelas combinadas)</span></button><button class="kpi money'+(T.late?" warn":"")+'" data-ff="atr"><b>'+brl(T.late)+"</b><span>Atrasado ("+T.nlate+')</span></button><button class="kpi money" data-ff="pedidos"><b>'+brl(T.free)+"</b><span>Pedidos aprovados sem parcela definida</span></button>";
+ var mn=monthName(m);$("f-mlab").textContent=mn.charAt(0).toUpperCase()+mn.slice(1);$("f-next").disabled=m>=addMonths(t.slice(0,7)+"-01",12).slice(0,7);
+ var prev=R2c(T.rec+P.reduce(function(a,p){return a+(p.status==="pendente"&&(p.due_date||"").slice(0,7)===m?p.amount:0)},0)),pc=prev>0?Math.min(100,Math.round(T.rec/prev*100)):0;
+ $("f-kpis").innerHTML='<button class="kpi f-hero" data-ff="mes"><span>Recebido em '+esc(mn.split(" de ")[0])+"</span><b>"+brl(T.rec)+"</b>"+(prev>0?'<i class="f-bar"><i style="width:'+pc+'%"></i></i><small><span>'+pc+'% do previsto</span><span>Previsto: '+brl(prev)+"</span></small>":"<small><span>Nada previsto para este mês.</span></small>")+'</button><div class="f-mini"><button class="kpi" data-ff="receber"><b>'+brl(T.pend)+'</b><span>A receber</span></button><button class="kpi'+(T.late?" warn":"")+'" data-ff="atr"><b>'+brl(T.late)+"</b><span>Atrasado ("+T.nlate+')</span></button><button class="kpi" data-ff="pedidos"><b>'+brl(T.free)+"</b><span>Pedidos sem parcela definida</span></button></div>";
  var F={receber:["A receber",function(p){return p.status==="pendente"}],atr:["Atrasados",function(p){return payState(p)==="atrasado"}],mes:["Recebidos no mês",function(p){return p.status==="pago"&&(p.paid_date||"").slice(0,7)===m}],pedidos:["Por pedido",null],todos:["Todos",function(){return true}]};
  var OO=openOrders();
  $("f-chips").innerHTML=Object.keys(F).map(function(k){var n=F[k][1]?P.filter(F[k][1]).length:OO.length;return'<button data-ff="'+k+'" class="'+(FFILTER===k?"on":"")+'">'+F[k][0]+" ("+n+")</button>"}).join("");
- $("f-month-w").hidden=FFILTER!=="mes";
  var s=normS($("f-search").value),h;
  if(FFILTER==="pedidos"){var L2=OO.filter(function(x){return!s||normS([x.q.client_name,x.q.phone,x.q.number].join(" ")).indexOf(s)>-1});
   h=L2.length?L2.map(oRow).join(""):'<p class="empty">'+(s?"Nada encontrado.":"Nenhum pedido aprovado com saldo a receber. 👍")+"</p>"}
  else{var L=P.filter(F[FFILTER][1]).filter(function(p){return!s||normS([p.client_name,p.phone,p.notes,p.number].join(" ")).indexOf(s)>-1});
-  L.sort(function(a,b){var da=FFILTER==="mes"||a.status==="pago"?a.paid_date:a.due_date,db=FFILTER==="mes"||b.status==="pago"?b.paid_date:b.due_date;return da<db?-1:da>db?1:0});
-  if(FFILTER==="mes"||FFILTER==="todos")L.reverse();
-  var tot=L.reduce(function(a,p){return a+(p.status==="cancelado"?0:p.amount)},0);
-  h=L.length?L.map(pRow).join("")+'<div class="tot" style="margin-top:6px"><span>Total</span><span>'+brl(R2c(tot))+"</span></div>":'<p class="empty">'+(s?"Nada encontrado.":FFILTER==="atr"?"Nenhuma parcela atrasada. 👍":FFILTER==="mes"?"Nenhum recebimento neste mês.":"Nada a receber no momento.")+"</p>"}
+  var key=function(p){return(p.status==="pago"?p.paid_date:p.due_date)||""};
+  L.sort(function(a,b){var ga=fGroup(a),gb=fGroup(b);if(ga!==gb)return ga-gb;var da=key(a),db=key(b),r=da<db?-1:da>db?1:0;return ga>=2?-r:r});
+  var tot=L.reduce(function(a,p){return a+(p.status==="cancelado"?0:p.amount)},0),GN=["Atrasado","Próximos","Recebido","Cancelado"],multi=L.length&&fGroup(L[0])!==fGroup(L[L.length-1]),last=-1;
+  h=L.length?L.map(function(p){var g=fGroup(p),x=(multi&&g!==last?'<div class="f-sec">'+GN[g]+"</div>":"")+pRow(p);last=g;return x}).join("")+'<div class="tot f-tot"><span>Total</span><span>'+brl(R2c(tot))+"</span></div>":'<p class="empty f-empty">'+(s?"Nada encontrado.":FFILTER==="atr"?"Nenhuma parcela atrasada. 👍":FFILTER==="mes"?"Nenhum recebimento neste mês.":"Nada a receber no momento. 👍")+"</p>"}
  $("f-list").innerHTML=banners()+h}
 function monthName(m){var d=new Date(m+"-15T12:00:00Z");return d.toLocaleDateString("pt-BR",{timeZone:"UTC",month:"long",year:"numeric"})}
 
@@ -2115,7 +2166,7 @@ function relDlg(){var t=todayISO().slice(0,7);
 document.addEventListener("click",function(e){var c=e.target.closest("[data-charge]");if(c){e.stopPropagation();chargeNow(c.dataset.charge);return}
  var t=e.target.closest("[data-ff],[data-pay],[data-fq]");if(!t)return;var d=t.dataset;
  if(d.ff){FFILTER=d.ff;if(t.hasAttribute("data-gofin")&&VIEW!=="fin")show("fin");else renderFin()}else if(d.pay&&!t.closest("#dlg"))payDlg(d.pay);else if(d.fq)finQuoteDlg(d.fq)});
-$("f-search").addEventListener("input",renderFin);$("f-rel").addEventListener("click",relDlg);$("f-month").addEventListener("change",renderFin);
+$("f-search").addEventListener("input",renderFin);$("f-rel").addEventListener("click",relDlg);$("f-month").addEventListener("change",renderFin);["f-prev","f-next"].forEach(function(id,k){$(id).addEventListener("click",function(){var mi=$("f-month");mi.value=addMonths(mi.value+"-01",k?1:-1).slice(0,7);renderFin()})});
 
 /* ===================== Serviços da equipe (catálogo próprio) + IA para entender mensagens ===================== */
 /* Os serviços ficam na tabela de preços compartilhada (C.cxc) e entram no catálogo da calculadora (CX) sem mexer no motor. */
