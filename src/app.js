@@ -289,16 +289,27 @@ function fDay(iso,long){var t=todayISO();if(iso===t)return"Hoje";if(iso===addDay
 function eventsArr(){return Object.keys(DB.events).map(function(k){return DB.events[k]}).filter(function(e){return!e.deleted}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:((a.time||"99")<(b.time||"99")?-1:(a.time||"99")>(b.time||"99")?1:0)})}
 function isLate(e){return e.date<todayISO()&&(e.status==="agendado"||e.status==="confirmado")}
 function evTitle(e){return EKI[e.kind]+" "+EK[e.kind]+(e.client_name?" · "+e.client_name:e.title?" · "+e.title:"")}
-function eRow(e){var who=e.assigned_to&&DB.users[e.assigned_to];
- return'<div class="row'+(e.status==="concluido"||e.status==="cancelado"?" done":"")+'" data-e="'+esc(e.id)+'"><span class="ev-time">'+esc(e.time||"—")+'</span><div class="main"><div class="t1">'+esc(evTitle(e))+'</div><div class="t2">'+esc([e.address,e.title&&e.client_name?e.title:"",who?"👤 "+who:""].filter(Boolean).join(" · ")||"sem endereço")+(e._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><span class="badge b-'+esc(e.status)+'">'+esc(ES[e.status]||e.status)+"</span></div>"}
-function eventList(L){var h="",last="";L.forEach(function(e){if(e.date!==last){last=e.date;h+='<div class="day'+(isLate(e)?" late":"")+'">'+esc(fDay(e.date,true))+(isLate(e)?" · atrasado":"")+"</div>"}h+=eRow(e)});return h}
+function eRow(e){var who=e.assigned_to&&DB.users[e.assigned_to],late=isLate(e),st=late?"atrasado":e.status;
+ return'<div class="row f-row ev-row k-'+esc(e.kind)+(e.status==="concluido"||e.status==="cancelado"?" done":"")+'" data-e="'+esc(e.id)+'"><div class="ev-tm"><b>'+esc(e.time||"—")+'</b><span>'+esc(EK[e.kind]||"")+'</span></div><div class="main"><div class="t1">'+esc(e.client_name||e.title||EK[e.kind])+'</div><div class="t2">'+esc([EKI[e.kind]+" "+EK[e.kind]+(e.title&&e.client_name?": "+e.title:""),e.address,who?"👤 "+who:""].filter(Boolean).join(" · "))+(e._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div class="f-val"><span class="ftag st-'+esc(st)+'">'+esc(late?"Atrasado":ES[e.status]||e.status)+"</span></div></div>"}
+function eventList(L){var h="",last="";L.forEach(function(e){if(e.date!==last){last=e.date;h+='<div class="day f-sec'+(isLate(e)?" late":"")+'">'+esc(fDay(e.date,true))+(isLate(e)?" · atrasado":"")+"</div>"}h+=eRow(e)});return h}
+var AWK=null,ADAY=null,WD=["dom","seg","ter","qua","qui","sex","sáb"];
 function renderAgenda(){var t=todayISO(),wk=addDays(t,7),A=eventsArr(),open=function(e){return e.status==="agendado"||e.status==="confirmado"};
+ if(!AWK)AWK=t;
  var F={prox:["Próximos",function(e){return e.date>=t&&open(e)}],hoje:["Hoje",function(e){return e.date===t}],sem:["Próximos 7 dias",function(e){return e.date>=t&&e.date<wk}],
   atr:["Atrasados",isLate],conc:["Concluídos",function(e){return e.status==="concluido"}],todos:["Todos",function(){return true}]};
+ if(AFILTER==="dia"&&!ADAY)AFILTER="prox";
+ var cnt={};A.forEach(function(e){if(e.status!=="cancelado")cnt[e.date]=(cnt[e.date]||0)+1});
+ var dh="";for(var i=0;i<7;i++){var d=addDays(AWK,i),dt=new Date(d+"T12:00:00Z");dh+='<button type="button" data-ad="'+d+'" class="'+(d===t?"today ":"")+(AFILTER==="dia"&&ADAY===d?"on":"")+'" aria-label="'+esc(fDay(d,true))+(cnt[d]?", "+cnt[d]+(cnt[d]===1?" compromisso":" compromissos"):"")+'"><span>'+WD[dt.getUTCDay()]+"</span><b>"+d.slice(8,10)+"</b><i"+(cnt[d]?"":" hidden")+">"+(cnt[d]>1?cnt[d]:"")+"</i></button>"}
+ $("a-days").innerHTML=dh;
+ var nh=A.filter(F.hoje[1]).filter(open).length,nl=A.filter(isLate).length;
+ $("a-sub").textContent=(nh?nh+(nh===1?" compromisso hoje":" compromissos hoje"):"Nada marcado para hoje")+(nl?" · "+nl+(nl===1?" atrasado":" atrasados"):"");
  $("a-chips").innerHTML=Object.keys(F).map(function(k){var n=A.filter(F[k][1]).length;return'<button data-af="'+k+'" class="'+(AFILTER===k?"on":"")+'">'+F[k][0]+" ("+n+")</button>"}).join("");
- var s=normS($("a-search").value),L=A.filter(F[AFILTER][1]).filter(function(e){return!s||normS([e.client_name,e.address,e.title,e.notes,e.phone].join(" ")).indexOf(s)>-1});
+ var fn=AFILTER==="dia"?function(e){return e.date===ADAY}:F[AFILTER][1];
+ var s=normS($("a-search").value),L=A.filter(fn).filter(function(e){return!s||normS([e.client_name,e.address,e.title,e.notes,e.phone].join(" ")).indexOf(s)>-1});
  if(AFILTER==="conc"||AFILTER==="todos")L.reverse();
- $("a-list").innerHTML=banners()+(L.length?eventList(L):'<p class="empty">'+(s?"Nada encontrado.":AFILTER==="atr"?"Nenhum compromisso atrasado. 👍":"Nenhum compromisso aqui.")+"</p>")}
+ $("a-list").innerHTML=banners()+(L.length?(AFILTER==="dia"?"":"")+eventList(L):(AFILTER==="dia"?'<div class="day f-sec">'+esc(fDay(ADAY,true))+"</div>":"")+'<p class="empty f-empty">'+(s?"Nada encontrado.":AFILTER==="atr"?"Nenhum compromisso atrasado. 👍":AFILTER==="dia"?"Nenhum compromisso neste dia.":"Nenhum compromisso aqui.")+"</p>")}
+(function(){var w=$("a-days");if(!w)return;w.addEventListener("click",function(e){var b=e.target.closest("[data-ad]");if(!b)return;if(AFILTER==="dia"&&ADAY===b.dataset.ad){AFILTER="prox";ADAY=null}else{AFILTER="dia";ADAY=b.dataset.ad}renderAgenda()});
+ [["a-wprev",-7],["a-wnext",7]].forEach(function(x){$(x[0]).addEventListener("click",function(){AWK=addDays(AWK||todayISO(),x[1]);renderAgenda()})})})();
 function evFromClient(c){return{kind:"medicao",client_id:c.id,client_name:c.name,phone:c.whatsapp||c.phone||"",address:[c.address,c.district,c.city].filter(Boolean).join(", ")}}
 function evFromQuote(q){var d=q.data||{},f=d.fields||{},c=q.client_id&&DB.clients[q.client_id],o=c?evFromClient(c):{client_name:q.client_name||"",phone:q.phone||""};
  o.kind=q.status==="aprovado"?"instalacao":"medicao";o.quote_id=q.id;o.client_id=q.client_id||null;o.client_name=q.client_name||o.client_name;o.phone=q.phone||o.phone;

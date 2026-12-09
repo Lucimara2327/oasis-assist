@@ -89,12 +89,13 @@
  <div class="card"><div id="q-list" class="list"></div></div>
 </main></section>
 
-<section class="view" id="v-agenda"><main class="wrap wide">
- <h1 class="h1">Agenda</h1><p class="sub">Medições, instalações, entregas e visitas da equipe.</p>
- <div class="tools"><input id="a-search" type="search" placeholder="Buscar por cliente, endereço ou observação" aria-label="Buscar na agenda"><button class="btn-inline" data-go="newevent">+ Agendar</button></div>
- <button type="button" class="push-cta" id="a-push"><span aria-hidden="true">🔔</span> <span id="a-push-t">Avisos no celular</span></button>
- <div class="chips" id="a-chips"></div>
- <div class="card"><div id="a-list" class="list"></div></div>
+<section class="view" id="v-agenda"><main class="wrap wide wa-page">
+ <div class="wa-hd"><div><h1 class="h1">Agenda</h1><p class="sub c-sub" id="a-sub"></p></div><div class="wa-hd-b"><button type="button" class="wa-ib a-bell" id="a-push" title="Avisos no celular"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="sr" id="a-push-t">Avisos no celular</span></button></div></div>
+ <div class="a-wk"><button type="button" class="a-nav" id="a-wprev" aria-label="Semana anterior">‹</button><div class="a-days" id="a-days"></div><button type="button" class="a-nav" id="a-wnext" aria-label="Próxima semana">›</button></div>
+ <label class="wa-srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="a-search" type="search" placeholder="Buscar cliente, endereço ou observação" aria-label="Buscar na agenda"></label>
+ <div class="chips wa-chips f-chips" id="a-chips"></div>
+ <div id="a-list" class="list f-list a-list"></div>
+ <button type="button" class="wa-fab" data-go="newevent" title="Agendar" aria-label="Agendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M12 12.5v5M9.5 15h5"/></svg></button>
 </main></section>
 
 <section class="view" id="v-wa"><main class="wrap wide wa-page">

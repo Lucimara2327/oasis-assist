@@ -258,6 +258,12 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.waitForFunction(() => document.querySelector("#sync span").textContent === "Sincronizado", null, { timeout: 15000 });
   await pa.click('nav [data-v="agenda"]');
   ok((await pa.textContent("#a-list")).includes("Amanhã") && (await pa.textContent("#a-list")).includes("09:30"), "Compromisso aparece na agenda (amanhã 09:30)");
+  { const n0 = await pa.evaluate(() => eventsArr().length); const tm = await pa.evaluate(() => addDays(todayISO(), 1));
+    ok((await pa.locator("#a-days [data-ad]").count()) === 7 && await pa.isVisible('#a-days [data-ad="' + tm + '"] i'), "Faixa da semana mostra 7 dias com marcador no dia que tem compromisso");
+    await pa.click('#a-days [data-ad="' + tm + '"]'); ok((await pa.textContent("#a-list")).includes("09:30"), "Tocar no dia mostra os compromissos daquele dia");
+    await pa.click("#a-wnext"); await pa.click("#a-wprev"); await pa.click('#a-chips [data-af="prox"]');
+    ok((await pa.evaluate(() => eventsArr().length)) === n0 && (await pa.textContent("#a-list")).includes("09:30"), "Navegar na agenda não apaga nem esconde compromissos");
+    await pa.evaluate(() => scrollTo(0, 0)); await pa.screenshot({ path: SHOTS + "/agenda-nova.png" }); }
   // compromisso atrasado criado direto
   await pa.click('#v-agenda [data-go="newevent"]'); await pa.waitForSelector("#ef");
   await pa.selectOption("#ef-kind", "entrega"); await pa.fill("#ef-date", await pa.evaluate(() => addDays(todayISO(), -2)));

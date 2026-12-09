@@ -175,3 +175,11 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Filtros: Todos, Falta receber, Novos no mês, Sem orçamento. Pesquisa também por bairro.
 - "Novo cliente" virou botão flutuante (só nesta aba) e continua no botão Criar.
 - Ficha do cliente: foto com iniciais, atalhos WhatsApp / Ligar / Orçamento / Agendar / Mapa, resumo (orçamentos, aprovado, falta receber), dados, histórico e agenda.
+
+## Agenda com visual novo (só aparência — nenhum compromisso foi alterado)
+- Faixa da semana no topo (7 dias, com setas ‹ ›): o dia de hoje fica destacado e os dias com compromisso têm um marcador (com o número quando há mais de um). Tocar no dia mostra só aquele dia; tocar de novo volta para "Próximos".
+- Resumo embaixo do título: "N compromissos hoje · N atrasados".
+- Cada compromisso: horário em destaque com uma barrinha colorida pelo tipo (medição azul, instalação verde-água, entrega laranja, manutenção roxo, visita verde), nome do cliente, endereço e responsável, e etiqueta de situação (Agendado, Confirmado, Concluído, Atrasado).
+- "Avisos no celular" virou o sininho no topo (com bolinha amarela enquanto não estiver ligado).
+- "Agendar" virou botão flutuante (só nesta aba) e continua no botão Criar.
+- Banco de dados, sincronização e regras dos compromissos não foram mexidos.
