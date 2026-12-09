@@ -172,11 +172,22 @@ function renderQuotes(){var Q=quotesArr(),cnt={todos:Q.length};Q.forEach(functio
  var L=Q.filter(function(q){return(QFILTER==="todos"||q.status===QFILTER)&&(!s||normS(q.client_name).indexOf(s)>-1||(d&&(dig(q.phone).indexOf(d)>-1||String(q.number)===d)))});
  $("q-list").innerHTML=banners()+(L.map(qRow).join("")||'<p class="empty">Nenhum orçamento encontrado.</p>')}
 
-function cRow(c){var n=quotesArr().filter(function(q){return q.client_id===c.id}).length;
- return'<div class="row" data-c="'+esc(c.id)+'"><div class="main"><div class="t1">'+esc(c.name)+'</div><div class="t2">'+esc([c.phone||c.whatsapp,c.district,c.city].filter(Boolean).join(" · ")||"sem telefone")+(c._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><span class="t2">'+n+" orç.</span></div>"}
-function renderClients(){var s=normS($("c-search").value),d=dig($("c-search").value);
- var L=clientsArr().filter(function(c){return!s||normS(c.name).indexOf(s)>-1||(d.length>=3&&(dig(c.phone)+" "+dig(c.whatsapp)).indexOf(d)>-1)}).sort(function(a,b){return normS(a.name)<normS(b.name)?-1:1});
- $("c-list").innerHTML=banners()+(L.map(cRow).join("")||'<p class="empty">'+(s?"Nenhum cliente encontrado.":"Nenhum cliente cadastrado ainda.")+"</p>")}
+var CFILTER="all";
+function cAv(c,cls){var n=String(c.name||"?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g," ").trim().split(/\s+/),ini=((n[0]||"?")[0]+(n.length>1?n[n.length-1][0]:"")).toUpperCase(),h=0;String(c.name||c.id).split("").forEach(function(x){h=(h*31+x.charCodeAt(0))%360});return'<span class="wa-av'+(cls?" "+cls:"")+'" style="--h:'+h+'" aria-hidden="true">'+esc(ini)+"</span>"}
+function cInfo(c){var Q=quotesArr().filter(function(q){return q.client_id===c.id}),owe=typeof quoteFin!=="function"?0:Q.filter(function(q){return q.status==="aprovado"}).reduce(function(s,q){return s+quoteFin(q).rest},0);return{n:Q.length,owe:R2c(owe)}}
+function cRow(c){var I=c._i||cInfo(c);
+ return'<div class="row f-row c-row" data-c="'+esc(c.id)+'">'+cAv(c)+'<div class="main"><div class="t1">'+esc(c.name)+'</div><div class="t2">'+esc([c.whatsapp||c.phone,c.district,c.city].filter(Boolean).join(" · ")||"sem telefone")+(c._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div class="f-val">'+(I.owe>0.009?'<span class="ftag w">falta '+brl(I.owe)+"</span>":"")+'<span class="ftag">'+(I.n?I.n+(I.n===1?" orçamento":" orçamentos"):"sem orçamento")+"</span></div></div>"}
+function renderClients(){var s=normS($("c-search").value),d=dig($("c-search").value),A=clientsArr(),m=todayISO().slice(0,7);
+ A.forEach(function(c){c._i=cInfo(c)});
+ var F={all:["Todos",function(){return true}],owe:["Falta receber",function(c){return c._i.owe>0.009}],new:["Novos no mês",function(c){return(c.first_contact||"").slice(0,7)===m}],none:["Sem orçamento",function(c){return!c._i.n}]};
+ if(!F[CFILTER])CFILTER="all";
+ $("c-chips").innerHTML=Object.keys(F).map(function(k){return'<button data-cf="'+k+'" class="'+(CFILTER===k?"on":"")+'">'+F[k][0]+" ("+A.filter(F[k][1]).length+")</button>"}).join("");
+ $("c-sub").textContent=A.length?A.length+(A.length===1?" cliente cadastrado":" clientes cadastrados"):"Cadastro e histórico de cada cliente.";
+ var L=A.filter(F[CFILTER][1]).filter(function(c){return!s||normS(c.name+" "+(c.district||"")+" "+(c.city||"")).indexOf(s)>-1||(d.length>=3&&(dig(c.phone)+" "+dig(c.whatsapp)).indexOf(d)>-1)}).sort(function(a,b){return normS(a.name)<normS(b.name)?-1:1});
+ var last="",h=L.map(function(c){var l=(normS(c.name).charAt(0)||"#").toUpperCase();if(!/[A-Z]/.test(l))l="#";var x=(l!==last?'<div class="f-sec c-let">'+l+"</div>":"")+cRow(c);last=l;return x}).join("");
+ A.forEach(function(c){delete c._i});
+ $("c-list").innerHTML=banners()+(h||'<p class="empty f-empty">'+(s?"Nenhum cliente encontrado.":CFILTER!=="all"?"Nenhum cliente neste filtro.":"Nenhum cliente cadastrado ainda.")+"</p>")}
+(function(){var ch=$("c-chips");if(ch)ch.addEventListener("click",function(e){var b=e.target.closest("[data-cf]");if(b){CFILTER=b.dataset.cf;renderClients()}})})();
 
 function fillDatalist(){var dl=$("dl-cli");if(!dl)return;var h=clientsArr().sort(function(a,b){return normS(a.name)<normS(b.name)?-1:1}).map(function(c){return'<option value="'+esc(c.name)+'">'+esc(c.phone||c.whatsapp||"")+"</option>"}).join("");if(dl._h!==h){dl.innerHTML=h;dl._h=h}}
 function qbar(){var b=$("qbar");if(!CQ){b.hidden=true;return}var q=DB.quotes[CQ.id];b.hidden=false;
@@ -252,11 +263,15 @@ function clientForm(id){var c=id?DB.clients[id]:{first_contact:todayISO()};
    var nid_=id||uid();queue("clients",nid_,p);closeDlg();toast("Cliente salvo.");if(!id)setTimeout(function(){clientDlg(nid_)},50)}})}
 function clientDlg(id){var c=DB.clients[id];if(!c)return;var Q=quotesArr().filter(function(q){return q.client_id===id}),E=eventsArr().filter(function(e){return e.client_id===id&&e.date>=todayISO()&&e.status!=="cancelado"});
  var ap=Q.filter(function(q){return q.status==="aprovado"}).reduce(function(s,q){return s+(q.total||0)},0),owe=Q.filter(function(q){return q.status==="aprovado"}).reduce(function(s,q){return s+quoteFin(q).rest},0);
- var addr=[c.address,c.district,c.city,c.cep].filter(Boolean).join(", ");
- dlg(c.name,'<dl class="kv" style="margin-top:10px">'+[["Telefone",c.phone],["WhatsApp",c.whatsapp],["E-mail",c.email],["CPF/CNPJ",c.doc],["Endereço",addr],["Primeiro contato",c.first_contact?c.first_contact.split("-").reverse().join("/"):""],["Observações",c.notes]].filter(function(x){return x[1]}).map(function(x){return"<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>"}).join("")+"</dl>"+
-  '<div class="actions">'+(c.whatsapp||c.phone?'<button id="cd-wa">WhatsApp</button>':"")+(addr?'<button class="s" id="cd-map">Ver no mapa</button>':"")+'<button class="s" id="cd-new">Novo orçamento</button><button class="s" id="cd-ag">Agendar</button><button class="s" id="cd-edit">Editar</button>'+(ME.role==="owner"?'<button class="danger" id="cd-del">Excluir</button>':"")+"</div>"+
-  '<div class="sec">Histórico ('+Q.length+" orçamento"+(Q.length===1?"":"s")+(ap?" · aprovado: "+brl(ap):"")+(owe>0.009?" · falta receber: "+brl(owe):ap?" · tudo recebido ✅":"")+')</div><div class="list" id="cd-q">'+(Q.map(qRow).join("")||'<p class="note">Nenhum orçamento ainda.</p>')+"</div>"+
-  (E.length?'<div class="sec">Agenda</div><div class="list">'+eventList(E)+"</div>":""),
+ var addr=[c.address,c.district,c.city,c.cep].filter(Boolean).join(", "),tel=c.phone||c.whatsapp,SV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+ var act=function(id,ic,t){return'<button type="button" class="cd-a" id="'+id+'">'+SV+ic+"</svg><span>"+t+"</span></button>"};
+ dlg("Cliente",'<div class="cd-hd">'+cAv(c,"lg")+'<div><b class="cd-n">'+esc(c.name)+"</b>"+(tel?'<span class="t2">'+esc(tel)+"</span>":"")+"</div></div>"+
+  '<div class="cd-acts">'+(c.whatsapp||c.phone?act("cd-wa",'<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>',"WhatsApp"):"")+(tel?'<a class="cd-a" id="cd-tel" href="tel:'+esc(dig(tel))+'">'+SV+'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span>Ligar</span></a>':"")+act("cd-new",'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',"Orçamento")+act("cd-ag",'<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',"Agendar")+(addr?act("cd-map",'<path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',"Mapa"):"")+"</div>"+
+  '<div class="cd-st"><div><b>'+Q.length+"</b><span>"+(Q.length===1?"orçamento":"orçamentos")+'</span></div><div><b>'+brl(ap)+'</b><span>aprovado</span></div><div class="'+(owe>0.009?"w":"")+'"><b>'+(owe>0.009?brl(owe):ap?"✓":"—")+"</b><span>"+(owe>0.009?"falta receber":ap?"tudo recebido":"a receber")+"</span></div></div>"+
+  '<dl class="kv cd-kv">'+[["WhatsApp",c.whatsapp&&c.whatsapp!==c.phone?c.whatsapp:""],["Telefone",c.phone&&tel!==c.phone?c.phone:""],["E-mail",c.email],["CPF/CNPJ",c.doc],["Endereço",addr],["Primeiro contato",c.first_contact?c.first_contact.split("-").reverse().join("/"):""],["Observações",c.notes]].filter(function(x){return x[1]}).map(function(x){return"<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>"}).join("")+"</dl>"+
+  '<div class="sec">Histórico ('+Q.length+" orçamento"+(Q.length===1?"":"s")+')</div><div class="list" id="cd-q">'+(Q.map(qRow).join("")||'<p class="note">Nenhum orçamento ainda.</p>')+"</div>"+
+  (E.length?'<div class="sec">Agenda</div><div class="list">'+eventList(E)+"</div>":"")+
+  '<div class="actions cd-foot"><button class="s" id="cd-edit">✏️ Editar cliente</button>'+(ME.role==="owner"?'<button class="danger" id="cd-del">Excluir</button>':"")+"</div>",
   function(b){var w=b.querySelector("#cd-wa");if(w)w.onclick=function(){window.open(waLink(c.whatsapp||c.phone,"Olá, "+c.name.split(" ")[0]+"! Aqui é da Oásis Vidros."),"_blank")};
    var mp=b.querySelector("#cd-map");if(mp)mp.onclick=function(){window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(addr),"_blank")};
    b.querySelector("#cd-new").onclick=function(){closeDlg();newQuote(c)};b.querySelector("#cd-ag").onclick=function(){eventForm(null,evFromClient(c))};b.querySelector("#cd-edit").onclick=function(){clientForm(id)};

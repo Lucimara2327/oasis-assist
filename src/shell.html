@@ -118,10 +118,12 @@
  <button type="button" class="wa-fab" data-go="newpay" title="Registrar pagamento" aria-label="Registrar pagamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M12 9.5v6M9 12.5h6"/></svg></button>
 </main></section>
 
-<section class="view" id="v-clients"><main class="wrap wide">
- <h1 class="h1">Clientes</h1><p class="sub">Cadastro e histórico de cada cliente.</p>
- <div class="tools"><input id="c-search" type="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar clientes"><button class="btn-inline" data-go="newclient">+ Novo cliente</button></div>
- <div class="card"><div id="c-list" class="list"></div></div>
+<section class="view" id="v-clients"><main class="wrap wide wa-page">
+ <div class="wa-hd"><div><h1 class="h1">Clientes</h1><p class="sub c-sub" id="c-sub"></p></div></div>
+ <label class="wa-srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="c-search" type="search" placeholder="Buscar nome, telefone ou bairro" aria-label="Buscar clientes"></label>
+ <div class="chips wa-chips f-chips" id="c-chips"></div>
+ <div id="c-list" class="list f-list c-list"></div>
+ <button type="button" class="wa-fab" data-go="newclient" title="Novo cliente" aria-label="Novo cliente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2.5 20a7.5 7.5 0 0 1 12.5-5.6M19 14v6M16 17h6"/></svg></button>
 </main></section>
 
 <section class="view" id="v-pre"><main class="wrap">

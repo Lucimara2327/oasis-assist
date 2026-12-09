@@ -111,6 +111,13 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   // cliente criado automaticamente
   await pa.click('nav [data-v="clients"]');
   ok((await pa.textContent("#c-list")).includes("Maria Souza"), "Cliente criado automaticamente ao salvar o orçamento");
+  ok(await pa.isVisible("#c-list .c-let") && await pa.isVisible("#c-list .c-row .wa-av") && /orçamento/.test(await pa.textContent("#c-list .c-row")), "Clientes em ordem alfabética, com iniciais e quantidade de orçamentos");
+  await pa.click('#c-chips [data-cf="none"]'); ok(!(await pa.textContent("#c-list")).includes("Maria Souza"), "Filtro 'Sem orçamento' esconde quem já tem orçamento");
+  await pa.click('#c-chips [data-cf="all"]');
+  await pa.click('#c-list [data-c]:has-text("Maria Souza")'); await pa.waitForSelector("#dlg .cd-acts");
+  ok(await pa.isVisible("#cd-wa") && await pa.isVisible("#cd-tel") && await pa.isVisible("#cd-new") && /\d+\s*orçamento/.test(await pa.textContent("#dlg .cd-st")), "Ficha do cliente: atalhos WhatsApp/Ligar/Orçamento/Agendar e resumo");
+  await pa.screenshot({ path: SHOTS + "/cli-ficha.png" }); await pa.evaluate(() => closeDlg());
+  await pa.screenshot({ path: SHOTS + "/cli-lista.png" });
   // duplicidade
   await pa.click('#v-clients [data-go="newclient"]');
   await pa.fill("#cf-name", "Maria S."); await pa.fill("#cf-phone", "75988881111");

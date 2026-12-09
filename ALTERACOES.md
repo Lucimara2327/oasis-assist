@@ -168,3 +168,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Lista com a data num quadradinho (vermelho quando atrasado), valor à direita, etiquetas "em 3 dias" / "pago ✓" e grupos Atrasado / Próximos / Recebido.
 - "Relatório do mês" virou ícone no topo; "Registrar pagamento" virou botão flutuante (só nesta aba) e continua no botão Criar.
 - Cálculos, parcelas, recibos e cobrança continuam iguais.
+
+## Clientes com visual novo
+- Lista em ordem alfabética com letras separando (A, B, C…), iniciais coloridas e quantidade de orçamentos.
+- Etiqueta "falta R$ …" em quem tem pedido aprovado com saldo a receber.
+- Filtros: Todos, Falta receber, Novos no mês, Sem orçamento. Pesquisa também por bairro.
+- "Novo cliente" virou botão flutuante (só nesta aba) e continua no botão Criar.
+- Ficha do cliente: foto com iniciais, atalhos WhatsApp / Ligar / Orçamento / Agendar / Mapa, resumo (orçamentos, aprovado, falta receber), dados, histórico e agenda.

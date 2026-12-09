@@ -531,3 +531,26 @@ body.noscroll{overflow:hidden}
 .f-empty{padding:34px 10px!important}
 @media (min-width:720px){.fk{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;align-items:stretch}.f-mini{margin-top:0}.f-mini .kpi{display:flex;flex-direction:column;justify-content:center}}
 @media (min-width:960px){.f-list{background:var(--card);border-radius:16px;padding:4px 14px 10px}.f-list .dt{background:var(--card2)}.f-list .ftag{background:var(--card2)}}
+/* ===== Clientes (visual novo) ===== */
+.c-sub{margin:2px 0 0!important}
+.c-row .wa-av{width:46px;height:46px;font-size:.95rem}
+.c-row .f-val{gap:5px}
+.ftag.w{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+html:not([data-theme="light"]) .ftag.w{color:#ffd27a}
+.c-let{margin-top:12px}
+.wa-av.lg{width:64px;height:64px;font-size:1.35rem}
+.cd-hd{display:flex;align-items:center;gap:14px;margin:4px 0 14px}
+.cd-hd>div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.cd-n{font-size:1.2rem;line-height:1.25;word-break:break-word}
+.cd-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:8px;margin:0 0 14px}
+.cd-a{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:14px;background:var(--card2,var(--card));color:var(--acc);text-align:center;text-decoration:none}
+.cd-a svg{width:22px;height:22px}.cd-a span{font-size:.72rem;font-weight:600;color:var(--ink)}
+.cd-a:hover{background:var(--hov)}.cd-a:focus-visible{outline:2px solid var(--acc)}
+.cd-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.cd-st div{border:1px solid var(--line);border-radius:14px;padding:9px 10px;min-width:0}
+.cd-st b{display:block;font-size:.98rem;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cd-st span{font-size:.7rem;color:var(--mute)}
+.cd-st .w{border-color:color-mix(in srgb,var(--warn) 60%,var(--line))}.cd-st .w b{color:var(--warn)}
+html:not([data-theme="light"]) .cd-st .w b{color:#ffd27a}
+.cd-kv{margin:0 0 4px}
+.cd-foot{margin-top:16px}
