@@ -197,3 +197,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - Ícones coloridos no lugar dos emojis; WhatsApp mostra "Ligado"/"Desligado" ao lado.
 - Atalho para Produtos e preços dentro de Ajustes.
 - Versão do app no rodapé (ajuda quando precisar de suporte).
+
+## Preços com visual novo (só aparência — nenhum preço ou campo foi alterado)
+- Título "Preços", busca de preço (ex.: "puxador") e atalhos para cada parte: Vidros, Kits e regras, Catálogo, Serviços, Histórico.
+- Vidros: tabela compacta com as cores (Incolor, Fumê, Verde) e espessuras.
+- "Demais preços" agora separado em grupos: Box, Porta de abrir, Porta de correr e alumínio, Janelas e pia, Espelho, Margem e acabamento — com "R$", "m" ou "%" dentro do campo.
+- Catálogo, Conferência (testes e restaurar tabela), Serviços da equipe e Histórico em cartões próprios com ícones.
+- Os campos continuam os mesmos (mesmos nomes internos); a calculadora não foi mexida e os testes de conferência continuam todos ✅.

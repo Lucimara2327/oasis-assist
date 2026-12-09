@@ -624,3 +624,65 @@ html:not([data-theme="light"]) .q-no.st-enviado b,html:not([data-theme="light"])
 .set-av.wa-av.lg{width:58px;height:58px;font-size:1.25rem}
 .set-me .set-tx b{font-size:1.12rem}
 .set-ver{text-align:center;color:var(--mute);font-size:.74rem;margin:22px 0 0}
+/* ===== Preços (visual novo) ===== */
+.pr-page{padding-bottom:40px}
+.pr-card{border-radius:18px!important;padding:16px!important;margin:0 0 12px!important;scroll-margin-top:76px}
+.pr-hd{display:flex;align-items:flex-start;gap:12px;margin:0 0 12px}
+.pr-hd>div{min-width:0}
+.pr-hd h2{margin:0!important;font-size:1.05rem!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)!important}
+.pr-hd .note{margin:2px 0 0!important;font-size:.8rem}
+.pr-hd .set-ic{flex:none}
+/* vidros: tabela compacta */
+#cG table{width:100%;border-collapse:separate;border-spacing:6px;margin:0 -6px;table-layout:fixed}
+#cG th{font-size:.74rem;color:var(--mute);font-weight:700;text-align:center;padding:0 0 2px}
+#cG th:first-child{width:54px}
+#cG th:nth-child(2)::before,#cG th:nth-child(3)::before,#cG th:nth-child(4)::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0;border:1px solid var(--line)}
+#cG th:nth-child(2)::before{background:#dff4f6}#cG th:nth-child(3)::before{background:#59606a}#cG th:nth-child(4)::before{background:#3aa66b}
+#cG td:first-child{font-weight:700;font-size:.85rem;white-space:nowrap}
+#cG td input{margin:0!important;text-align:center;font-variant-numeric:tabular-nums;font-weight:600;padding:10px 4px!important;min-width:0;width:100%}
+/* demais preços em grupos */
+#cP.pr-grouped{display:block!important}
+.pr-g{border-top:1px solid var(--line);padding:10px 0 4px}
+.pr-g:first-child{border-top:0;padding-top:0}
+.pr-g[hidden]{display:none}
+.pr-gt{font-size:.72rem!important;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 6px!important}
+.pr-row{display:flex;align-items:center;gap:12px;padding:5px 0}
+.pr-row[hidden]{display:none}
+.pr-row label{flex:1;min-width:0;margin:0!important;font-size:.86rem;color:var(--ink)}
+.pr-in{flex:none;width:118px;position:relative;display:block}
+.pr-in::before{content:"R$";position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:.76rem;color:var(--mute);pointer-events:none}
+.pr-in.un-m::before{content:"m"}.pr-in.pct::before{content:"%"}
+.pr-in input{margin:0!important;padding-left:34px!important;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;width:100%}
+.pr-in input:disabled,#cG input:disabled,#cC input:disabled{opacity:.75}
+/* catálogo */
+.pr-cnote{font-size:.8rem;margin:-4px 0 10px!important}
+#pr-cat #cC{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:6px 12px;align-items:center}
+#pr-cat #cC label{margin:0!important;font-size:.86rem}
+#pr-cat #cC label[hidden],#pr-cat #cC [hidden]{display:none}
+#pr-cat #cC input{margin:0!important;text-align:right}
+/* conferência */
+#pr-tools #tst,#pr-tools #rst{margin:0 8px 8px 0}
+#pr-tools #rst{border-color:color-mix(in srgb,var(--err) 50%,var(--line));color:var(--err)}
+/* histórico */
+details.pr-hist{padding:0!important;overflow:hidden}
+details.pr-hist>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}
+details.pr-hist>summary::-webkit-details-marker{display:none}
+details.pr-hist>summary::after{content:none!important}
+details.pr-hist[open]>summary .set-ch{transform:rotate(90deg)}
+details.pr-hist #ph{padding:0 16px 14px}
+#v-pre .wa-srch{margin-top:2px!important}
+#pre-jump{margin-bottom:12px}
+@media (min-width:960px){
+ #p-pre{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}
+ #pr-vid{grid-column:1/-1}
+ #pr-vid table{max-width:620px}
+ #pr-kit{grid-row:span 3}
+ #v-pre main{max-width:1100px}
+}
+@media (max-width:420px){.pr-in{width:104px}#pr-cat #cC{grid-template-columns:minmax(0,1fr) 112px}}
+#pr-cat #cC{grid-template-columns:minmax(0,1fr) 158px}
+#pr-cat .cx-in{display:flex;gap:6px;align-items:center;min-width:0}
+#pr-cat .cx-in input{flex:1;min-width:0;width:auto;padding:10px 8px!important}
+#pr-cat .cx-in input::placeholder{font-size:.78rem}
+#pr-cat .cx-rm{flex:none;width:38px!important;height:38px;padding:0!important;margin:0!important}
+@media (max-width:420px){#pr-cat #cC{grid-template-columns:minmax(0,1fr) 140px}}

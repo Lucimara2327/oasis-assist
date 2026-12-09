@@ -38,6 +38,11 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   const tr = await pa.textContent("#tr");
   ok(!tr.includes("❌") && (tr.match(/✅/g) || []).length >= 12, "Testes de conferência da calculadora: todos ✅ (" + (tr.match(/✅/g) || []).length + ")");
   ok(!(await pa.isDisabled("#k_acr")), "Dono pode editar preços");
+  { const want = await pa.evaluate(() => GL.map(x => x[0]));
+    ok(await pa.evaluate((w) => w.every(k => document.getElementById("k_" + k)) && document.querySelectorAll("#cG input[data-g]").length === 9 && document.querySelectorAll("#cP .pr-g").length >= 5, want), "Preços organizados em grupos sem perder nenhum campo (" + want.length + " campos + 9 vidros)");
+    await pa.fill("#pre-q", "puxador"); ok(await pa.isVisible("#k_pux") && !(await pa.isVisible("#k_esp3")), "Busca de preço filtra (puxador)"); await pa.fill("#pre-q", "");
+    ok(await pa.isVisible("#k_esp3") && await pa.isVisible("#tst"), "Limpar a busca mostra tudo de novo");
+    await pa.evaluate(() => scrollTo(0, 0)); await pa.screenshot({ path: SHOTS + "/precos-novo.png" }); }
 
   // orçamento pela mensagem
   await toCalc(pa);
