@@ -584,3 +584,22 @@ html[data-theme="light"] .k-medicao{--k:#0277bd}html[data-theme="light"] .k-inst
 .ftag.st-cancelado{text-decoration:line-through}
 .ev-row.done .t1{text-decoration:line-through;opacity:.7}
 #dlg .ev-row .ev-tm{width:52px}
+/* ===== Orçamentos (visual novo) ===== */
+.q-kpis{margin:-2px 0 12px}
+.q-kpis .q-ok b{color:var(--ok)!important}
+.q-no{width:50px}.q-no b{font-size:.86rem!important}
+.q-no.st-aprovado{background:color-mix(in srgb,var(--ok) 18%,var(--card))}.q-no.st-aprovado b{color:var(--ok)}
+.q-no.st-enviado{background:color-mix(in srgb,var(--warn) 18%,var(--card))}.q-no.st-enviado b{color:var(--warn)}
+html:not([data-theme="light"]) .q-no.st-enviado b,html:not([data-theme="light"]) .ftag.st-enviado{color:#ffd27a}
+.q-no.st-recusado b,.q-no.st-cancelado b{color:var(--mute)}
+.ftag.st-aprovado{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.ftag.st-enviado{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.ftag.st-recusado{background:color-mix(in srgb,var(--err) 16%,transparent);color:var(--err)}
+.q-row.done .t1,.q-row:has(.st-cancelado) .t1{opacity:.7}
+#recent .q-row{padding-left:0!important}
+.qd-hd{border:1px solid var(--line);border-radius:18px;padding:14px;margin:4px 0 14px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 12%,var(--card)),var(--card))}
+.qd-v{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.qd-v b{font-size:1.6rem;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+.qd-c{display:flex;align-items:center;gap:10px;min-width:0}.qd-c>div{min-width:0}
+.qd-c .t1{font-weight:700}.qd-c .link{font-weight:700}
+.qd-pay{margin-top:12px}.qd-pay small{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:.74rem;color:var(--mute)}

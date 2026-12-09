@@ -249,7 +249,11 @@ const openSets = p => p.evaluate(() => document.querySelectorAll("#v-settings de
   await pa.screenshot({ path: SHOTS + "/m-home2.png", fullPage: true });
   // ---------- Agenda (Fase 2) ----------
   await pa.click('nav [data-v="quotes"]'); await pa.click('#q-chips [data-qf="todos"]');
+  ok(await pa.isVisible("#q-kpis [data-qf=\"enviado\"]") && (await pa.locator("#q-list .q-row .q-no").count()) >= 1 && await pa.isVisible("#q-list .f-sec"), "Orçamentos: resumo no topo, número em destaque e separação por mês");
+  await pa.evaluate(() => scrollTo(0, 0)); await pa.screenshot({ path: SHOTS + "/orc-lista.png" });
   await pa.click("#q-list [data-q]"); await pa.waitForSelector("#qd-ag");
+  ok(await pa.isVisible("#dlg .qd-hd") && await pa.isVisible("#qd-open") && await pa.isVisible("#qd-dup") && await pa.isVisible("#qd-st"), "Detalhe do orçamento: valor em destaque e atalhos Editar/Duplicar/Agendar");
+  await pa.screenshot({ path: SHOTS + "/orc-detalhe.png" });
   await pa.click("#qd-ag"); await pa.waitForSelector("#ef");
   ok((await pa.inputValue("#ef-cli")).length > 0, "Agendar a partir do orçamento já preenche o cliente");
   const amanha = await pa.evaluate(() => addDays(todayISO(), 1));

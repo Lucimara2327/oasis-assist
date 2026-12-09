@@ -183,3 +183,10 @@ A base é a calculadora original (`original/calculadora-original.html`).
 - "Avisos no celular" virou o sininho no topo (com bolinha amarela enquanto não estiver ligado).
 - "Agendar" virou botão flutuante (só nesta aba) e continua no botão Criar.
 - Banco de dados, sincronização e regras dos compromissos não foram mexidos.
+
+## Orçamentos com visual novo (só aparência — nenhum orçamento foi alterado)
+- Resumo no topo: Aguardando (valor e quantidade), Aprovado no mês e Rascunhos — tocar abre o filtro.
+- Lista separada por mês ("Este mês", "novembro de 2026"…), com o número do orçamento num quadradinho colorido pela situação (verde aprovado, amarelo aguardando).
+- Quem está aguardando mostra "enviado há N dias", para lembrar de cobrar resposta.
+- Pesquisa arredondada, filtros numa linha só; "Novo orçamento" virou botão flutuante (só nesta aba) e continua no Criar.
+- Detalhe do orçamento: valor grande com a situação, cliente com iniciais, barra de "recebido / falta" quando aprovado, atalhos Editar / WhatsApp / Medição ou Instalação / Financeiro / Duplicar; Excluir fica no fim (só para o dono).

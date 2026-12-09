@@ -82,11 +82,13 @@
  <div id="pdf-pane"></div>
 </main></section>
 
-<section class="view" id="v-quotes"><main class="wrap wide">
- <h1 class="h1">Orçamentos</h1><p class="sub">Todos os orçamentos salvos, compartilhados entre os aparelhos.</p>
- <div class="tools"><input id="q-search" type="search" placeholder="Buscar por cliente, telefone ou número" aria-label="Buscar orçamentos"><button class="btn-inline" data-go="newquote">+ Novo</button></div>
- <div class="chips" id="q-chips"></div>
- <div class="card"><div id="q-list" class="list"></div></div>
+<section class="view" id="v-quotes"><main class="wrap wide wa-page">
+ <div class="wa-hd"><div><h1 class="h1">Orçamentos</h1><p class="sub c-sub" id="q-sub"></p></div></div>
+ <div class="f-mini q-kpis" id="q-kpis"></div>
+ <label class="wa-srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q-search" type="search" placeholder="Buscar cliente, telefone ou número" aria-label="Buscar orçamentos"></label>
+ <div class="chips wa-chips f-chips" id="q-chips"></div>
+ <div id="q-list" class="list f-list q-list"></div>
+ <button type="button" class="wa-fab" data-go="newquote" title="Novo orçamento" aria-label="Novo orçamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></button>
 </main></section>
 
 <section class="view" id="v-agenda"><main class="wrap wide wa-page">

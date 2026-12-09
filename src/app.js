@@ -125,8 +125,9 @@ function banners(){var h="";
  if(!ONLINE)h+='<div class="banner">Sem internet. Você pode continuar trabalhando: '+(OUT.length?OUT.length+" alteração(ões) serão enviadas":"as alterações serão enviadas")+" quando a conexão voltar.</div>";
  return h}
 
-function qRow(q){var n=(q.data&&q.data.items||[]).length+(q.data&&q.data.fx||[]).length;
- return'<div class="row" data-q="'+esc(q.id)+'"><div class="main"><div class="t1">'+(q.number?"#"+q.number+" · ":"")+esc(q.client_name||"Sem nome")+'</div><div class="t2">'+fD(q.created_at)+" · "+n+(n===1?" item":" itens")+(q.created_by&&DB.users[q.created_by]?" · "+esc(DB.users[q.created_by]):"")+(q._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div style="text-align:right"><div class="val">'+brl(q.total||0)+'</div><span class="badge b-'+esc(q.status)+'">'+esc(ST[q.status]||q.status)+"</span></div></div>"}
+function qAgo(ms){var d=Math.floor((Date.now()-ms)/864e5);return d<=0?"hoje":d===1?"ontem":"há "+d+" dias"}
+function qRow(q){var n=(q.data&&q.data.items||[]).length+(q.data&&q.data.fx||[]).length,st=q.status;
+ return'<div class="row f-row q-row" data-q="'+esc(q.id)+'"><div class="dt q-no st-'+esc(st)+'"><b>'+(q.number?"#"+q.number:"—")+'</b></div><div class="main"><div class="t1">'+esc(q.client_name||"Sem nome")+'</div><div class="t2">'+(st==="enviado"?"enviado "+qAgo(q.updated_at||q.created_at):fD(q.created_at))+" · "+n+(n===1?" item":" itens")+(q.created_by&&DB.users[q.created_by]?" · "+esc(String(DB.users[q.created_by]).split(" ")[0]):"")+(q._p?' · <span class="badge b-pend">não enviado</span>':"")+'</div></div><div class="f-val"><b>'+brl(q.total||0)+'</b><span class="ftag st-'+esc(st)+'">'+esc(st==="enviado"?"Aguardando":ST[st]||st)+"</span></div></div>"}
 function approvedAt(q){var h=(q.data&&q.data.hist)||[],t=0;h.forEach(function(x){if(x.s==="aprovado")t=x.at});return t||q.updated_at}
 
 function renderHome(){var hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false}).format(new Date());
@@ -166,11 +167,15 @@ $("sheet").addEventListener("click",function(e){if(e.target===this||e.target.clo
 document.addEventListener("keydown",function(e){if(e.key==="Escape")sheetClose()});
 $("bell").onclick=function(){if(typeof pushDlg==="function")pushDlg()};
 
-function renderQuotes(){var Q=quotesArr(),cnt={todos:Q.length};Q.forEach(function(q){cnt[q.status]=(cnt[q.status]||0)+1});
- $("q-chips").innerHTML=["todos","rascunho","enviado","aprovado","recusado","cancelado"].map(function(s){return'<button data-qf="'+s+'" class="'+(QFILTER===s?"on":"")+'">'+(s==="todos"?"Todos":ST[s])+" ("+(cnt[s]||0)+")</button>"}).join("");
+function renderQuotes(){var Q=quotesArr(),cnt={todos:Q.length},m=todayISO().slice(0,7),mk=function(ms){return new Date(ms).toLocaleDateString("en-CA",{timeZone:TZ}).slice(0,7)};Q.forEach(function(q){cnt[q.status]=(cnt[q.status]||0)+1});
+ var E=Q.filter(function(q){return q.status==="enviado"}),Ap=Q.filter(function(q){return q.status==="aprovado"&&mk(approvedAt(q))===m}),R=Q.filter(function(q){return q.status==="rascunho"}),sum=function(L){return L.reduce(function(a,q){return a+(q.total||0)},0)};
+ $("q-sub").textContent=Q.length?Q.length+(Q.length===1?" orçamento salvo":" orçamentos salvos"):"Todos os orçamentos salvos, compartilhados entre os aparelhos.";
+ $("q-kpis").innerHTML='<button class="kpi" data-qf="enviado"><b>'+brl(sum(E))+"</b><span>Aguardando ("+E.length+')</span></button><button class="kpi q-ok" data-qf="aprovado"><b>'+brl(sum(Ap))+"</b><span>Aprovado em "+esc(new Date().toLocaleDateString("pt-BR",{timeZone:TZ,month:"long"}))+'</span></button><button class="kpi" data-qf="rascunho"><b>'+R.length+"</b><span>"+(R.length===1?"Rascunho":"Rascunhos")+"</span></button>";
+ $("q-chips").innerHTML=["todos","enviado","aprovado","rascunho","recusado","cancelado"].map(function(s){return'<button data-qf="'+s+'" class="'+(QFILTER===s?"on":"")+'">'+(s==="todos"?"Todos":s==="enviado"?"Aguardando":ST[s])+" ("+(cnt[s]||0)+")</button>"}).join("");
  var s=normS($("q-search").value),d=dig($("q-search").value);
  var L=Q.filter(function(q){return(QFILTER==="todos"||q.status===QFILTER)&&(!s||normS(q.client_name).indexOf(s)>-1||(d&&(dig(q.phone).indexOf(d)>-1||String(q.number)===d)))});
- $("q-list").innerHTML=banners()+(L.map(qRow).join("")||'<p class="empty">Nenhum orçamento encontrado.</p>')}
+ var last="",h=L.map(function(q){var k=mk(q.created_at),x="";if(k!==last){last=k;var nm=new Date(q.created_at).toLocaleDateString("pt-BR",{timeZone:TZ,month:"long",year:"numeric"});x='<div class="f-sec">'+(k===m?"Este mês":esc(nm))+"</div>"}return x+qRow(q)}).join("");
+ $("q-list").innerHTML=banners()+(h||'<p class="empty f-empty">'+(s?"Nenhum orçamento encontrado.":"Nenhum orçamento aqui.")+"</p>")}
 
 var CFILTER="all";
 function cAv(c,cls){var n=String(c.name||"?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g," ").trim().split(/\s+/),ini=((n[0]||"?")[0]+(n.length>1?n[n.length-1][0]:"")).toUpperCase(),h=0;String(c.name||c.id).split("").forEach(function(x){h=(h*31+x.charCodeAt(0))%360});return'<span class="wa-av'+(cls?" "+cls:"")+'" style="--h:'+h+'" aria-hidden="true">'+esc(ini)+"</span>"}
@@ -237,11 +242,17 @@ function setStatus(id,st){var q=DB.quotes[id];if(!q||q.status===st)return;var pl
 function quoteDlg(id){var q=DB.quotes[id];if(!q)return;var qf=quoteFin(q);var d=q.data||{},P=d.pricing||C,c=q.client_id&&DB.clients[q.client_id];
  var it=(d.items||[]).map(function(x,i){var o=calc(x,P);return'<div class="row"><div class="main"><div class="t2" style="color:var(--ink)">'+(i+1)+") "+esc(desc(x))+'</div></div><div class="val">'+(o.iss.length?"—":brl(o.venda))+"</div></div>"}).join("");
  var hist=(d.hist||[]).map(function(h){return fDT(h.at)+" — "+esc(ST[h.s]||h.s)+(h.by?" ("+esc(h.by)+")":"")}).join("<br>");
+ var SV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',act=function(id,ic,t){return'<button type="button" class="cd-a" id="'+id+'">'+SV+ic+"</svg><span>"+t+"</span></button>"};
  dlg((q.number?"Orçamento #"+q.number:"Orçamento (aguardando envio)"),
-  '<dl class="kv" style="margin-top:10px"><dt>Cliente</dt><dd>'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"—"))+"</dd><dt>Telefone</dt><dd>"+esc(q.phone||"—")+"</dd><dt>Criado</dt><dd>"+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd>"+(d.fields&&d.fields.sloc?"<dt>Local</dt><dd>"+esc(d.fields.sloc)+"</dd>":"")+(d.fields&&d.fields.sobs?"<dt>Observações</dt><dd>"+esc(d.fields.sobs)+"</dd>":"")+"<dt>Total</dt><dd><b>"+brl(q.total||0)+"</b></dd>"+(qf.list.length||q.status==="aprovado"?"<dt>Recebido</dt><dd>"+brl(qf.paid)+(qf.rest>0.009?" · falta "+brl(qf.rest):" · quitado ✅")+"</dd>":"")+"</dl>"+
+  '<div class="qd-hd"><div class="qd-v"><b>'+brl(q.total||0)+'</b><span class="ftag st-'+esc(q.status)+'">'+esc(ST[q.status]||q.status)+"</span></div>"+
+  '<div class="qd-c">'+(c?cAv(c):"")+'<div><div class="t1">'+(c?'<button class="link" data-oc="'+esc(c.id)+'">'+esc(q.client_name||c.name)+"</button>":esc(q.client_name||"Sem nome"))+'</div><div class="t2">'+esc(q.phone||"sem telefone")+"</div></div></div>"+
+  (qf.list.length||q.status==="aprovado"?'<div class="qd-pay"><i class="f-bar"><i style="width:'+(qf.total>0?Math.min(100,Math.round(qf.paid/qf.total*100)):0)+'%"></i></i><small><span>Recebido '+brl(qf.paid)+"</span><span>"+(qf.rest>0.009?"falta "+brl(qf.rest):"quitado ✅")+"</span></small></div>":"")+"</div>"+
+  '<div class="cd-acts">'+act("qd-open",'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',"Editar")+(d.wa||q.text?act("qd-wa",'<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>',"WhatsApp"):"")+act("qd-ag",'<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',q.status==="aprovado"?"Instalação":"Medição")+(qf.list.length||q.status==="aprovado"?act("qd-fin",'<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="2.5"/>',"Financeiro"):"")+act("qd-dup",'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',"Duplicar")+"</div>"+
   '<label for="qd-st">Situação</label><select id="qd-st">'+Object.keys(ST).map(function(s){return'<option value="'+s+'"'+(q.status===s?" selected":"")+">"+ST[s]+"</option>"}).join("")+"</select>"+
-  '<div class="sec">Itens</div><div>'+(it||'<p class="note">Sem itens.</p>')+"</div>"+(hist?'<div class="sec">Histórico</div><p class="note">'+hist+"</p>":"")+
-  '<div class="actions"><button id="qd-open">Abrir para editar</button><button class="s" id="qd-dup">Duplicar</button>'+(d.wa||q.text?'<button class="s" id="qd-wa">WhatsApp</button>':"")+(qf.list.length||q.status==="aprovado"?'<button id="qd-fin">Financeiro</button>':"")+'<button class="s" id="qd-ag">'+(q.status==="aprovado"?"Agendar instalação":"Agendar medição")+"</button>"+(ME.role==="owner"?'<button class="danger" id="qd-del">Excluir</button>':"")+"</div>",
+  '<div class="sec">Itens</div><div>'+(it||'<p class="note">Sem itens.</p>')+"</div>"+
+  '<dl class="kv cd-kv" style="margin-top:12px"><dt>Criado</dt><dd>'+fDT(q.created_at)+(q.created_by&&DB.users[q.created_by]?" por "+esc(DB.users[q.created_by]):"")+"</dd>"+(d.fields&&d.fields.sloc?"<dt>Local</dt><dd>"+esc(d.fields.sloc)+"</dd>":"")+(d.fields&&d.fields.sobs?"<dt>Observações</dt><dd>"+esc(d.fields.sobs)+"</dd>":"")+"</dl>"+
+  (hist?'<div class="sec">Histórico</div><p class="note">'+hist+"</p>":"")+
+  (ME.role==="owner"?'<div class="actions cd-foot"><button class="danger" id="qd-del">Excluir orçamento</button></div>':""),
   function(b){b.querySelector("#qd-st").onchange=function(){setStatus(id,this.value)};b.querySelector("#qd-open").onclick=function(){openQuote(id)};b.querySelector("#qd-dup").onclick=function(){openQuote(id,true)};
    var w=b.querySelector("#qd-wa");if(w)w.onclick=function(){window.open(waLink(q.phone,d.wa||q.text),"_blank")};
    b.querySelector("#qd-ag").onclick=function(){eventForm(null,evFromQuote(q))};
